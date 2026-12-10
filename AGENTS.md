@@ -22,9 +22,11 @@ record and theme file. The Custom slots are born as designed looks of their own
 has four finished appearances. It paints a picture from its `assets/` behind the
 window, and solves a readable panel tone per reply. It makes no network requests.
 
-The plugin is built to be listed in the Hermes plugin marketplace. Every change
-has to keep it listable: read "Marketplace compliance" before adding anything
-that touches the app.
+The plugin is built to be listed in the Hermes plugin marketplace, but it is
+not released yet and has not been submitted for admission. Until it is, docs
+and messages must not say it is listed, admitted or published (the README
+carries a status note saying so). Every change still has to keep it listable:
+read "Marketplace compliance" before adding anything that touches the app.
 
 ## Ground rules
 
@@ -38,8 +40,9 @@ that touches the app.
 ## Marketplace compliance
 
 The catalog admits a plugin by PR, pinned to one commit, and a reviewer reads
-that commit by hand. These rules are what got this version admitted; breaking
-one gets it refused or delisted.
+that commit by hand. These rules are what that review checks, so the plugin
+keeps to them now, before it is submitted; breaking one would get it refused,
+or delisted once it is in.
 
 1. **SDK surface only (catalog rule 8).** Build features from the SDK's areas
    (`themes`, `transcript.directives`, settings, composer areas), `ctx.storage`,
@@ -87,7 +90,7 @@ one gets it refused or delisted.
 
 7. **The raw file bridge has one job.** `window.hermesDesktop` is used only to
    find the plugin's own `assets/` folder and to read, write and reveal the
-   three `hermes-atrium-theme*.json` files, because `ctx.files` cannot reach either
+   four `hermes-atrium-theme*.json` files (one per look), because `ctx.files` cannot reach either
    place. The validator warns on it, and the README explains why. Don't use the
    bridge for anything else.
 
@@ -245,7 +248,7 @@ panel thinner.
 
 ## Known sharp edges
 
-- `plugin.js` is about 4,900 lines. Read the `§` map at the top, then grep for
+- `plugin.js` is about 6,100 lines. Read the `§` map at the top, then grep for
   the section tag rather than reading linearly.
 - One `setInterval` loop runs for the life of the plugin: a 2s poll of the
   `hermes-atrium-theme*.json` files. Don't add per-frame work to it, and don't

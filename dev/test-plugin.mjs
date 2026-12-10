@@ -295,7 +295,8 @@ async function main() {
   check('light mode puts inline code on the light ground', inLight.inline.startsWith('rgba(246, 248, 251'), inLight.inline)
   // Light mode lays nothing over the picture of an empty chat: every gradient on
   // its layer is fully clear, with no grain or top shade. Behind a conversation
-  // Reading focus darkens it with the dark set's ground, as in dark mode.
+  // Reading focus tones it toward the light set and never dims it, so dark ink
+  // has a pale ground: darkening it there left dark text on a dark picture.
   const tint = await view.evaluate(() => {
     const css = [...document.querySelectorAll('style')].map(s => s.textContent).join(String.fromCharCode(10))
     const layers = [...css.matchAll(/(?:^|\s)html::before \{[^}]*\}/g)].map(m => m[0])
@@ -304,15 +305,16 @@ async function main() {
     return {
       layers: layers.length, alphas: alphas.length, strongest: Math.max(0, ...alphas),
       grain: layers.some(layer => layer.includes('feTurbulence')),
-      darkens: chat.includes('rgba(13, 17, 23, 0.18)'),
-      dims: /brightness\(0\.88\)/.test(css),
+      chat,
+      darkens: chat.includes('rgba(13, 17, 23,'),
+      dims: [...css.matchAll(/brightness\(([\d.]+)\)/g)].some(m => Number(m[1]) < 1 && !/\.shiki/.test(css.slice(Math.max(0, m.index - 40), m.index))),
       shade: /html:root body::after/.test(css),
       emptyInk: /html:not\(\.dark\) \[data-slot='aui_intro'\][^{]*\{\s*color: (#[0-9a-f]{6})/i.exec(css)?.[1] || null
     }
   })
   check('light mode lays no tint over an empty chat\'s picture',
     tint.layers >= 1 && tint.alphas > 0 && tint.strongest === 0 && !tint.grain && !tint.shade, JSON.stringify(tint))
-  check('a light conversation darkens the picture as dark mode does', tint.darkens && tint.dims, `${tint.darkens} ${tint.dims}`)
+  check('a light conversation tones the picture light, not dark', tint.chat.length > 0 && !tint.darkens && !tint.dims, `${tint.darkens} ${tint.dims} ${tint.chat.slice(0, 300)}`)
   check('words on the bare picture stay light in light mode', tint.emptyInk === '#e6edf3', String(tint.emptyInk))
 
   // A switch made while the window is hidden gets its reply panel once shown.
@@ -407,7 +409,7 @@ async function main() {
 
   // A knob writes the marker and the palette to the record and the theme file.
   const moved = await view.evaluate(() => {
-    const row = document.querySelector('#atrium-settings input[type=range][aria-label="Cards"]')
+    const row = document.querySelector('#atrium-settings input[type=range][aria-label="Sessions panel and cards"]')
     if (!row) return false
     row.value = '0.95'
     row.dispatchEvent(new Event('change', { bubbles: true }))
@@ -424,14 +426,12 @@ async function main() {
     const root = document.getElementById('atrium-settings')
     const range = label => root.querySelector(`input[type=range][aria-label="${label}"]`)
     return {
-      blur: range('Glass blur')?.value,
-      saturateOff: range('Glass saturation')?.hasAttribute('disabled'),
-      brightnessOff: range('Glass brightness')?.hasAttribute('disabled'),
+      blur: Boolean(range('Blur in chats') || range('Glass blur') || range('Colour in chats') || range('Brightness in chats')),
       tint: root.textContent.includes('Tint the accent'),
       chatPane: root.textContent.includes('Chat pane opacity')
     }
   })
-  check('saturation and brightness are greyed out at blur 0', controls.blur === '0' && controls.saturateOff && controls.brightnessOff, JSON.stringify(controls))
+  check('the look blur controls are folded into Reading focus', !controls.blur, JSON.stringify(controls))
   check('retired controls are gone', !controls.tint && !controls.chatPane)
   // A web address typed into the picture box is refused, not painted.
   await view.evaluate(() => {
@@ -455,12 +455,22 @@ async function main() {
   }
 
   // Reset returns the slot to its own preset.
+  // One click only arms it; the second resets.
   const reset = await view.evaluate(() => {
     const b = [...document.querySelectorAll('#atrium-settings button')].find(x => x.textContent.trim() === 'Reset look')
     if (!b) return false
     b.click(); return true
   })
   check('found the Reset button', reset)
+  await view.waitForTimeout(300)
+  // The test page renders settings once, so remount to read the new label.
+  await view.evaluate(() => { document.querySelectorAll('#atrium-settings').forEach(n => n.remove()); window.__mountSettings() })
+  const armed = await view.evaluate(() => ({
+    label: [...document.querySelectorAll('#atrium-settings button')].some(x => x.textContent.trim() === 'Click again to reset'),
+    card: JSON.parse(localStorage.getItem('hermes.plugin.hermes-atrium.skin2') || '{}').card
+  }))
+  check('one click on Reset only arms it', armed.label && Number(armed.card) === 0.95, JSON.stringify(armed))
+  await view.evaluate(() => [...document.querySelectorAll('#atrium-settings button')].find(x => x.textContent.trim() === 'Click again to reset')?.click())
   await view.waitForTimeout(500)
   const afterReset = await view.evaluate(() => {
     const base = document.getElementById('atr-chrome-base')?.textContent || ''
@@ -496,6 +506,9 @@ async function main() {
     b.click(); return true
   })
   check('found Reset with an upload in place', resetUpload)
+  await view.waitForTimeout(300)
+  await view.evaluate(() => { document.querySelectorAll('#atrium-settings').forEach(n => n.remove()); window.__mountSettings() })
+  await view.evaluate(() => [...document.querySelectorAll('#atrium-settings button')].find(x => x.textContent.trim() === 'Click again to reset')?.click())
   await view.waitForTimeout(600)
   const cleared = await view.evaluate(() => ({
     key: localStorage.getItem('hermes.plugin.hermes-atrium.skinImage2'),
@@ -677,7 +690,7 @@ async function main() {
   await view.evaluate(rec => {
     localStorage.setItem('hermes.plugin.hermes-atrium.gruvboxSkin', JSON.stringify(rec))
     localStorage.setItem('hermes.plugin.hermes-atrium.look', JSON.stringify('gruvbox'))
-  }, { ...prevDefault, blur: 5, edge: '#123456' })
+  }, { ...prevDefault, posX: 30, edge: '#123456' })
   await open()
   const gruv = await view.evaluate(() => {
     const base = document.getElementById('atr-chrome-base')?.textContent || ''
@@ -688,7 +701,10 @@ async function main() {
     }
   })
   check('Gruvbox upgrade takes the real gruvbox ground', gruv.rec?.ground === '#282828' && gruv.rec?.deeper === '#1d2021' && gruv.painted === '#282828', `${gruv.rec?.ground} ${gruv.rec?.deeper} painted ${gruv.painted}`)
-  check('Gruvbox upgrade keeps a chosen surface and other knobs', gruv.rec?.edge === '#123456' && Number(gruv.rec?.blur) === 5, `${gruv.rec?.edge} blur ${gruv.rec?.blur}`)
+  await view.evaluate(() => { document.querySelectorAll('#atrium-settings').forEach(n => n.remove()); window.__mountSettings() })
+  const gruvFile = await view.evaluate(() => [...document.querySelectorAll('#atrium-settings button')].find(x => x.textContent.trim() === 'Theme file')?.title || '')
+  check('Gruvbox has a theme file of its own', gruvFile.includes('hermes-atrium-theme-gruvbox.json'), gruvFile)
+  check('Gruvbox upgrade keeps a chosen surface and other knobs', gruv.rec?.edge === '#123456' && Number(gruv.rec?.posX) === 30, `${gruv.rec?.edge} posX ${gruv.rec?.posX}`)
 
   // Screenshots from clean storage, for a human eye. The page is http and the
   // sheet names file:// urls, so those are pointed at the server for the shot
