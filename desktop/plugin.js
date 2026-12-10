@@ -274,12 +274,18 @@ const destructiveFor = (set = SKIN) => (isPaleSkin(set) ? DESTRUCTIVE_PALE : DES
 // Medium is the default: it is on for everyone, so it has to quiet the picture
 // enough to read over while it still reads as a painting. The measure tool
 // (dev/measure-palettes.mjs) checks every level.
+//
+// Strong and Solid are for reading first. At a 0.26 scrim and a 0.3 band the
+// painting still showed plainly through the reading column, so they now cover
+// most of it: behind the column Strong leaves about a third of the picture
+// (0.42 scrim, then a 0.45 band) and Solid about a sixth (0.6, then 0.6), with
+// the sides still lighter so the window keeps its picture.
 const READING_FOCUS = {
   off: { blur: 0, saturate: 1, brightness: 1, scrim: 0, band: 0, solid: false },
   soft: { blur: 6, saturate: 0.9, brightness: 0.94, scrim: 0.1, band: 0, solid: false },
   medium: { blur: 12, saturate: 0.75, brightness: 0.88, scrim: 0.18, band: 0, solid: false },
-  strong: { blur: 20, saturate: 0.55, brightness: 0.8, scrim: 0.26, band: 0.3, solid: false },
-  solid: { blur: 20, saturate: 0.55, brightness: 0.8, scrim: 0.26, band: 0.3, solid: true }
+  strong: { blur: 28, saturate: 0.45, brightness: 0.72, scrim: 0.42, band: 0.45, solid: false },
+  solid: { blur: 36, saturate: 0.35, brightness: 0.64, scrim: 0.6, band: 0.6, solid: true }
 }
 const READING_FOCUS_LEVELS = ['off', 'soft', 'medium', 'strong', 'solid']
 const READING_FOCUS_LABELS = { off: 'Off', soft: 'Soft', medium: 'Medium', strong: 'Strong', solid: 'Solid' }
@@ -5429,6 +5435,11 @@ export default {
       const root = document.documentElement
       let pageDead = false
       const focusAtom = typeof host !== 'undefined' ? host?.state?.focusedSessionId : null
+      // Switching to another chat clears the runtime id while the session
+      // resumes (a few hundred ms), but the stored id is already the new chat's.
+      // Without it the switch reads as a fresh draft and the sharp picture
+      // flashes through. A host without the atom behaves as before.
+      const storedAtom = typeof host !== 'undefined' ? host?.state?.focusedStoredSessionId : null
       // A session with nothing in it yet (a new session tab, opened while
       // another chat is open) has an id, so focus alone calls it a chat. Hermes
       // says when a transcript is empty through the `chat.empty` area: it mounts
@@ -5481,7 +5492,8 @@ export default {
         if (pageDead) return
         // without the focus state (an older host) every view counts as a chat
         const focused = focusAtom?.get ? focusAtom.get() : undefined
-        const draft = Boolean(focusAtom?.get) && !focused
+        const stored = storedAtom?.get ? storedAtom.get() : null
+        const draft = Boolean(focusAtom?.get) && !focused && !stored
         // An empty session is not a fresh draft: the intro is not shown, so
         // the draft layout must not apply. It only loses the chat mark.
         const empty = Boolean(focused) && emptySessions.has(focused)
@@ -5503,6 +5515,7 @@ export default {
       }
       ctx.onDispose?.(() => { for (const t of emptyTimers.values()) clearTimeout(t); emptyTimers.clear() })
       const focusUnsub = focusAtom?.subscribe?.(syncChatMark)
+      const storedUnsub = storedAtom?.subscribe?.(syncChatMark)
       syncChatMark()
 
       let pageQueued = false
@@ -5643,6 +5656,7 @@ export default {
       ctx.onDispose?.(() => {
         pageDead = true
         try { focusUnsub?.() } catch {}
+        try { storedUnsub?.() } catch {}
         document.querySelectorAll('[data-atr-strip]').forEach(el => { el.removeAttribute('data-atr-strip'); el.removeAttribute('data-atr-switch') })
         for (const a of ['data-atr-settings', 'data-atr-setbox', 'data-atr-page', 'data-atr-pagebody']) document.querySelectorAll('[' + a + ']').forEach(el => el.removeAttribute(a))
         pageObs.disconnect()
@@ -6003,8 +6017,8 @@ export default {
           off: 'The picture stays as sharp and bright in a conversation as everywhere else.',
           soft: 'In a conversation, the picture softens a little so text reads over it.',
           medium: 'In a conversation, the picture is blurred and quieter, toned toward the page (darker in dark mode, paler in light).',
-          strong: 'In a conversation, the picture is heavily blurred and muted, most toned behind the text.',
-          solid: 'Strong, and every reply sits on an opaque panel.'
+          strong: 'In a conversation, the picture is heavily blurred and mostly covered behind the text; the sides keep a little more.',
+          solid: 'Close to a solid page, with only a trace of the picture, and every reply sits on an opaque panel.'
         }
         const focusButton = level => jsx(Button, {
           size: 'sm', variant: focusNow === level ? 'secondary' : 'outline',

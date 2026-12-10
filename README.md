@@ -98,8 +98,8 @@ the first message fades it back.
 | Off | Nothing. |
 | Soft | A light blur, slightly less colour, slightly darker. |
 | Medium | A stronger blur, quieter colour, darker. The default. |
-| Strong | A heavy blur and muted colour, darkest behind the reading column. |
-| Solid | Strong, and every reply sits on an opaque panel. |
+| Strong | A heavy blur and muted colour, with most of the picture covered behind the reading column. The sides keep a little more. |
+| Solid | Close to a solid page with only a trace of the picture, and every reply sits on an opaque panel. |
 
 Light mode tones toward the look's light ground instead of darkening, so a
 conversation reads as frosted, pale glass.
@@ -188,8 +188,9 @@ the full list of what Atrium does outside drawing the window.
   kilobytes, and never stored. Only the chosen level is saved.
 - **Background work**: one timer, every two seconds, that checks whether a theme
   file changed. It stops when the plugin is disabled.
-- **Reading the app's state**: it follows which chat is focused (to tell a fresh
-  draft from a conversation), the active theme and whether the app is in light
+- **Reading the app's state**: it follows which chat is focused, by its live and
+  its saved session id (to tell a fresh draft from a conversation, and from a
+  chat that is still opening), the active theme and whether the app is in light
   or dark mode. It also adds an empty,
   invisible entry to Hermes's empty-chat slot, which tells it when the focused
   session has no messages yet; it waits a moment (150 ms) before acting on that,
