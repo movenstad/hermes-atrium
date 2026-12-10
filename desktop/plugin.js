@@ -2475,7 +2475,12 @@ const sheetCss = (date, gl = false, { backdrop = true, chrome = true, split = fa
     ":is(.composer-human-message, [class*='composer-human-message']) :is(p, span, div, button, code) {",
     '  color: var(--atr-ink-0) !important;',
     '}',
-    // User message hover cluster: remove the background box around time and actions, position bottom-right
+    // User message hover cluster: remove the background box around time and actions, position bottom-right.
+    // Classic layout only. The classic bubble pads its right side to seat this
+    // cluster inside it; Hermes 1.0 drops that padding and puts the time and
+    // Restore beside the bubble, shown on hover. Applied there, this rule laid
+    // the time over the end of every short message, always visible.
+    ...classicOnly([
     ":is([data-slot='aui_user-message-root'], [data-slot='user-message'], .composer-human-message, [class*='composer-human-message']) [class*='group-hover/user-message'] {",
     '  background: transparent !important;',
     '  background-color: transparent !important;',
@@ -2500,6 +2505,7 @@ const sheetCss = (date, gl = false, { backdrop = true, chrome = true, split = fa
     ":is([data-slot='aui_user-message-root'], [data-slot='user-message']) button[aria-label*='Stop' i] {",
     '  display: none !important;',
     '}',
+    ]),
     // User message time: accent colour
     ":is([data-slot='aui_user-message-root'], [data-slot='user-message'], .composer-human-message, [class*='composer-human-message']) [class*='group-hover/user-message'] :is(time, span, div),",
     ":is([data-slot='aui_user-message-root'], [data-slot='user-message'], .composer-human-message, [class*='composer-human-message']) time,",
