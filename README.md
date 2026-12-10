@@ -85,11 +85,11 @@ its card and press the gear. On Hermes before 1.0 it is **Settings --> Plugins
 | Section | What is in it |
 | --- | --- |
 | Appearance | The four looks, and the **Background** and **Hermes Atrium styling** switches. |
-| Picture | **Choose image…**, the picture's path, **Reset look** and **Theme file**. Then fit, position, the scrim that holds the picture back, and Glass blur. |
-| Opacity | How much of the picture the sidebar, cards, your messages, pages and the menu rail let through. Menu rail is the column of destinations on Hermes 1.0, drawn as a rounded card like the frame beside it; the status bar shares its backing. |
+| Picture | **Choose image…**, the picture's path, **Reset look** and **Theme file**. Then fit, position, **Picture wash** (darkens the whole picture, or pales it in light mode), and **Blur in chats** with its colour and brightness, for the picture behind a conversation. Reading focus blurs it too, and the stronger blur is used. |
+| Opacity | How much of the picture the sessions panel and cards, your messages, pages and the menu rail let through. Menu rail is the column of destinations on Hermes 1.0, drawn as a rounded card like the frame beside it; the status bar shares its backing. The classic layout adds **Sidebar column**, the column behind the sidebar's cards. |
 | Colours | The palette in three groups: surfaces, text, and prose and accent. |
 | Reply panels | The panel behind every reply, with five dials under **Tune panel**. |
-| Layout & motion | Reading focus, spacious margins (classic layout only; Hermes 1.0 has its own **Reading width** in Appearance) and app animations. |
+| Layout & motion | Reading focus, app animations, and in the classic layout spacious margins (Hermes 1.0 has its own **Reading width** in Appearance). |
 
 ![The Hermes Atrium settings page](docs/images/settings.png)
 
@@ -109,7 +109,7 @@ the first message fades it back.
 | Soft | A light blur, slightly less colour, slightly darker. |
 | Medium | A stronger blur, quieter colour, darker. The default. |
 | Strong | A heavy blur and muted colour, with most of the picture covered behind the reading column. The sides keep a little more. |
-| Solid | Close to a solid page with only a trace of the picture, and every reply sits on an opaque panel. |
+| Solid | Close to a solid page with only a trace of the picture. With reply panels on, every panel is fully opaque, and Solidity and Maximum opacity are held at 100%. |
 
 Light mode tones toward the look's light ground instead of darkening, so a
 conversation reads as frosted, pale glass.

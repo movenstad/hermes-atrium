@@ -409,7 +409,7 @@ async function main() {
 
   // A knob writes the marker and the palette to the record and the theme file.
   const moved = await view.evaluate(() => {
-    const row = document.querySelector('#atrium-settings input[type=range][aria-label="Cards"]')
+    const row = document.querySelector('#atrium-settings input[type=range][aria-label="Sessions panel and cards"]')
     if (!row) return false
     row.value = '0.95'
     row.dispatchEvent(new Event('change', { bubbles: true }))
@@ -426,9 +426,9 @@ async function main() {
     const root = document.getElementById('atrium-settings')
     const range = label => root.querySelector(`input[type=range][aria-label="${label}"]`)
     return {
-      blur: range('Glass blur')?.value,
-      saturateOff: range('Glass saturation')?.hasAttribute('disabled'),
-      brightnessOff: range('Glass brightness')?.hasAttribute('disabled'),
+      blur: range('Blur in chats')?.value,
+      saturateOff: range('Colour in chats')?.hasAttribute('disabled'),
+      brightnessOff: range('Brightness in chats')?.hasAttribute('disabled'),
       tint: root.textContent.includes('Tint the accent'),
       chatPane: root.textContent.includes('Chat pane opacity')
     }

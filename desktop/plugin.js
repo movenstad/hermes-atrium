@@ -188,20 +188,26 @@ const SKIN_DEFAULTS = {
 const pct = v => `${Math.round(v * 100)}%`
 const times = v => `${Number(v).toFixed(2)}x`
 const SKIN_SLIDERS = [
-  ['scrim', 'Picture scrim', 0, 0.9, 0.01, pct],
-  ['blur', 'Glass blur', 0, 40, 1, v => `${v} px`],
+  ['scrim', 'Picture wash', 0, 0.9, 0.01, pct],
+  // Named for where it acts: the picture behind a conversation. It shares one
+  // layer with Reading focus (chatGlass), and the stronger blur of the two wins.
+  ['blur', 'Blur in chats', 0, 40, 1, v => `${v} px`],
   // Both act on the blurred layer (a backdrop-filter on html::after), which is
   // only painted while blur is above 0, so Settings greys them out at 0.
-  ['saturate', 'Glass saturation', 0.5, 2, 0.05, times],
-  ['brightness', 'Glass brightness', 0.5, 1.1, 0.01, times],
+  ['saturate', 'Colour in chats', 0.5, 2, 0.05, times],
+  ['brightness', 'Brightness in chats', 0.5, 1.1, 0.01, times],
   // Sidebar opacity starts at zero, and zero means clear: the rail behind the
   // cards is transparent and the gaps show the picture. The range is 0..1 and
   // the wash is `sidebar * 0.5`, so the old 0.74 position is still reachable at
   // 0.74 and now reads as the 0.37 wash it always painted. It used to start at
   // 0.4 with the floor remapped to clear, which meant the number under the
   // slider was never the number it used, and zero was not selectable at all.
-  ['sidebar', 'Sidebar', 0, 1, 0.01, pct],
-  ['card', 'Cards', 0.4, 1, 0.01, pct],
+  // The classic layout's sidebar column. Hermes 1.0 paints its sessions panel
+  // from `card` instead, so Settings shows this row in the classic layout only.
+  ['sidebar', 'Sidebar column', 0, 1, 0.01, pct],
+  // On Hermes 1.0 this is the sessions panel; in the classic layout, the
+  // sidebar's cards and the chat's own.
+  ['card', 'Sessions panel and cards', 0.4, 1, 0.01, pct],
   ['bubble', 'Your messages', 0.4, 1, 0.01, pct],
   // The floor is 0.5 rather than 0: a page carries dense small type with no
   // reply panel solving a tone for it, so a clear page would put labels
@@ -634,7 +640,6 @@ const materialVars = () => {
     `  --atr-hi: ${hexTriple(SKIN.ink)};`,
     `  --atr-m-solid: rgb(${tri(mixHex(deep, ground, 0.6))});`,
     `  --atr-m-tab: rgba(${hexTriple(bub)}, 0.86);`,
-    `  --atr-m-pin-a: rgba(${hexTriple(ground)}, ${(g('sidebar') * 0.68).toFixed(3)}); --atr-m-pin-b: rgba(${hexTriple(deep)}, ${(g('sidebar') * 0.78).toFixed(3)});`,
     // The composer used to follow the retired Chat pane opacity slider. 0.78 is
     // the middle of what the four looks set it to, so it keeps its weight.
     `  --atr-m-comp-a: rgba(${hexTriple(bub)}, ${weight(0.78 * 0.62, 0.90)}); --atr-m-comp-b: rgba(${hexTriple(card)}, ${weight(0.78 * 0.70, 0.94)});`,
@@ -4225,6 +4230,11 @@ const ATRIUM_ICON_CSS = [
   '}'
 ].join('\n')
 
+// Rows of the settings page that only act in the classic layout. Hermes 1.0
+// marks its shell on <html>, so a style rule hides them there (no script reads
+// the app's markup for it), where they would be knobs that change nothing.
+const SETTINGS_PAGE_CSS = ":root[data-shell='portal'] .atr-classic-only { display: none; }"
+
 const TRANSPARENT_HERMES_WINDOWS = new Set(['overlay', 'hud', 'quick', 'wake'])
 
 function isTransparentHermesWindow(search = typeof location !== 'undefined' ? location.search : '') {
@@ -4263,7 +4273,7 @@ export default {
       document.getElementById('atr-icon-style')?.remove()
       iconStyle = document.createElement('style')
       iconStyle.id = 'atr-icon-style'
-      iconStyle.textContent = ATRIUM_ICON_CSS
+      iconStyle.textContent = ATRIUM_ICON_CSS + '\n' + SETTINGS_PAGE_CSS
       document.head.appendChild(iconStyle)
     }
 
@@ -5122,7 +5132,7 @@ export default {
     // knob whose name does not say what it paints: it is the ground under the
     // panes whose content draws none of its own (a plugin route, the Bots
     // roster, a preview), not the pages the app ships itself.
-    const CONFIG_HELP = 'Hermes Atrium Custom look. Edit and save; Hermes follows. image: a path to a picture on this computer (~/Pictures/x.jpg), a shipped one (assets/johan-christian-dahl-stalheim.jpg), or "uploaded" to keep the picture from Settings; web addresses are ignored, because the plugin makes no network requests. Glass saturation and brightness only apply while blur is above 0. Colours are hex; opacities and filters are numbers. `page` is the ground under plugin pages and other panes that paint no surface of their own; it starts at 0.86, the same weight the app\'s own pages wear, and 1 is an opaque sheet. The keys at the top are the dark mode colours and opacities; the `light` block holds the ones for light mode. Delete a key to get its default.'
+    const CONFIG_HELP = 'Hermes Atrium Custom look. Edit and save; Hermes follows. image: a path to a picture on this computer (~/Pictures/x.jpg), a shipped one (assets/johan-christian-dahl-stalheim.jpg), or "uploaded" to keep the picture from Settings; web addresses are ignored, because the plugin makes no network requests. `saturate` and `brightness` only apply while `blur` is above 0. Colours are hex; opacities and filters are numbers. `page` is the ground under plugin pages and other panes that paint no surface of their own; it starts at 0.86, the same weight the app\'s own pages wear, and 1 is an opaque sheet. The keys at the top are the dark mode colours and opacities; the `light` block holds the ones for light mode. Delete a key to get its default.'
     const configText = sk => {
       const out = { _help: CONFIG_HELP }
       for (const key of Object.keys(SKIN_DEFAULTS)) out[key] = key === 'image' ? urlToPath(sk.image) : sk[key]
@@ -5701,7 +5711,7 @@ export default {
     // with the control so the dependency reads at a glance.
     const SkinRow = (label, control, opts = {}) =>
       jsxs('div', {
-        className: 'flex items-center justify-between gap-3 py-1',
+        className: 'flex items-center justify-between gap-3 py-1' + (opts.className ? ` ${opts.className}` : ''),
         style: opts.indent ? { paddingInlineStart: '1.25rem' } : undefined,
         children: [
           jsxs('span', {
@@ -5755,6 +5765,9 @@ export default {
     ]
     const PanelTuning = ({ onDone }) => {
       const cfg = useValue(panelSettings)
+      // Reading focus Solid holds the floor and the ceiling at 100% (syncPanel),
+      // so those two dials would move without changing anything.
+      const held = Boolean(READING_FOCUS[useValue(focusSetting)]?.solid)
       const push = patch => {
         panelSettings.set({ ...panelSettings.get(), ...patch })
         persist()
@@ -5763,9 +5776,11 @@ export default {
       return jsxs('div', {
         className: 'mt-1 mb-2 flex flex-col gap-0.5',
         children: [
-          ...PANEL_SLIDERS.map(([key, label, min, max, step, format, note]) =>
-            SkinRow(label, Range({ label, value: cfg[key], min, max, step, format, onChange: v => push({ [key]: v }) }), { note })
-          ),
+          ...PANEL_SLIDERS.map(([key, label, min, max, step, format, note]) => {
+            const off = held && (key === 'solid' || key === 'max')
+            return SkinRow(label, Range({ label, value: off ? 1 : cfg[key], min, max, step, format, disabled: off, onChange: v => push({ [key]: v }) }),
+              { note: off ? 'Held at 100% while Reading focus is Solid.' : note, disabled: off })
+          }),
           jsx('div', {
             className: 'flex justify-end pt-1',
             children: jsx('button', {
@@ -5869,8 +5884,8 @@ export default {
           { note: 'Cover fills the window; Contain shows the whole picture.' }),
         SkinRow('Horizontal position', Range({ label: 'Horizontal position', value: skinNumber(cfg.posX, 46), min: 0, max: 100, step: 1, format: v => `${v}%`, onChange: v => pushSkin({ posX: v }) })),
         SkinRow('Vertical position', Range({ label: 'Vertical position', value: skinNumber(cfg.posY, 45), min: 0, max: 100, step: 1, format: v => `${v}%`, onChange: v => pushSkin({ posY: v }) })),
-        SkinSlider(cfg, 'scrim', { note: isPaleSkin() ? 'Washes out the picture. 0 leaves it untouched.' : 'Darkens the picture so the panels over it stay readable.' }),
-        SkinSlider(cfg, 'blur', { note: blurOff ? 'Turn blur up to use saturation and brightness.' : 'Soft focus behind the chat.' }),
+        SkinSlider(cfg, 'scrim', { note: isPaleSkin() ? 'Washes the whole picture toward the look\u2019s ground. 0 leaves it as painted.' : 'Darkens the whole picture, so the panels over it stay readable.' }),
+        SkinSlider(cfg, 'blur', { note: 'The picture behind a conversation. Reading focus blurs it too, and the stronger blur is used.' + (blurOff ? ' Above 0, the two below apply.' : '') }),
         SkinSlider(cfg, 'saturate', { indent: true, disabled: blurOff }),
         SkinSlider(cfg, 'brightness', { indent: true, disabled: blurOff })
       ]})
@@ -5889,8 +5904,9 @@ export default {
     const SkinOpacity = () => {
       const cfg = skinValues(useValue(skin), useValue(uiMode))
       return jsxs('div', { className: 'flex flex-col gap-0.5', children: [
-        ModeNote('Cards, your messages, pages and the menu rail'),
-        ...['sidebar', 'card', 'bubble', 'page', 'rail'].map(key => SkinSlider(cfg, key))
+        ModeNote('Opacities'),
+        SkinSlider(cfg, 'sidebar', { className: 'atr-classic-only', note: 'The column behind the sidebar\u2019s cards. Shared by light and dark.' }),
+        ...['card', 'bubble', 'page', 'rail'].map(key => SkinSlider(cfg, key))
       ] })
     }
 
@@ -6000,7 +6016,7 @@ export default {
           }) : null,
           selectedLook !== 'hermes' ? jsx(ToggleRow, {
             checked: isChrome,
-            description: 'Atrium’s glass panels, floating sidebar, cards and type. Off keeps Hermes’s own chrome and only the background you chose.',
+            description: 'Atrium’s glass panels, cards, colours and type. Off keeps Hermes’s own look and only the picture you chose.',
             label: 'Hermes Atrium styling',
             onChange: on => {
               chromeOn.set(on)
@@ -6040,7 +6056,7 @@ export default {
           soft: 'In a conversation, the picture softens a little so text reads over it.',
           medium: 'In a conversation, the picture is blurred and quieter, toned toward the page (darker in dark mode, paler in light).',
           strong: 'In a conversation, the picture is heavily blurred and mostly covered behind the text; the sides keep a little more.',
-          solid: 'Close to a solid page, with only a trace of the picture, and every reply sits on an opaque panel.'
+          solid: 'Close to a solid page, with only a trace of the picture. With Reply panels on, every panel is fully opaque.'
         }
         const focusButton = level => jsx(Button, {
           size: 'sm', variant: focusNow === level ? 'secondary' : 'outline',
@@ -6058,16 +6074,17 @@ export default {
           selectedLook !== 'hermes' ? SkinRow('Reading focus',
             jsx('div', { className: 'flex gap-1', role: 'group', 'aria-label': 'Reading focus', children: READING_FOCUS_LEVELS.map(focusButton) }),
             { note: FOCUS_NOTES[focusNow] || FOCUS_NOTES[READING_FOCUS_DEFAULT] }) : null,
-          jsx(ToggleRow, {
+          // Classic layout only: Hermes 1.0 has its own Reading width in Appearance.
+          jsx('div', { className: 'atr-classic-only', children: jsx(ToggleRow, {
             checked: isMargins,
-            description: 'A narrower reading column with wide margins, lined up with the message box. Classic layout only: on Hermes 1.0 use Reading width in Appearance.',
+            description: 'A narrower reading column with wide margins, lined up with the message box.',
             label: 'Spacious margins',
             onChange: on => {
               margins.set(on)
               persist()
               applyMarginsAndMark(on)
             }
-          }),
+          }) }),
           jsx(ToggleRow, {
             checked: isMotion,
             description: 'Short fades and slides on menus, the history list, the composer, and message actions. Off makes every interaction instant. Also follows your system’s reduced-motion setting.',
