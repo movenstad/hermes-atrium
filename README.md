@@ -202,8 +202,9 @@ the full list of what Atrium does outside drawing the window.
   every thirty while it is not. It stops when the plugin is disabled.
 - **Reading the app's state**: it follows which chat is focused, by its live and
   its saved session id (to tell a fresh draft from a conversation, and from a
-  chat that is still opening), the active theme and whether the app is in light
-  or dark mode. It also adds an empty,
+  chat that is still opening), the active theme, whether the app is in light
+  or dark mode, and whether the redesigned interface is on (so it only loads the
+  styles for the layout on screen). It also adds an empty,
   invisible entry to Hermes's empty-chat slot, which tells it when the focused
   session has no messages yet; it waits a moment (150 ms) before acting on that,
   so a chat that is still loading does not flicker. It does not read messages.

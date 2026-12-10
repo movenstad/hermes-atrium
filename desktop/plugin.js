@@ -41,6 +41,10 @@
  */
 
 import { atom, Button, Codicon, host, requestTheme, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, ToggleRow, useTheme, useValue } from '@hermes/plugin-sdk'
+// The same module again as a namespace, for exports an older Hermes may lack:
+// a named import of a missing export fails the whole plugin at load, while a
+// namespace member is just undefined and can be checked.
+import * as SDK from '@hermes/plugin-sdk'
 import { useEffect } from 'react'
 import { jsx, jsxs } from 'react/jsx-runtime'
 
@@ -1954,6 +1958,18 @@ const cornerCss = () => [
 // block instead (portalCss), which sets the redesign's tokens to Atrium's
 // material rather than fighting its layout.
 const CLASSIC_SHELL = ":not([data-shell='portal'])"
+// Which shell this window renders, as Hermes reports it through the SDK's
+// usePortalShell (read by the status chip, §7). null until it is known, or on
+// a Hermes without the hook. While it is known, the sheet leaves out the other
+// shell's rules entirely instead of gating them with a root selector.
+//
+// That is a scrolling fix, not tidiness. The browser matches a selector from
+// its right end, so `:root:not(portal) [x] > div:has(input)` tests
+// `div:has(input)`, a search of each div's contents, on every div in the
+// window before the root gate can reject it, and again on every row the
+// transcript mounts while it scrolls. Measured on a long chat at 144 Hz, the
+// gated rules alone doubled the average frame time.
+let SHELL_PORTAL = null
 // Split a selector list on its top-level commas, leaving `:is(a, b)` whole.
 const splitSelectors = list => {
   const out = []
@@ -1979,6 +1995,7 @@ const classicSelector = sel => {
 // as they are. A selector must not start inside `:where(html…)` or similar:
 // those would be put under the root rather than gated, and match nothing.
 const classicOnly = lines => {
+  if (SHELL_PORTAL === true) return []
   let out = '', buf = ''
   const stack = []
   for (const ch of lines.join('\n')) {
@@ -2008,6 +2025,8 @@ const classicOnly = lines => {
 // composer take Atrium's glass. The frame, its radii and its spacing stay the
 // redesign's own.
 const portalCss = () => {
+  // The classic shell has none of these surfaces (see SHELL_PORTAL).
+  if (SHELL_PORTAL === false) return []
   const P = ":root[data-shell='portal']"
   return [
     // `html:root:root` outranks the redesign's `:root[data-shell][data-custom-skin]`.
@@ -2475,7 +2494,12 @@ const sheetCss = (date, gl = false, { backdrop = true, chrome = true, split = fa
     ":is(.composer-human-message, [class*='composer-human-message']) :is(p, span, div, button, code) {",
     '  color: var(--atr-ink-0) !important;',
     '}',
-    // User message hover cluster: remove the background box around time and actions, position bottom-right
+    // User message hover cluster: remove the background box around time and actions, position bottom-right.
+    // Classic layout only. The classic bubble pads its right side to seat this
+    // cluster inside it; Hermes 1.0 drops that padding and puts the time and
+    // Restore beside the bubble, shown on hover. Applied there, this rule laid
+    // the time over the end of every short message, always visible.
+    ...classicOnly([
     ":is([data-slot='aui_user-message-root'], [data-slot='user-message'], .composer-human-message, [class*='composer-human-message']) [class*='group-hover/user-message'] {",
     '  background: transparent !important;',
     '  background-color: transparent !important;',
@@ -2500,6 +2524,7 @@ const sheetCss = (date, gl = false, { backdrop = true, chrome = true, split = fa
     ":is([data-slot='aui_user-message-root'], [data-slot='user-message']) button[aria-label*='Stop' i] {",
     '  display: none !important;',
     '}',
+    ]),
     // User message time: accent colour
     ":is([data-slot='aui_user-message-root'], [data-slot='user-message'], .composer-human-message, [class*='composer-human-message']) [class*='group-hover/user-message'] :is(time, span, div),",
     ":is([data-slot='aui_user-message-root'], [data-slot='user-message'], .composer-human-message, [class*='composer-human-message']) time,",
@@ -4120,12 +4145,18 @@ function SnippetCard({ attrs, onCopy }) {
 // this quiet was invisible at the far end of the bar, and a lamp reads faster
 // than a word.
 
-function PhaseChip({ appearance, onSelect, onMode }) {
+function PhaseChip({ appearance, onSelect, onMode, onShell }) {
   const selected = useValue(appearance)
   // The app's Light, Dark or System choice, resolved. It is told on mount and on
   // every change, and withdrawn on unmount.
   const mode = useTheme()?.resolvedMode
   useEffect(() => { onMode(mode); return () => onMode(null) }, [mode])
+  // Which shell the window renders (SHELL_PORTAL). The hook is absent on an
+  // older Hermes; whether it exists never changes while the app runs, so the
+  // hook order stays fixed. Not withdrawn on unmount: the shell does not change
+  // because the status bar was hidden.
+  const portal = typeof SDK.usePortalShell === 'function' ? SDK.usePortalShell() : null
+  useEffect(() => { onShell?.(portal) }, [portal])
   const choices = [...LOOK_IDS.map(id => [id, lookLabel(id)]), ['hermes', 'Hermes appearance']]
   return jsxs(Select, { value: selected, onValueChange: onSelect, children: [
     // 18px inside the status bar's 20px row (`h-5`). The control's default
@@ -4721,7 +4752,7 @@ export default {
       id: 'phase-chip',
       area: 'statusBar.right',
       order: 96,
-      render: () => jsx(PhaseChip, { appearance, onSelect: selectAppearance, onMode: mode => reportMode(mode) })
+      render: () => jsx(PhaseChip, { appearance, onSelect: selectAppearance, onMode: mode => reportMode(mode), onShell: portal => reportShell(portal) })
     })
 
     // ── a row in the app's left menu, straight to the settings page ──
@@ -4931,6 +4962,14 @@ export default {
     function reportMode(mode) {
       reportedMode = mode === 'light' || mode === 'dark' ? mode : null
       if (reportedMode) syncMode()
+    }
+    // The shell, from the same chip. A change rebuilds the sheet without the
+    // other shell's rules (SHELL_PORTAL).
+    function reportShell(portal) {
+      const next = portal === true || portal === false ? portal : null
+      if (next === SHELL_PORTAL) return
+      SHELL_PORTAL = next
+      repaint()
     }
     registerLive()
     repaint()
