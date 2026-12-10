@@ -255,3 +255,10 @@ panel thinner.
   add another interval.
 - The style sheet is emitted as text and rebuilt when a look changes. Treat it as
   a string, not a live style.
+- Selectors cost scrolling. The transcript mounts rows as it scrolls, and every
+  new row is matched against the whole sheet, from each selector's right end.
+  A `div:has(input)` subject is tested on every div before any root gate can
+  reject it. Once the status chip reports the shell (`SHELL_PORTAL`), the sheet
+  leaves out the other shell's rules, which halved frame times on a long chat.
+  Give a new `:has()` or `[class*=]` rule a narrow subject, and put
+  classic-only rules in `classicOnly`.
