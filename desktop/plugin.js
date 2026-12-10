@@ -149,9 +149,11 @@ const SKIN_DEFAULTS = {
   // 0.94 it is a slab. It starts at the tier the host itself uses.
   page: 0.86,
   // The redesign's menu rail and status bar sit on the bare picture, outside
-  // the frame. 0.70 is what a pale sky (Watzmann) needs before the dark set's
-  // light ink reads on them; a dark painting can take far less.
-  rail: 0.70,
+  // the frame. At 0.70 the rail read as a solid slab beside the frame, so it
+  // starts as frosted glass that lets the painting through. A pale sky
+  // (Watzmann) is where the light ink is weakest; the frost blurs the picture
+  // under it, and the slider goes back up for anyone who wants it firmer.
+  rail: 0.40,
   // The surfaces are gruvbox's own dark backgrounds (morhetz/gruvbox, medium
   // contrast): bg0 for the reading ground, bg0_h for the sidebar and the
   // deepest fills, bg1 for cards, bg2 for your messages (Pmenu) and bg3 for
@@ -246,7 +248,7 @@ const modeValues = source => Object.fromEntries(MODE_KEYS
 // scrim: an empty chat shows the painting as painted. In a conversation Reading
 // focus tones it toward the light ground, a frosted pale pane (toningSet).
 const GRUVBOX_LIGHT = {
-  scrim: 0, card: 0.86, bubble: 0.86, page: 0.90, rail: 0.56,
+  scrim: 0, card: 0.86, bubble: 0.86, page: 0.90, rail: 0.46,
   ground: '#fbf1c7', deeper: '#f9f5d7', cardTint: '#f2e5bc', bubbleTint: '#ebdbb2', edge: '#bdae93',
   accent: '#af3a03', ink: '#282828', ink2: '#3c3836', ink3: '#504945', quiet: '#5a524c', ink4: '#5f564f',
   link: '#076678', code: '#8f3f71', quote: '#35664a'
@@ -557,6 +559,10 @@ const remotePicture = v => {
   const t = String(v || '').trim()
   return t.startsWith('//') || (/^[a-z][a-z0-9+.-]+:/i.test(t) && !/^(?:file|data):/i.test(t))
 }
+// The Menu rail opacity the slider first shipped with, per mode. Records hold
+// every knob, so these were saved into every look whether or not the rail
+// was touched; skinValues reads them as the current default.
+const RETIRED_RAIL = { dark: 0.7, light: 0.56 }
 // One of a record's two sets, as the values to paint.
 const skinValues = (record, mode) => {
   const light = mode === 'light'
@@ -568,6 +574,9 @@ const skinValues = (record, mode) => {
     const slider = SKIN_SLIDERS.find(s => s[0] === key)
     if (slider) {
       const n = Number(v)
+      // A rail still at the first build's default was never chosen: every
+      // record saved since then holds it. It follows the current default.
+      if (key === 'rail' && n === RETIRED_RAIL[light ? 'light' : 'dark']) continue
       if (Number.isFinite(n)) out[key] = Math.min(slider[3], Math.max(slider[2], n))
     } else if (SKIN_COLORS.some(c => c[0] === key)) {
       if (typeof v === 'string' && SKIN_HEX.test(v.trim())) out[key] = v.trim()
