@@ -22,9 +22,11 @@ record and theme file. The Custom slots are born as designed looks of their own
 has four finished appearances. It paints a picture from its `assets/` behind the
 window, and solves a readable panel tone per reply. It makes no network requests.
 
-The plugin is built to be listed in the Hermes plugin marketplace. Every change
-has to keep it listable: read "Marketplace compliance" before adding anything
-that touches the app.
+The plugin is built to be listed in the Hermes plugin marketplace, but it is
+not released yet and has not been submitted for admission. Until it is, docs
+and messages must not say it is listed, admitted or published (the README
+carries a status note saying so). Every change still has to keep it listable:
+read "Marketplace compliance" before adding anything that touches the app.
 
 ## Ground rules
 
@@ -38,8 +40,9 @@ that touches the app.
 ## Marketplace compliance
 
 The catalog admits a plugin by PR, pinned to one commit, and a reviewer reads
-that commit by hand. These rules are what got this version admitted; breaking
-one gets it refused or delisted.
+that commit by hand. These rules are what that review checks, so the plugin
+keeps to them now, before it is submitted; breaking one would get it refused,
+or delisted once it is in.
 
 1. **SDK surface only (catalog rule 8).** Build features from the SDK's areas
    (`themes`, `transcript.directives`, settings, composer areas), `ctx.storage`,

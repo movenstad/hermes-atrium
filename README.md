@@ -4,6 +4,11 @@ Customizable themes for Hermes Agent. It puts a painting, or any picture you
 choose, behind the app. The sidebar, cards and composer turn into tinted,
 translucent glass, and every reply sits on a panel so it stays readable.
 
+> **Status: not released yet.** Hermes Atrium is still in development. It has
+> not been published or submitted to the Hermes plugin marketplace, so it does
+> not appear in the marketplace's catalog. For now it installs straight from
+> this repository (see [Install](#install)).
+
 <p align="center">
   <img src="docs/images/hero.jpg" alt="Hermes Atrium: the Gruvbox, Watzmann, Stalheim and Dresden looks" width="720">
 </p>
@@ -59,18 +64,23 @@ mode.
 
 ## Install
 
+Atrium is not in the marketplace catalog yet, so install it from this
+repository by name:
+
 ```
 hermes plugins install movenstad/hermes-atrium
 ```
 
-Then enable it in **Hermes Market** (or answer yes when the installer asks).
+Then enable it among your installed plugins in **Hermes Market** (or answer
+yes when the installer asks).
 
 ## Settings
 
 The settings page edits whichever look is selected. The other looks keep their
-own values. To open it, find Hermes Atrium in **Hermes Market**, open its card
-and press the gear. On Hermes before 1.0 it is **Settings --> Plugins -->
-Hermes Atrium**.
+own values. To open it, press **Atrium** in the app's left menu, below the
+other destinations. You can also find Hermes Atrium in **Hermes Market**, open
+its card and press the gear. On Hermes before 1.0 it is **Settings --> Plugins
+--> Hermes Atrium**.
 
 | Section | What is in it |
 | --- | --- |

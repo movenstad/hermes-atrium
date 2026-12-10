@@ -4759,6 +4759,19 @@ export default {
       render: () => jsx(PhaseChip, { appearance, onSelect: selectAppearance, onMode: mode => reportMode(mode) })
     })
 
+    // ── a row in the app's left menu, straight to the settings page ──
+    // The settings page is otherwise four steps deep (Market, search, card,
+    // gear). The path is the one `pluginSettingsHref('hermes-atrium')` builds;
+    // it is written out because importing a name an older SDK lacks fails the
+    // whole module, and the area is named as a string for the same reason. A
+    // host without the area never mounts the row.
+    ctx.register({
+      id: 'nav',
+      area: 'sidebar.nav',
+      order: 90,
+      data: { codicon: 'atrium', label: 'Atrium', path: '/settings?tab=plugins&plugin=hermes-atrium' }
+    })
+
     // ── settings ─────────────────────────────────────────────────────────────
     // Look is the short, front page: the appearance gallery, the background and
     // Hermes Atrium styling switches. Picture knobs appear only on Custom, and the long
