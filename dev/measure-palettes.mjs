@@ -95,11 +95,16 @@ async function pictureGrid(chrome, file) {
 // column, which is what the panel tone and alpha are solved from. `focus` is a
 // READING_FOCUS level, measured in a conversation with its blurred copy made
 // (the normal path); chatGlass in plugin.js folds the look's own glass into it.
-function backdropSample(source, skin, focus = null, darkSet = skin) {
-  // Reading focus tones a light look's conversation with its dark set
+function backdropSample(source, skin, focus = null) {
+  return [mean(backdropCells(source, skin, focus))]
+}
+// Every grid cell behind the reading column, before the mean. The stage veil is
+// solved against these (stageGround in plugin.js).
+function backdropCells(source, skin, focus = null) {
+  // Reading focus tones a conversation with the set on screen, light or dark
   // (toningSet in plugin.js).
   const toning = Boolean(focus) && (focus.blur > 0 || focus.scrim > 0 || focus.band > 0 || focus.saturate !== 1 || focus.brightness !== 1)
-  const set = toning && isPale(skin) ? darkSet : skin
+  const set = skin
   const deeper = hexRgb(set.deeper)
   const scrim = Number.isFinite(Number(set.scrim)) ? Number(set.scrim) : 0.31
   const posX = Number.isFinite(Number(skin.posX)) ? Number(skin.posX) : 46
@@ -112,7 +117,8 @@ function backdropSample(source, skin, focus = null, darkSet = skin) {
   const look = blur > 0
   const on = toning
   const saturate = (look ? (Number.isFinite(Number(skin.saturate)) ? Number(skin.saturate) : 1.3) : 1) * (on ? focus.saturate : 1)
-  const brightness = (look ? (Number.isFinite(Number(skin.brightness)) ? Number(skin.brightness) : 0.9) : 1) * (on ? focus.brightness : 1)
+  // A light set's focus does not darken (chatGlass in plugin.js).
+  const brightness = (look ? (Number.isFinite(Number(skin.brightness)) ? Number(skin.brightness) : 0.9) : 1) * (on && !isPale(skin) ? focus.brightness : 1)
   const filter = rgb => {
     const luma = rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722
     return rgb.map(v => Math.max(0, Math.min(255, (luma + (v - luma) * saturate) * brightness)))
@@ -146,11 +152,43 @@ function backdropSample(source, skin, focus = null, darkSet = skin) {
       samples.push(rgb)
     }
   }
-  return samples.length ? [mean(samples)] : [[0, 0, 0]]
+  return samples.length ? samples : [[0, 0, 0]]
+}
+
+// ── stageGround / stageVeil, mirrored ───────────────────────────────────────
+const STAGE_VEIL_MAX = 0.92
+const STAGE_PERCENTILE = 0.1
+const STAGE_BODY_TARGET = 7
+const STAGE_FAINT_TARGET = 4.5
+function stageGround(ink, cells) {
+  const ranked = [...cells].sort((a, b) => contrast(ink, a) - contrast(ink, b))
+  return ranked[Math.floor((ranked.length - 1) * STAGE_PERCENTILE)] || ranked[0]
+}
+function stageVeil(inks, tint, ground) {
+  const passes = alpha => inks.every(([ink, target]) => contrast(ink, composite(ground, tint, alpha)) >= target)
+  if (!ground || passes(0)) return 0
+  if (!passes(STAGE_VEIL_MAX)) return STAGE_VEIL_MAX
+  let lo = 0, hi = STAGE_VEIL_MAX
+  for (let i = 0; i < 20; i += 1) {
+    const mid = (lo + hi) / 2
+    if (passes(mid)) hi = mid
+    else lo = mid
+  }
+  return Math.ceil(hi * 1000) / 1000
+}
+// Bare prose on the redesign's stage at one Reading focus level: the veil the
+// plugin solves with reply panels off, and the body and faint ink it leaves.
+// Measured on the same ranked cell the veil was solved on.
+function stageAt(skin, source, focus) {
+  const ink = hexRgb(skin.ink), faint = hexRgb(skin.ink3), tint = hexRgb(skin.ground)
+  const ground = stageGround(ink, backdropCells(source, skin, focus))
+  const alpha = stageVeil([[ink, STAGE_BODY_TARGET], [faint, STAGE_FAINT_TARGET]], tint, ground)
+  const under = composite(ground, tint, alpha)
+  return { ratio: contrast(ink, under), faint: contrast(faint, under), alpha }
 }
 
 // ── replyMaterial / replyPanelTone, mirrored ────────────────────────────────
-function panelTone(ink, tint, samples, dials, lift = [255, 255, 255]) {
+function panelTone(ink, tint, samples, dials, lift = [255, 255, 255], forced = null) {
   const dark = contrast(ink, tint) >= TARGET ? tint : [9 * 0.1, 13 * 0.1, 22 * 0.1]
   const pale = luminance(tint) > luminance(ink)
   const light = pale && contrast(ink, tint) >= TARGET ? tint : composite(tint, [255, 255, 255], 0.97)
@@ -162,8 +200,8 @@ function panelTone(ink, tint, samples, dials, lift = [255, 255, 255]) {
   if (contrast(ink, stop) < TARGET) return stop
   // The light step goes toward the look's Edges colour, as in plugin.js.
   const up = pale ? [255, 255, 255] : luminance(lift) > luminance(base) ? lift : base
-  const toward = separation(clampRgb(composite(base, up, cap))) >= separation(clampRgb(composite(base, [0, 0, 0], cap)))
-    ? up : [0, 0, 0]
+  const toward = forced || (separation(clampRgb(composite(base, up, cap))) >= separation(clampRgb(composite(base, [0, 0, 0], cap)))
+    ? up : [0, 0, 0])
   let best = { tone: stop, sep: separation(stop) }
   for (let i = 1; i <= 40; i += 1) {
     const rgb = clampRgb(composite(base, toward, (i / 40) * cap))
@@ -175,9 +213,9 @@ function panelTone(ink, tint, samples, dials, lift = [255, 255, 255]) {
   return best.tone
 }
 
-function replyMaterial(ink, tint, samples, dials, lift) {
+function replyMaterial(ink, tint, samples, dials, lift, forced = null) {
   const before = Math.min(...samples.map(rgb => contrast(ink, rgb)))
-  const color = panelTone(ink, tint, samples, dials, lift)
+  const color = panelTone(ink, tint, samples, dials, lift, forced)
   const at = alpha => Math.min(...samples.map(rgb => contrast(ink, composite(rgb, color, alpha))))
   let solved = 0
   if (before < TARGET) {
@@ -195,13 +233,30 @@ function replyMaterial(ink, tint, samples, dials, lift) {
 
 // The reply panel at one Reading focus level: the backdrop it is solved
 // against, and Solid's opaque floor, as syncPanel applies it.
-function panelAt(skin, source, panelDials, focus, darkSet = skin) {
+function panelAt(skin, source, panelDials, focus) {
   const ink = hexRgb(skin.ink)
   const dials = focus?.solid ? { ...panelDials, solid: 1, max: 1 } : panelDials
-  const samples = backdropSample(source, skin, focus, darkSet)
+  const samples = backdropSample(source, skin, focus)
   const material = replyMaterial(ink, hexRgb(skin.ground), samples, dials, hexRgb(skin.edge))
   const grounds = samples.map(s => composite(s, material.color, material.alpha))
   return { ratio: Math.min(...grounds.map(g => contrast(ink, g))), alpha: material.alpha }
+}
+
+// The redesign's reply panel at one Reading focus level (renderReplyGround in
+// plugin.js): the stage veil solved for the faint tier alone, then the panel,
+// the lightest tint the quiet tier clears AA on in dark and the look's ground
+// stepped only lighter in light, solved against that veiled stage. Measured as the panel is, on the mean.
+function portalPanelAt(skin, source, panelDials, focus) {
+  const ink = hexRgb(skin.ink), faint = hexRgb(skin.ink3), tint = hexRgb(skin.ground)
+  const dials = focus?.solid ? { ...panelDials, solid: 1, max: 1 } : panelDials
+  const cells = backdropCells(source, skin, focus)
+  const veil = stageVeil([[faint, STAGE_FAINT_TARGET]], tint, stageGround(ink, cells))
+  const stage = [mean(cells.map(c => composite(c, tint, veil)))]
+  const pale = isPale(skin)
+  const darkTint = [skin.bubbleTint, skin.cardTint].map(hexRgb).find(t => contrast(hexRgb(skin.quiet), t) >= TARGET) || tint
+  const material = replyMaterial(ink, pale ? hexRgb(skin.ground) : darkTint, stage, dials, hexRgb(skin.edge), pale ? [255, 255, 255] : null)
+  const under = composite(stage[0], material.color, material.alpha)
+  return { ratio: contrast(ink, under), alpha: material.alpha, veil, edge: contrast(under, stage[0]) }
 }
 
 // ── the surfaces a palette actually paints ──────────────────────────────────
@@ -346,7 +401,7 @@ async function main() {
   ]
   const looks = [
     ...dark,
-    ...dark.map(l => ({ ...l, light: true, darkSet: l.skin, label: `${l.label} light`, skin: { ...l.skin, ...GRUVBOX_LIGHT, ...(LOOK_PRESETS[l.id]?.light || {}) } }))
+    ...dark.map(l => ({ ...l, light: true, label: `${l.label} light`, skin: { ...l.skin, ...GRUVBOX_LIGHT, ...(LOOK_PRESETS[l.id]?.light || {}) } }))
   ].filter(l => !only || l.id === only || l.label.toLowerCase().startsWith(only.toLowerCase()) || path.basename(l.skin.image) === only)
 
   if (!looks.length) {
@@ -362,8 +417,10 @@ async function main() {
       continue
     }
     const source = await pictureGrid(chrome, file)
-    const focus = Object.fromEntries(Object.entries(READING_FOCUS).map(([level, f]) => [level, panelAt(look.skin, source, PANEL_DEFAULTS, f, look.darkSet)]))
-    rows.push({ ...look, file: path.basename(file), m: measure(look.skin, source, PANEL_DEFAULTS), focus })
+    const focus = Object.fromEntries(Object.entries(READING_FOCUS).map(([level, f]) => [level, panelAt(look.skin, source, PANEL_DEFAULTS, f)]))
+    const stage = Object.fromEntries(Object.entries(READING_FOCUS).map(([level, f]) => [level, stageAt(look.skin, source, f)]))
+    const portal = Object.fromEntries(Object.entries(READING_FOCUS).map(([level, f]) => [level, portalPanelAt(look.skin, source, PANEL_DEFAULTS, f)]))
+    rows.push({ ...look, file: path.basename(file), m: measure(look.skin, source, PANEL_DEFAULTS), focus, stage, portal })
   }
 
   const base = rows.find(r => r.id === 'gruvbox' && !r.light)?.m
@@ -391,6 +448,16 @@ Ink on the reply panel at each Reading focus level, in a conversation, as ratio 
   console.log(`${pad('look', 16)}${levels.map(l => pad(l, 14)).join('')}`)
   for (const r of rows) console.log(`${pad(r.label, 16)}${levels.map(l => pad(`${num(r.focus[l].ratio)} (${num(r.focus[l].alpha)})`, 14)).join('')}`)
 
+  console.log(`
+Ink on the redesign's reply panel, as ratio (panel alpha, edge against the stage, stage veil)`)
+  console.log(`${pad('look', 16)}${levels.map(l => pad(l, 24)).join('')}`)
+  for (const r of rows) console.log(`${pad(r.label, 16)}${levels.map(l => pad(`${num(r.portal[l].ratio)} (${num(r.portal[l].alpha)} ${num(r.portal[l].edge)} ${num(r.portal[l].veil)})`, 24)).join('')}`)
+
+  console.log(`
+Bare prose on the redesign's stage with reply panels off, as body/faint ratio (stage veil alpha)`)
+  console.log(`${pad('look', 16)}${levels.map(l => pad(l, 20)).join('')}`)
+  for (const r of rows) console.log(`${pad(r.label, 16)}${levels.map(l => pad(`${num(r.stage[l].ratio)}/${num(r.stage[l].faint)} (${num(r.stage[l].alpha)})`, 20)).join('')}`)
+
   // Fail only on things that are bugs rather than taste: body text below AA, or
   // a tier that has fallen under the shipped look's own value.
   const problems = []
@@ -401,6 +468,12 @@ Ink on the reply panel at each Reading focus level, in a conversation, as ratio 
     if (r.code.ratio < TARGET) problems.push(`${r.label}: ${r.code.name} in a code block is ${num(r.code.ratio)}:1, under AA`)
     for (const [level, f] of Object.entries(r.focus)) {
       if (f.ratio < TARGET) problems.push(`${r.label}: ink on the reply panel at Reading focus ${level} is ${num(f.ratio)}:1, under AA`)
+    }
+    for (const [level, f] of Object.entries(r.portal)) {
+      if (f.ratio < TARGET) problems.push(`${r.label}: ink on the redesign's reply panel at Reading focus ${level} is ${num(f.ratio)}:1, under AA`)
+    }
+    for (const [level, f] of Object.entries(r.stage)) {
+      if (f.ratio < TARGET) problems.push(`${r.label}: bare prose on the stage at Reading focus ${level} is ${num(f.ratio)}:1, under AA`)
     }
     // A light set has no shipped look to be judged against, so every tier of it
     // is held to AA, on the chrome pane and on a sidebar card, and so are the

@@ -47,7 +47,8 @@ follows Hermes's **Light**, **Dark** or **System** setting.
 
 In light mode an empty chat shows the picture as painted, with no scrim or tint
 over it. The words there sit straight on the picture, so they stay light.
-Opening a conversation darkens it through Reading focus, as in dark mode.
+Opening a conversation turns it into frosted, pale glass through Reading focus,
+so the dark text has a light ground under it.
 
 Settings edits the set for the mode you are in: the colours, the scrim, and the
 card, message and page opacities. The picture, its position, the blur and the
@@ -62,13 +63,14 @@ mode.
 hermes plugins install movenstad/hermes-atrium
 ```
 
-Then enable it in **Settings -> Plugins** (or answer yes when the installer
-asks).
+Then enable it in **Hermes Market** (or answer yes when the installer asks).
 
 ## Settings
 
-**Settings --> Plugins --> Hermes Atrium** edits whichever look is selected.
-The other looks keep their own values.
+The settings page edits whichever look is selected. The other looks keep their
+own values. To open it, find Hermes Atrium in **Hermes Market**, open its card
+and press the gear. On Hermes before 1.0 it is **Settings --> Plugins -->
+Hermes Atrium**.
 
 | Section | What is in it |
 | --- | --- |
@@ -77,7 +79,7 @@ The other looks keep their own values.
 | Opacity | How much of the picture the sidebar, cards, your messages and pages let through. |
 | Colours | The palette in three groups: surfaces, text, and prose and accent. |
 | Reply panels | The panel behind every reply, with five dials under **Tune panel**. |
-| Layout & motion | Reading focus, spacious margins and app animations. |
+| Layout & motion | Reading focus, spacious margins (classic layout only; Hermes 1.0 has its own **Reading width** in Appearance) and app animations. |
 
 ![The Hermes Atrium settings page](docs/images/settings.png)
 
@@ -99,15 +101,27 @@ the first message fades it back.
 | Strong | A heavy blur and muted colour, darkest behind the reading column. |
 | Solid | Strong, and every reply sits on an opaque panel. |
 
-Light mode does the same in a conversation, using the dark set's colour and
-scrim, so a chat's background looks alike in both modes.
+Light mode tones toward the look's light ground instead of darkening, so a
+conversation reads as frosted, pale glass.
+
+On Hermes 1.0 a conversation sits on the stage, the pane inside the window's
+frame. Atrium lays a veil of the look's own ground over it, as thin as the
+picture allows: just enough that replies read at 7:1 (WCAG AAA) and
+timestamps and labels at 4.5:1. With reply panels on, the panels carry the
+replies, so the veil only needs to lift the labels between them. A dark
+painting such as Dresden needs no veil at all in dark mode. An empty chat has
+no veil, so the painting shows in full.
 
 ### Reply panels
 
 **Reply panels** gives every reply a solid panel, so prose never sits directly
 on the picture. The panel's tone is solved against the picture actually behind
 the reading column, so the same numbers work on a painting and on a photograph
-you drop in. With it on, five sliders appear under **Tune panel**:
+you drop in. On Hermes 1.0 the panels are flat cards edged by the frame's
+hairline. In dark mode they share a tint with your own messages, or the card
+tint where a look's faint text needs it. In light mode they are the look's own
+ground, a step lighter than the stage. With it on, five sliders appear under
+**Tune panel**:
 
 ![The Reply panels settings](docs/images/reply-panels.png)
 

@@ -146,4 +146,4 @@ export async function serve(routes) {
 // The plugin keeps its panel solver private, so a measurement tool has to
 // restate it. Naming the functions here makes that debt visible: when one of
 // them changes in plugin.js, change it here too.
-export const MIRRORED = ['pictureBackdrop', 'replyMaterial', 'replyPanelTone']
+export const MIRRORED = ['pictureBackdrop', 'replyMaterial', 'replyPanelTone', 'stageGround', 'stageVeil', 'chatGlass', 'renderReplyGround']

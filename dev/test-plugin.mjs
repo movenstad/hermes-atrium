@@ -295,7 +295,8 @@ async function main() {
   check('light mode puts inline code on the light ground', inLight.inline.startsWith('rgba(246, 248, 251'), inLight.inline)
   // Light mode lays nothing over the picture of an empty chat: every gradient on
   // its layer is fully clear, with no grain or top shade. Behind a conversation
-  // Reading focus darkens it with the dark set's ground, as in dark mode.
+  // Reading focus tones it toward the light set and never dims it, so dark ink
+  // has a pale ground: darkening it there left dark text on a dark picture.
   const tint = await view.evaluate(() => {
     const css = [...document.querySelectorAll('style')].map(s => s.textContent).join(String.fromCharCode(10))
     const layers = [...css.matchAll(/(?:^|\s)html::before \{[^}]*\}/g)].map(m => m[0])
@@ -304,15 +305,16 @@ async function main() {
     return {
       layers: layers.length, alphas: alphas.length, strongest: Math.max(0, ...alphas),
       grain: layers.some(layer => layer.includes('feTurbulence')),
-      darkens: chat.includes('rgba(13, 17, 23, 0.18)'),
-      dims: /brightness\(0\.88\)/.test(css),
+      chat,
+      darkens: chat.includes('rgba(13, 17, 23,'),
+      dims: [...css.matchAll(/brightness\(([\d.]+)\)/g)].some(m => Number(m[1]) < 1 && !/\.shiki/.test(css.slice(Math.max(0, m.index - 40), m.index))),
       shade: /html:root body::after/.test(css),
       emptyInk: /html:not\(\.dark\) \[data-slot='aui_intro'\][^{]*\{\s*color: (#[0-9a-f]{6})/i.exec(css)?.[1] || null
     }
   })
   check('light mode lays no tint over an empty chat\'s picture',
     tint.layers >= 1 && tint.alphas > 0 && tint.strongest === 0 && !tint.grain && !tint.shade, JSON.stringify(tint))
-  check('a light conversation darkens the picture as dark mode does', tint.darkens && tint.dims, `${tint.darkens} ${tint.dims}`)
+  check('a light conversation tones the picture light, not dark', tint.chat.length > 0 && !tint.darkens && !tint.dims, `${tint.darkens} ${tint.dims} ${tint.chat.slice(0, 300)}`)
   check('words on the bare picture stay light in light mode', tint.emptyInk === '#e6edf3', String(tint.emptyInk))
 
   // A switch made while the window is hidden gets its reply panel once shown.
