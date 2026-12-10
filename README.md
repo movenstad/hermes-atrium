@@ -76,7 +76,7 @@ Hermes Atrium**.
 | --- | --- |
 | Appearance | The four looks, and the **Background** and **Hermes Atrium styling** switches. |
 | Picture | **Choose image…**, the picture's path, **Reset look** and **Theme file**. Then fit, position, the scrim that holds the picture back, and Glass blur. |
-| Opacity | How much of the picture the sidebar, cards, your messages and pages let through. |
+| Opacity | How much of the picture the sidebar, cards, your messages, pages and the menu rail let through. Menu rail is the column of destinations on Hermes 1.0, drawn as a rounded card like the frame beside it; the status bar shares its backing. |
 | Colours | The palette in three groups: surfaces, text, and prose and accent. |
 | Reply panels | The panel behind every reply, with five dials under **Tune panel**. |
 | Layout & motion | Reading focus, spacious margins (classic layout only; Hermes 1.0 has its own **Reading width** in Appearance) and app animations. |

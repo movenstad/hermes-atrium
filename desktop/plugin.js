@@ -148,6 +148,10 @@ const SKIN_DEFAULTS = {
   // about 0.90 it is a panel you can see the painting through; above about
   // 0.94 it is a slab. It starts at the tier the host itself uses.
   page: 0.86,
+  // The redesign's menu rail and status bar sit on the bare picture, outside
+  // the frame. 0.70 is what a pale sky (Watzmann) needs before the dark set's
+  // light ink reads on them; a dark painting can take far less.
+  rail: 0.70,
   // The surfaces are gruvbox's own dark backgrounds (morhetz/gruvbox, medium
   // contrast): bg0 for the reading ground, bg0_h for the sidebar and the
   // deepest fills, bg1 for cards, bg2 for your messages (Pmenu) and bg3 for
@@ -201,7 +205,10 @@ const SKIN_SLIDERS = [
   // reply panel solving a tone for it, so a clear page would put labels
   // straight back on the picture, which is the bug this surface exists to fix.
   // 1 is a solid sheet for anyone who wants the pages opaque.
-  ['page', 'Pages', 0.5, 1, 0.01, pct]
+  ['page', 'Pages', 0.5, 1, 0.01, pct],
+  // Zero is allowed: over a dark painting the rail can be clear glass, and the
+  // ink is the user's to judge. Hermes 1.0 only; the classic shell has no rail.
+  ['rail', 'Menu rail', 0, 1, 0.01, pct]
 ]
 const SKIN_COLORS = [
   ['ground', 'Chat ground'],
@@ -227,7 +234,7 @@ let SKIN = { ...SKIN_DEFAULTS }
 // holds the light one. The picture, its fit and position, the glass and the
 // sidebar wash are shared. Which set is on screen follows the app's own Light,
 // Dark or System setting.
-const MODE_KEYS = ['scrim', 'card', 'bubble', 'page', ...SKIN_COLORS.map(c => c[0])]
+const MODE_KEYS = ['scrim', 'card', 'bubble', 'page', 'rail', ...SKIN_COLORS.map(c => c[0])]
 const modeValues = source => Object.fromEntries(MODE_KEYS
   .filter(key => source?.[key] !== undefined && source[key] !== null && source[key] !== '')
   .map(key => [key, source[key]]))
@@ -239,7 +246,7 @@ const modeValues = source => Object.fromEntries(MODE_KEYS
 // scrim: an empty chat shows the painting as painted. In a conversation Reading
 // focus tones it toward the light ground, a frosted pale pane (toningSet).
 const GRUVBOX_LIGHT = {
-  scrim: 0, card: 0.86, bubble: 0.86, page: 0.90,
+  scrim: 0, card: 0.86, bubble: 0.86, page: 0.90, rail: 0.56,
   ground: '#fbf1c7', deeper: '#f9f5d7', cardTint: '#f2e5bc', bubbleTint: '#ebdbb2', edge: '#bdae93',
   accent: '#af3a03', ink: '#282828', ink2: '#3c3836', ink3: '#504945', quiet: '#5a524c', ink4: '#5f564f',
   link: '#076678', code: '#8f3f71', quote: '#35664a'
@@ -2077,17 +2084,30 @@ const portalCss = () => {
     // The rail and the status bar sit on the bare canvas, so their ink lands
     // straight on the painting. A pale sky (Watzmann) drops the dark set's
     // light ink to about 2:1, and a light set has no scrim at all, so both
-    // modes give them a frosted backing. Dark needs more of it: light ink over
-    // a bright sky is the harder case. The picture's colour still shows through.
+    // modes give them a frosted backing, as much as Menu rail opacity asks for.
+    // The picture's colour still shows through.
     `html${P} {`,
-    '  --atr-canvas-backing: color-mix(in srgb, var(--atr-tint) 70%, transparent);',
+    `  --atr-canvas-backing: color-mix(in srgb, var(--atr-tint) ${Math.round(skinNumber(SKIN.rail, 0.7) * 100)}%, transparent);`,
     '}',
-    `html${P}:not(.dark) {`,
-    '  --atr-canvas-backing: var(--atr-glass-sunk);',
-    '}',
+    // The rail is painted as a card of its own, inset and rounded like the
+    // workspace frame beside it. Painted on the whole column it was a slab
+    // flush with the window's edges, the one square shape next to a rounded
+    // frame. The card lives on ::after because the host's ::before is the
+    // window's drag strip; isolation keeps the card's z-index under the rail's
+    // own buttons without dropping it behind the picture.
     `${P} [data-slot='global-nav'] {`,
+    '  isolation: isolate;',
+    '}',
+    `${P} [data-slot='global-nav']::after {`,
+    "  content: '';",
+    '  position: absolute;',
+    '  z-index: -1;',
+    '  inset: var(--portal-workspace-inset-top, 6px);',
+    '  border-radius: var(--portal-radius-frame, 15px);',
     '  background-color: var(--atr-canvas-backing);',
     '  backdrop-filter: var(--atr-frost);',
+    '  box-shadow: inset 0 0 0 1px var(--portal-stroke-hairline, rgba(var(--atr-hi, 255, 255, 255), 0.11));',
+    '  pointer-events: none;',
     '}',
     // Rounded like the chips it holds.
     `${P} [data-slot='portal-status-bar'] {`,
@@ -2099,7 +2119,11 @@ const portalCss = () => {
     // the painting under an 85% slab on the screen meant to show it off. The
     // landing has no text on the picture but its own composer, so it goes
     // clear and keeps only the look's own scrim, as the classic empty chat did.
-    `${P} :is([data-chat-surface][data-chat-landing='true'], [data-tree-group]:has([data-chat-landing='true'])) {`,
+    // A workspace page (Market, Connections) opens in the same group, over a
+    // landing that stays mounted under it, so a group showing a page keeps
+    // its veil: matched on the landing alone, those pages lost their backing
+    // whenever the chat behind them was a new one.
+    `${P} :is([data-chat-surface][data-chat-landing='true'], [data-tree-group]:not([data-zone-page]):has([data-chat-landing='true'])) {`,
     '  --artwork-veil: transparent !important;',
     '}',
     // The strip under the pinned prompt and the floor behind the composer lay
@@ -5829,8 +5853,8 @@ export default {
     const SkinOpacity = () => {
       const cfg = skinValues(useValue(skin), useValue(uiMode))
       return jsxs('div', { className: 'flex flex-col gap-0.5', children: [
-        ModeNote('Cards, your messages and pages'),
-        ...['sidebar', 'card', 'bubble', 'page'].map(key => SkinSlider(cfg, key))
+        ModeNote('Cards, your messages, pages and the menu rail'),
+        ...['sidebar', 'card', 'bubble', 'page', 'rail'].map(key => SkinSlider(cfg, key))
       ] })
     }
 
