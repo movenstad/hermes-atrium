@@ -426,14 +426,12 @@ async function main() {
     const root = document.getElementById('atrium-settings')
     const range = label => root.querySelector(`input[type=range][aria-label="${label}"]`)
     return {
-      blur: range('Blur in chats')?.value,
-      saturateOff: range('Colour in chats')?.hasAttribute('disabled'),
-      brightnessOff: range('Brightness in chats')?.hasAttribute('disabled'),
+      blur: Boolean(range('Blur in chats') || range('Glass blur') || range('Colour in chats') || range('Brightness in chats')),
       tint: root.textContent.includes('Tint the accent'),
       chatPane: root.textContent.includes('Chat pane opacity')
     }
   })
-  check('saturation and brightness are greyed out at blur 0', controls.blur === '0' && controls.saturateOff && controls.brightnessOff, JSON.stringify(controls))
+  check('the look blur controls are folded into Reading focus', !controls.blur, JSON.stringify(controls))
   check('retired controls are gone', !controls.tint && !controls.chatPane)
   // A web address typed into the picture box is refused, not painted.
   await view.evaluate(() => {
@@ -457,12 +455,22 @@ async function main() {
   }
 
   // Reset returns the slot to its own preset.
+  // One click only arms it; the second resets.
   const reset = await view.evaluate(() => {
     const b = [...document.querySelectorAll('#atrium-settings button')].find(x => x.textContent.trim() === 'Reset look')
     if (!b) return false
     b.click(); return true
   })
   check('found the Reset button', reset)
+  await view.waitForTimeout(300)
+  // The test page renders settings once, so remount to read the new label.
+  await view.evaluate(() => { document.querySelectorAll('#atrium-settings').forEach(n => n.remove()); window.__mountSettings() })
+  const armed = await view.evaluate(() => ({
+    label: [...document.querySelectorAll('#atrium-settings button')].some(x => x.textContent.trim() === 'Click again to reset'),
+    card: JSON.parse(localStorage.getItem('hermes.plugin.hermes-atrium.skin2') || '{}').card
+  }))
+  check('one click on Reset only arms it', armed.label && Number(armed.card) === 0.95, JSON.stringify(armed))
+  await view.evaluate(() => [...document.querySelectorAll('#atrium-settings button')].find(x => x.textContent.trim() === 'Click again to reset')?.click())
   await view.waitForTimeout(500)
   const afterReset = await view.evaluate(() => {
     const base = document.getElementById('atr-chrome-base')?.textContent || ''
@@ -498,6 +506,9 @@ async function main() {
     b.click(); return true
   })
   check('found Reset with an upload in place', resetUpload)
+  await view.waitForTimeout(300)
+  await view.evaluate(() => { document.querySelectorAll('#atrium-settings').forEach(n => n.remove()); window.__mountSettings() })
+  await view.evaluate(() => [...document.querySelectorAll('#atrium-settings button')].find(x => x.textContent.trim() === 'Click again to reset')?.click())
   await view.waitForTimeout(600)
   const cleared = await view.evaluate(() => ({
     key: localStorage.getItem('hermes.plugin.hermes-atrium.skinImage2'),
@@ -679,7 +690,7 @@ async function main() {
   await view.evaluate(rec => {
     localStorage.setItem('hermes.plugin.hermes-atrium.gruvboxSkin', JSON.stringify(rec))
     localStorage.setItem('hermes.plugin.hermes-atrium.look', JSON.stringify('gruvbox'))
-  }, { ...prevDefault, blur: 5, edge: '#123456' })
+  }, { ...prevDefault, posX: 30, edge: '#123456' })
   await open()
   const gruv = await view.evaluate(() => {
     const base = document.getElementById('atr-chrome-base')?.textContent || ''
@@ -690,7 +701,10 @@ async function main() {
     }
   })
   check('Gruvbox upgrade takes the real gruvbox ground', gruv.rec?.ground === '#282828' && gruv.rec?.deeper === '#1d2021' && gruv.painted === '#282828', `${gruv.rec?.ground} ${gruv.rec?.deeper} painted ${gruv.painted}`)
-  check('Gruvbox upgrade keeps a chosen surface and other knobs', gruv.rec?.edge === '#123456' && Number(gruv.rec?.blur) === 5, `${gruv.rec?.edge} blur ${gruv.rec?.blur}`)
+  await view.evaluate(() => { document.querySelectorAll('#atrium-settings').forEach(n => n.remove()); window.__mountSettings() })
+  const gruvFile = await view.evaluate(() => [...document.querySelectorAll('#atrium-settings button')].find(x => x.textContent.trim() === 'Theme file')?.title || '')
+  check('Gruvbox has a theme file of its own', gruvFile.includes('hermes-atrium-theme-gruvbox.json'), gruvFile)
+  check('Gruvbox upgrade keeps a chosen surface and other knobs', gruv.rec?.edge === '#123456' && Number(gruv.rec?.posX) === 30, `${gruv.rec?.edge} posX ${gruv.rec?.posX}`)
 
   // Screenshots from clean storage, for a human eye. The page is http and the
   // sheet names file:// urls, so those are pointed at the server for the shot

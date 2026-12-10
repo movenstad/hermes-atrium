@@ -126,14 +126,12 @@ const SKIN_DEFAULTS = {
   posX: 46,
   posY: 45,
   scrim: 0.31,
-  // No blur and no sidebar wash by default. A still picture gains nothing from
-  // being blurred behind the reading column, and the blur was a full-window
-  // compositor pass on every scroll. The sidebar's zero is the same idea for
-  // the rail: the gaps between the cards show the picture at full strength,
-  // which is what makes the cards float.
-  blur: 0,
-  saturate: 1.3,
-  brightness: 0.90,
+  // No sidebar wash by default: the gaps between the cards show the picture at
+  // full strength, which is what makes the cards float. A look has no blur of
+  // its own any more. Reading focus is the one control for the picture behind
+  // a conversation, so two settings no longer fight over the same layer; a
+  // record or theme file that still holds `blur`, `saturate` or `brightness`
+  // has them dropped on its next write (readLookSkin keeps only these keys).
   sidebar: 0,
   card: 0.78,
   bubble: 0.78,
@@ -186,16 +184,8 @@ const SKIN_DEFAULTS = {
 // [key, label, min, max, step, readout]. The readout is what Settings prints
 // beside the slider; setSkin only reads the range.
 const pct = v => `${Math.round(v * 100)}%`
-const times = v => `${Number(v).toFixed(2)}x`
 const SKIN_SLIDERS = [
   ['scrim', 'Picture wash', 0, 0.9, 0.01, pct],
-  // Named for where it acts: the picture behind a conversation. It shares one
-  // layer with Reading focus (chatGlass), and the stronger blur of the two wins.
-  ['blur', 'Blur in chats', 0, 40, 1, v => `${v} px`],
-  // Both act on the blurred layer (a backdrop-filter on html::after), which is
-  // only painted while blur is above 0, so Settings greys them out at 0.
-  ['saturate', 'Colour in chats', 0.5, 2, 0.05, times],
-  ['brightness', 'Brightness in chats', 0.5, 1.1, 0.01, times],
   // Sidebar opacity starts at zero, and zero means clear: the rail behind the
   // cards is transparent and the gaps show the picture. The range is 0..1 and
   // the wash is `sidebar * 0.5`, so the old 0.74 position is still reachable at
@@ -218,21 +208,25 @@ const SKIN_SLIDERS = [
   // ink is the user's to judge. Hermes 1.0 only; the classic shell has no rail.
   ['rail', 'Menu rail', 0, 1, 0.01, pct]
 ]
+// [key, label, what it paints]. The third entry is the swatch's tooltip in
+// Settings. The keys are stored and never change; the labels name what each
+// colour paints on Hermes 1.0, because `ground` and `deeper` were named for the
+// classic layout's chat and sidebar and no longer said where they show.
 const SKIN_COLORS = [
-  ['ground', 'Chat ground'],
-  ['deeper', 'Sidebar ground'],
-  ['cardTint', 'Card'],
-  ['bubbleTint', 'Your messages'],
-  ['edge', 'Edges'],
-  ['accent', 'Accent'],
-  ['ink', 'Text'],
-  ['ink2', 'Quiet text'],
-  ['ink3', 'Faint text'],
-  ['quiet', 'Labels'],
-  ['ink4', 'Faintest text'],
-  ['link', 'Links'],
-  ['code', 'Inline code'],
-  ['quote', 'Quotes']
+  ['ground', 'Ground', 'The base of panes, the menu rail and status bar, and the reply panels.'],
+  ['deeper', 'Shade', 'The deepest colour. The picture is washed toward it, and menus, code blocks and text on accent buttons use it.'],
+  ['cardTint', 'Card', 'The sessions panel and cards.'],
+  ['bubbleTint', 'Your messages', 'The bubbles behind what you send.'],
+  ['edge', 'Edges', 'Borders, dividers and selected text.'],
+  ['accent', 'Accent', 'Buttons, switches, sliders and highlights.'],
+  ['ink', 'Text', 'Body text and headings.'],
+  ['ink2', 'Secondary text', 'Descriptions, sidebar rows and other second-rank text.'],
+  ['ink3', 'Meta text', 'Timestamps, list bullets, menu headings and shortcuts.'],
+  ['quiet', 'Labels', 'Small labels and muted text.'],
+  ['ink4', 'Faintest text', 'Placeholders and disabled text.'],
+  ['link', 'Links', 'Links in replies.'],
+  ['code', 'Inline code', 'Code inside a sentence.'],
+  ['quote', 'Quotes', 'Block quotes in replies.']
 ]
 let SKIN = { ...SKIN_DEFAULTS }
 
@@ -795,21 +789,22 @@ const preparePictureBackdrop = url => {
 }
 
 // ── The chat layer (html::after) ─────────────────────────────────────────────
-// Two things can soften the picture behind a conversation: a look's own Glass
-// blur (chrome only) and Reading focus (whenever the picture is shown). They
-// share one layer, so they cannot stack two full-window filters, and this is
-// the one set of numbers both the sheet and the panel solver read.
+// Reading focus is the one thing that softens the picture behind a
+// conversation. A look used to carry a blur of its own on the same layer, but
+// the two overlapped (the stronger blur won, so the look's often did nothing),
+// and it was the setting nobody could predict. This is the one set of numbers
+// both the sheet and the panel solver read. `chrome` is kept in the signature
+// so the callers read the same as before; the layer does not depend on it.
 const chatGlass = (backdrop, chrome) => {
-  const look = Boolean(chrome) && skinNumber(SKIN.blur, 0) > 0
   const level = backdrop ? focusLevel() : READING_FOCUS.off
   const focus = level.blur > 0 || level.scrim > 0 || level.band > 0 || level.saturate !== 1 || level.brightness !== 1
   return {
-    look, focus,
-    blur: Math.max(look ? skinNumber(SKIN.blur, 0) : 0, focus ? level.blur : 0),
-    saturate: (look ? skinNumber(SKIN.saturate, 1.3) : 1) * (focus ? level.saturate : 1),
+    focus,
+    blur: focus ? level.blur : 0,
+    saturate: focus ? level.saturate : 1,
     // A light set's focus does not darken: its scrim lightens toward the ground,
     // and dimming the picture first would only fight it.
-    brightness: (look ? skinNumber(SKIN.brightness, 0.9) : 1) * (focus && !isPaleSkin() ? level.brightness : 1),
+    brightness: focus && !isPaleSkin() ? level.brightness : 1,
     scrim: focus ? level.scrim : 0,
     band: focus ? level.band : 0
   }
@@ -818,8 +813,7 @@ const focusParams = g => [g.blur, g.saturate.toFixed(3), g.brightness.toFixed(3)
 
 // Reading focus paints a copy of the picture that is blurred once, on a canvas,
 // rather than asking for a live backdrop-filter. The live filter is a
-// full-window compositor pass on every scroll (which is why Glass blur ships at
-// 0), and Reading focus is on by default, so it must cost nothing per frame. A
+// full-window compositor pass on every scroll, and Reading focus is on by default, so it must cost nothing per frame. A
 // blurred picture also loses nothing at low resolution, so the copy is small:
 // at most FOCUS_PICTURE_MAX on its long side, a JPEG of tens of kilobytes held
 // in memory and never stored.
@@ -899,11 +893,9 @@ const chatLayerCss = g => {
   if (!g.focus) return []
   const set = toningSet()
   const deeper = hexTriple(set.deeper)
-  const scrim = skinNumber(set.scrim, 0.31)
-  // Top first: Reading focus's even scrim, then the look's own glass scrim.
+  // Reading focus's even scrim, over the blurred copy.
   const above = []
   if (g.scrim > 0) above.push(`linear-gradient(rgba(${deeper}, ${g.scrim}), rgba(${deeper}, ${g.scrim}))`)
-  if (g.look) above.push(`radial-gradient(120% 90% at 50% 40%, rgba(${deeper}, ${(scrim * 0.45).toFixed(3)}), rgba(${deeper}, ${(scrim * 0.95).toFixed(3)}))`)
   const blurred = focusPictureFor(g)
   const out = [
     'html::after {',
@@ -953,19 +945,16 @@ const pictureBackdrop = (bounds, filtered = true, all = false) => {
   const offsetY = (height - drawnHeight) * skinNumber(SKIN.posY, 45) / 100
   // Reading focus tones a conversation's picture with the set chatLayerCss uses.
   const glass = chatGlass(true, filtered)
-  const chat = (glass.look || glass.focus) && document.documentElement.matches?.("html[data-atr-chat='1']")
-  const set = chat && glass.focus ? toningSet() : SKIN
+  const chat = glass.focus && document.documentElement.matches?.("html[data-atr-chat='1']")
+  const set = chat ? toningSet() : SKIN
   const pixels = source.pixels.data, samples = [], deeper = hexRgb(set.deeper)
   const scrim = skinNumber(set.scrim, 0.31)
   const blend = (a, b, t) => [0, 1, 2].map(i => a[i] * (1 - t) + b[i] * t)
-  // The filter and its own scrim live on html::after, which the sheet only
-  // emits when Glass blur is above 0 (see sheetCss). Modelling them at blur 0
-  // solved the panel against a darker backdrop than the one on screen.
-  // Reading focus shares that layer (chatGlass). Its blurred copy carries the
+  // Reading focus lives on html::after (chatGlass). Its blurred copy carries the
   // saturation and brightness in the picture itself, under the scrims, while
   // the live filter applies them over the scrims; the order is modelled as
   // painted, and the blur itself barely moves the mean this solver reads.
-  const baked = chat && glass.focus && Boolean(focusPictureFor(glass))
+  const baked = chat && Boolean(focusPictureFor(glass))
   const filterRgb = rgb => {
     const luma = rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722
     return rgb.map(v => Math.max(0, Math.min(255, (luma + (v - luma) * glass.saturate) * glass.brightness)))
@@ -987,11 +976,6 @@ const pictureBackdrop = (bounds, filtered = true, all = false) => {
     const alpha = 1 - (1 - scrim * falloff) * (1 - scrim * 0.70)
     rgb = blend(rgb, deeper, Math.min(1, alpha))
     if (chat && !baked) rgb = filterRgb(rgb)
-    // html::after paints the look's radial scrim above the filtered backdrop.
-    if (chat && glass.look) {
-      const afterRadius = Math.hypot((sx / width - 0.5) / 1.2, (sy / height - 0.4) / 0.9)
-      rgb = blend(rgb, deeper, scrim * (0.45 + 0.50 * Math.min(1, afterRadius)))
-    }
     // Reading focus's even scrim, then its band. The band is full strength
     // across the sampled column, which is narrower than the band's flat middle.
     if (chat && glass.scrim > 0) rgb = blend(rgb, deeper, glass.scrim)
@@ -1530,36 +1514,9 @@ const codeOnDeeper = () => replyContrast(hexRgb(SKIN.ink), hexRgb(SKIN.deeper)) 
 // green), links are Underlined (blue), inline code is Constant (purple) on
 // bg0_hard, quotes are PreProc (aqua), hairlines are LineNr (bg4), selection is
 // Visual (bg3). This is the half of the colorscheme a chat window actually uses.
-const gruvboxTextCss = (focusLayer = false) => [
-  /* one soft-focus layer for the reading column: the picture stays as colour
-     and light, not as detail competing with letterforms */
-  // One glass band across the WHOLE window: edge to edge, left side of the
-  // screen to the right, so there is no vertical seam anywhere — the panes are
-  // translucent, so the blur simply shows through all of them. Only the top and
-  // bottom fade, because those are the only edges that are actually visible.
-  //
-  // It hangs off html::after rather than a thread element precisely because a
-  // thread element's width ends at the pane boundary, and that boundary is the
-  // hard line we are trying to get rid of.
-  // The soft-focus layer is opt-in. At blur 0 there is nothing to filter, and
-  // emitting `blur(0px)` still asks the compositor for a full-window
-  // backdrop-filter pass on every scroll, so the whole rule is skipped and only
-  // the scrim remains. Any blur above 0 brings the filter back.
-  ...(() => {
-    const blur = skinNumber(SKIN.blur, 0)
-    const scrim = `  background: radial-gradient(120% 90% at 50% 40%, rgba(${hexTriple(SKIN.deeper)}, ${(skinNumber(SKIN.scrim, 0.44) * 0.45).toFixed(3)}), rgba(${hexTriple(SKIN.deeper)}, ${(skinNumber(SKIN.scrim, 0.44) * 0.95).toFixed(3)}));`
-    // Reading focus owns the layer while it is on, and folds this blur into it.
-    if (!(blur > 0) || focusLayer) return []
-    return [
-      "html[data-atr-chat='1']::after {",
-      "  content: '';",
-      '  position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: -1;',
-      '  pointer-events: none;',
-      scrim,
-      `  backdrop-filter: blur(${blur}px) saturate(${skinNumber(SKIN.saturate, 1.35)}) brightness(${skinNumber(SKIN.brightness, 0.84)});`,
-      '}',
-    ]
-  })(),
+const gruvboxTextCss = () => [
+  // The soft-focus layer behind a conversation is Reading focus's alone
+  // (chatLayerCss); a look no longer adds a blurred layer of its own here.
   `::selection { background: ${SKIN.edge} !important; color: ${SKIN.ink} !important; }`,
   // The tab bar floats on the picture with nothing marking where it ends. The very top of the
   // window is a touch darker, fading out under the tabs, with a faint line at the bar's foot.
@@ -3220,7 +3177,7 @@ const sheetCss = (date, gl = false, { backdrop = true, chrome = true, split = fa
     ...materialVars(),
   ] : [], chrome ? [
     ...classicOnly(sessionTabCss()),
-    ...gruvboxTextCss(chatGlass(backdrop, chrome).focus),
+    ...gruvboxTextCss(),
     ...polishCss(),
     ...classicOnly([
     // Sidebar cards, the composer and the switch pill share the material.
@@ -4327,11 +4284,9 @@ export default {
       const now = document.documentElement.dataset.hermesTheme || ''
       away = (stored('away') === true || stored(STORE_KEYS.auto) === false) && Boolean(now) && !isOurTheme(now)
     }
-    // The desktop tint is gone. An install that had used it still holds the
-    // old `gruvboxTint` palette under its own key; that key is simply no longer
-    // read, so the look falls back to the Gruvbox preset's own picture and
-    // colours. Leave the data in place rather than deleting a user's palette:
-    // a later install that understands it again would find it intact.
+    // The desktop tint is gone. Its old `gruvboxTint` palette is in
+    // RETIRED_KEYS, so the load-time cleanup deletes it: the store is shared and
+    // full means broken, and no build reads that key any more.
     // The stored look is whichever look was last chosen. An unknown value (a
     // downgrade, a hand-edited key) falls back to Gruvbox rather than leaving
     // the chip and the sheet with no look at all.
@@ -4842,7 +4797,9 @@ export default {
     // of storage to find out whether the picture changed.
     const STORED_PICTURE = {}
     const SKIN_STORES = {
-      gruvbox: { object: STORE_KEYS.gruvboxSkin, image: STORE_KEYS.gruvboxSkinImage },
+      // Gruvbox has a file too, so every look can be edited and shared the same
+      // way. It is new, so it takes a new name; the Custom files keep theirs.
+      gruvbox: { object: STORE_KEYS.gruvboxSkin, image: STORE_KEYS.gruvboxSkinImage, file: 'hermes-atrium-theme-gruvbox.json' },
       custom: { object: STORE_KEYS.skin, image: STORE_KEYS.skinImage, file: 'hermes-atrium-theme.json' },
       custom2: { object: STORE_KEYS.skin2, image: STORE_KEYS.skinImage2, file: 'hermes-atrium-theme-2.json' },
       custom3: { object: STORE_KEYS.skin3, image: STORE_KEYS.skinImage3, file: 'hermes-atrium-theme-3.json' }
@@ -5016,7 +4973,7 @@ export default {
       // A file for this look may have changed while another was on screen: the
       // poll only follows the visible one. Re-read it now, quietly, so the first
       // paint is the file's values and not a stale record.
-      if (isCustomLook(next)) readConfigOne(next, true)
+      readConfigOne(next, true)
     }
 
 
@@ -5062,9 +5019,9 @@ export default {
       skin.set(next)
       setSkin(next)
       writeLookSkin(which, next)
-      // Each Custom look owns its own file, so editing one must not rewrite what
+      // Each look owns its own file, so editing one must not rewrite what
       // another holds.
-      if (isCustomLook(which) && !fromFile) writeConfig(which, next)
+      if (!fromFile) writeConfig(which, next)
       if (pictureMoved) ensurePictureStyle()
       // The host theme's colours are skin values, so a palette change has to
       // re-publish them and not just repaint the sheet.
@@ -5090,19 +5047,19 @@ export default {
       skin.set(next)
       setSkin(next)
       writeLookSkin(which, next)
-      if (isCustomLook(which)) writeConfig(which, next)
+      writeConfig(which, next)
       ensurePictureStyle()
       registerLive()
       apply()
     }
-    // ── files: the painting, and one hermes-atrium-theme*.json per Custom look ─
-    // A theme file IS a Custom look. Custom 1 keeps the name the first Custom
-    // preset published (`hermes-atrium-theme.json`); Custom 2 and 3 get numbered
-    // files beside it. Every key is optional; anything left out keeps its
+    // ── files: the painting, and one hermes-atrium-theme*.json per look ──────
+    // A theme file IS a look. Custom 1 keeps the name the first Custom preset
+    // published (`hermes-atrium-theme.json`); Custom 2 and 3 get numbered files
+    // beside it, and Gruvbox `hermes-atrium-theme-gruvbox.json`. Every key is optional; anything left out keeps its
     // default. Edit one in any editor and the app follows within a couple of
     // seconds; moving a knob in Settings writes it back.
     const desk = typeof window !== 'undefined' ? window.hermesDesktop : null
-    // Where each Custom look's file lives, filled in once the plugin directory
+    // Where each look's file lives, filled in once the plugin directory
     // resolves. Keyed by look id, so a look without a resolved path simply has
     // no file to read or write.
     const CONFIG_PATHS = {}
@@ -5132,7 +5089,7 @@ export default {
     // knob whose name does not say what it paints: it is the ground under the
     // panes whose content draws none of its own (a plugin route, the Bots
     // roster, a preview), not the pages the app ships itself.
-    const CONFIG_HELP = 'Hermes Atrium Custom look. Edit and save; Hermes follows. image: a path to a picture on this computer (~/Pictures/x.jpg), a shipped one (assets/johan-christian-dahl-stalheim.jpg), or "uploaded" to keep the picture from Settings; web addresses are ignored, because the plugin makes no network requests. `saturate` and `brightness` only apply while `blur` is above 0. Colours are hex; opacities and filters are numbers. `page` is the ground under plugin pages and other panes that paint no surface of their own; it starts at 0.86, the same weight the app\'s own pages wear, and 1 is an opaque sheet. The keys at the top are the dark mode colours and opacities; the `light` block holds the ones for light mode. Delete a key to get its default.'
+    const CONFIG_HELP = 'Hermes Atrium look. Edit and save; Hermes follows. image: a path to a picture on this computer (~/Pictures/x.jpg), a shipped one (assets/johan-christian-dahl-stalheim.jpg), or "uploaded" to keep the picture from Settings; web addresses are ignored, because the plugin makes no network requests. Colours are hex; opacities and filters are numbers. `page` is the ground under plugin pages and other panes that paint no surface of their own; it starts at 0.86, the same weight the app\'s own pages wear, and 1 is an opaque sheet. The keys at the top are the dark mode colours and opacities; the `light` block holds the ones for light mode. Delete a key to get its default.'
     const configText = sk => {
       const out = { _help: CONFIG_HELP }
       for (const key of Object.keys(SKIN_DEFAULTS)) out[key] = key === 'image' ? urlToPath(sk.image) : sk[key]
@@ -5164,10 +5121,10 @@ export default {
         () => { state.pending -= 1 }
       )
     }
-    // One Custom look's file. `switchTo` is false at startup, where the records
+    // One look's file. `switchTo` is false at startup, where the records
     // are seeded quietly and the screen is left alone.
     //
-    // The poll reads only the Custom look on screen: that is the one whose edits
+    // The poll reads only the look on screen: that is the one whose edits
     // have to land live, and the other looks' records are already in memory for
     // the moment they are picked. Every file is read once at startup, so an edit
     // made while the app was closed is in hand too.
@@ -5217,12 +5174,12 @@ export default {
       try { commitSkin(next) } finally { fromFile = false }
     }
     const readConfig = async (switchTo = true) => {
-      for (const which of CUSTOM_LOOKS) await readConfigOne(which, switchTo)
+      for (const which of LOOK_IDS) await readConfigOne(which, switchTo)
     }
     // The 2s poll: follow the file for the look you are looking at.
     const pollConfig = () => {
       const which = look.get()
-      if (isCustomLook(which)) readConfigOne(which, true)
+      if (LOOK_IDS.includes(which)) readConfigOne(which, true)
     }
     let fromFile = false
     // ── Shipping pictures ───────────────────────────────────────────────────
@@ -5252,9 +5209,9 @@ export default {
       // The bridge reports the native separator, so build paths with it.
       const sep = root.includes('\\') ? '\\' : '/'
       homeDir = root.replace(/[\\/]\.hermes[\\/]desktop-plugins[\\/]?$/, '')
-      // Each Custom look's file sits beside the plugin directory, named for the
-      // look: the first Custom preset's file keeps its published name.
-      for (const which of CUSTOM_LOOKS) {
+      // Each look's file sits beside the plugin directory, named for the look:
+      // the first Custom preset's file keeps its published name.
+      for (const which of LOOK_IDS) {
         CONFIG_PATHS[which] = root.replace(/[\\/]desktop-plugins[\\/]?$/, '') + sep + SKIN_STORES[which].file
       }
       const names = async dir => {
@@ -5372,11 +5329,11 @@ export default {
       if (configTicks % 15 !== 0 && !document.hasFocus?.()) return
       pollConfig()
     }, 2000)
-    // Reveal the file for a Custom look, creating it from what that look holds
-    // now if it is not there yet. A look on screen gets its record; another
-    // Custom look gets its own saved values, never what is painted right now.
+    // Reveal the file for a look, creating it from what that look holds now if
+    // it is not there yet. A look on screen gets its record; another look gets
+    // its own saved values, never what is painted right now.
     const openConfig = async which => {
-      if (!isCustomLook(which)) which = isCustomLook(look.get()) ? look.get() : 'custom'
+      if (!LOOK_IDS.includes(which)) which = look.get()
       const path = CONFIG_PATHS[which]
       if (!path) return
       let exists = false
@@ -5793,6 +5750,22 @@ export default {
       })
     }
 
+    // Reset look throws away every colour, opacity and picture of the look in
+    // both modes, with no undo, so the first click only arms it: the button
+    // asks again for a few seconds, and a second click resets. One timeout, no
+    // dialog, and nothing armed survives a look switch.
+    const resetArmed = atom('')
+    let resetArmTimer = 0
+    const disarmReset = () => { clearTimeout(resetArmTimer); resetArmTimer = 0; if (resetArmed.get()) resetArmed.set('') }
+    const pressReset = () => {
+      const which = look.get()
+      if (resetArmed.get() === which) { disarmReset(); pictureRefusal.set(''); resetSkin(); return }
+      clearTimeout(resetArmTimer)
+      resetArmed.set(which)
+      resetArmTimer = setTimeout(disarmReset, 4000)
+    }
+    ctx.onDispose?.(() => clearTimeout(resetArmTimer))
+
     // What the path box says when it refuses a value. Kept in an atom so the
     // message survives the re-render the refusal itself does not cause.
     const pictureRefusal = atom('')
@@ -5820,14 +5793,14 @@ export default {
       return SkinRow(label, Range({ label, value: cfg[key], min, max, step, format, disabled: opts.disabled, onChange: v => pushSkin({ [key]: v }) }), opts)
     }
 
-    // The picture: where it comes from, how it sits in the window, how much it is
-    // held back, and the soft-focus glass over it.
+    // The picture: where it comes from, how it sits in the window, and how much
+    // it is held back. Softening it in a conversation is Reading focus's job.
     const SkinPicture = () => {
       const cfg = skinValues(useValue(skin), useValue(uiMode))
       const refusal = useValue(pictureRefusal)
+      const armed = useValue(resetArmed) === useValue(look)
       const isUpload = typeof cfg.image === 'string' && cfg.image.startsWith('data:')
       const shown = isUpload ? '' : shownPath(cfg.image)
-      const blurOff = !(skinNumber(cfg.blur, 0) > 0)
       const fit = cfg.fit === 'contain' ? 'contain' : 'cover'
       const fitButton = (value, label) => jsx(Button, {
         size: 'sm', variant: fit === value ? 'secondary' : 'outline',
@@ -5866,28 +5839,25 @@ export default {
           }),
           jsx('button', {
             type: 'button', ...ACTION,
-            title: 'Return this look to the picture, colours and opacities it was born with. The other looks are untouched.',
-            onClick: () => { pictureRefusal.set(''); resetSkin() },
-            children: 'Reset look'
+            ...(armed ? { style: { ...ACTION.style, color: destructiveFor(), borderColor: 'currentColor' } } : {}),
+            title: 'Return this look to the picture, colours and opacities it was born with, in light and dark. The other looks are untouched.',
+            onClick: pressReset,
+            children: armed ? 'Click again to reset' : 'Reset look'
           }),
-          // Every Custom look has a theme file of its own; under Gruvbox the
-          // button would open a file that is not on screen.
-          isCustomLook(look.get()) ? jsx('button', {
+          // Every look has a theme file of its own.
+          jsx('button', {
             type: 'button', ...ACTION,
-            title: `~/.hermes/${SKIN_STORES[look.get()].file}: every colour, opacity and filter of ${lookLabel(look.get())}, as one editable file`,
+            title: `~/.hermes/${SKIN_STORES[look.get()].file}: every colour, opacity and picture setting of ${lookLabel(look.get())}, as one editable file`,
             onClick: () => { openConfig(look.get()) },
             children: 'Theme file'
-          }) : null
+          })
         ]}),
         refusal ? jsx('p', { role: 'alert', className: 'pb-1 text-[0.75rem]', style: { color: destructiveFor() }, children: refusal }) : null,
         SkinRow('Fit', jsxs('div', { className: 'flex gap-1', role: 'group', 'aria-label': 'Fit', children: [fitButton('cover', 'Cover'), fitButton('contain', 'Contain')] }),
           { note: 'Cover fills the window; Contain shows the whole picture.' }),
         SkinRow('Horizontal position', Range({ label: 'Horizontal position', value: skinNumber(cfg.posX, 46), min: 0, max: 100, step: 1, format: v => `${v}%`, onChange: v => pushSkin({ posX: v }) })),
         SkinRow('Vertical position', Range({ label: 'Vertical position', value: skinNumber(cfg.posY, 45), min: 0, max: 100, step: 1, format: v => `${v}%`, onChange: v => pushSkin({ posY: v }) })),
-        SkinSlider(cfg, 'scrim', { note: isPaleSkin() ? 'Washes the whole picture toward the look\u2019s ground. 0 leaves it as painted.' : 'Darkens the whole picture, so the panels over it stay readable.' }),
-        SkinSlider(cfg, 'blur', { note: 'The picture behind a conversation. Reading focus blurs it too, and the stronger blur is used.' + (blurOff ? ' Above 0, the two below apply.' : '') }),
-        SkinSlider(cfg, 'saturate', { indent: true, disabled: blurOff }),
-        SkinSlider(cfg, 'brightness', { indent: true, disabled: blurOff })
+        SkinSlider(cfg, 'scrim', { note: (isPaleSkin() ? 'Washes the whole picture toward the look\u2019s ground. 0 leaves it as painted.' : 'Darkens the whole picture, so the panels over it stay readable.') + ' To soften it behind a conversation, use Reading focus.' })
       ]})
     }
 
@@ -5910,33 +5880,42 @@ export default {
       ] })
     }
 
-    // The palette, as a grid of swatches in three groups rather than one long
-    // list. The keys and labels are SKIN_COLORS'; this only arranges them.
+    // The palette, as a grid of swatches in groups rather than one long list.
+    // The keys, labels and notes are SKIN_COLORS'; this only arranges them.
+    // The four text shades sit in a fold of their own: they are steps of one
+    // ladder below Text, tuned once if at all, and side by side with the
+    // surfaces they read as four more colours nobody could tell apart.
     const COLOR_GROUPS = [
       ['Surfaces', ['ground', 'deeper', 'cardTint', 'bubbleTint', 'edge']],
-      ['Text', ['ink', 'ink2', 'ink3', 'quiet', 'ink4']],
-      ['Prose & accent', ['accent', 'link', 'code', 'quote']]
+      ['Text & accent', ['ink', 'accent', 'link', 'code', 'quote']],
+      ['Text shades', ['ink2', 'ink3', 'quiet', 'ink4'], 'Four steps below Text, from secondary down to the faintest. Hover a swatch to see what it paints.']
     ]
     const SkinColors = () => {
       const cfg = skinValues(useValue(skin), useValue(uiMode))
-      const labelOf = key => SKIN_COLORS.find(c => c[0] === key)?.[1] || key
-      return jsxs('div', { className: 'flex flex-col gap-3 pt-1 pb-2', children: [ModeNote('Colours'), ...COLOR_GROUPS.map(([title, keys]) => jsxs('div', { children: [
-        jsx('div', { className: 'pb-1 text-[0.75rem] text-(--ui-text-tertiary)', children: title }),
-        jsx('div', {
+      const colorOf = key => SKIN_COLORS.find(c => c[0] === key) || [key, key, '']
+      const grid = keys => jsx('div', {
           style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(10rem, 1fr))', gap: '0.375rem 0.75rem' },
           children: keys.map(key => jsxs('label', {
+            title: colorOf(key)[2],
             className: 'flex cursor-pointer items-center gap-2 text-[length:var(--conversation-text-font-size)] text-(--ui-text-secondary)',
             children: [
               jsx('input', {
-                type: 'color', value: cfg[key], 'aria-label': labelOf(key),
+                type: 'color', value: cfg[key], 'aria-label': colorOf(key)[1],
                 style: { width: '2rem', height: '1.375rem', flex: 'none', padding: '0', border: '1px solid var(--atr-edge, var(--ui-stroke-tertiary, rgba(255,255,255,0.16)))', borderRadius: '0.375rem', background: 'transparent', cursor: 'pointer' },
                 onChange: event => pushSkin({ [key]: event.target.value })
               }),
-              jsx('span', { className: 'min-w-0 truncate', children: labelOf(key) })
+              jsx('span', { className: 'min-w-0 truncate', children: colorOf(key)[1] })
             ]
           }, key))
         })
-      ]}, title))] })
+      const heading = title => jsx('div', { className: 'pb-1 text-[0.75rem] text-(--ui-text-tertiary)', children: title })
+      return jsxs('div', { className: 'flex flex-col gap-3 pt-1 pb-2', children: [ModeNote('Colours'), ...COLOR_GROUPS.map(([title, keys, fold]) => fold
+        ? jsxs('details', { children: [
+            jsx('summary', { className: 'cursor-pointer pb-1 text-[0.75rem] text-(--ui-text-tertiary)', children: title }),
+            jsx('p', { className: 'pb-1 text-[0.75rem] text-(--ui-text-tertiary)', children: fold }),
+            grid(keys)
+          ]}, title)
+        : jsxs('div', { children: [heading(title), grid(keys)] }, title))] })
     }
 
     ctx.registerSettingsPage?.({
@@ -6056,7 +6035,7 @@ export default {
           soft: 'In a conversation, the picture softens a little so text reads over it.',
           medium: 'In a conversation, the picture is blurred and quieter, toned toward the page (darker in dark mode, paler in light).',
           strong: 'In a conversation, the picture is heavily blurred and mostly covered behind the text; the sides keep a little more.',
-          solid: 'Close to a solid page, with only a trace of the picture. With Reply panels on, every panel is fully opaque.'
+          solid: 'Close to a solid page, with only a trace of the picture, and every reply on a fully opaque panel. Choosing it turns Reply panels on.'
         }
         const focusButton = level => jsx(Button, {
           size: 'sm', variant: focusNow === level ? 'secondary' : 'outline',
@@ -6064,6 +6043,11 @@ export default {
           onClick: () => {
             focusSetting.set(level)
             setReadingFocus(level)
+            // Solid's promise is an opaque panel under every reply, and with
+            // panels off there are none, so the level did not do what its name
+            // says. Picking it turns them on; they can still be switched off
+            // after, and leaving Solid does not switch them back.
+            if (READING_FOCUS[level]?.solid && !replyGround.get()) replyGround.set(true)
             syncPanel()
             persist()
             repaint()

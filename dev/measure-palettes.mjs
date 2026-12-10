@@ -94,7 +94,7 @@ async function pictureGrid(chrome, file) {
 // Returns the single mean sample the plugin's solver sees behind the reading
 // column, which is what the panel tone and alpha are solved from. `focus` is a
 // READING_FOCUS level, measured in a conversation with its blurred copy made
-// (the normal path); chatGlass in plugin.js folds the look's own glass into it.
+// (the normal path), the only layer chatGlass in plugin.js puts behind a chat.
 function backdropSample(source, skin, focus = null) {
   return [mean(backdropCells(source, skin, focus))]
 }
@@ -113,12 +113,10 @@ function backdropCells(source, skin, focus = null) {
   const drawnW = source.width * scale, drawnH = source.height * scale
   const offsetX = (W - drawnW) * posX / 100, offsetY = (H - drawnH) * posY / 100
   const left = (W - Math.min(W, 736)) / 2, right = (W + Math.min(W, 736)) / 2
-  const blur = Number(skin.blur) || 0
-  const look = blur > 0
   const on = toning
-  const saturate = (look ? (Number.isFinite(Number(skin.saturate)) ? Number(skin.saturate) : 1.3) : 1) * (on ? focus.saturate : 1)
+  const saturate = on ? focus.saturate : 1
   // A light set's focus does not darken (chatGlass in plugin.js).
-  const brightness = (look ? (Number.isFinite(Number(skin.brightness)) ? Number(skin.brightness) : 0.9) : 1) * (on && !isPale(skin) ? focus.brightness : 1)
+  const brightness = on && !isPale(skin) ? focus.brightness : 1
   const filter = rgb => {
     const luma = rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722
     return rgb.map(v => Math.max(0, Math.min(255, (luma + (v - luma) * saturate) * brightness)))
@@ -136,17 +134,10 @@ function backdropCells(source, skin, focus = null) {
         const k = (Math.floor(iy) * source.gridWidth + Math.floor(ix)) * 4
         rgb = [source.data[k], source.data[k + 1], source.data[k + 2]]
       }
-      // Reading focus's blurred copy carries the filter under the scrims; the
-      // look's live glass filter applies it over them.
+      // Reading focus's blurred copy carries the filter under the scrims.
       if (on) rgb = filter(rgb)
       const f = falloffAt(sx, sy)
       rgb = blend(rgb, deeper, Math.min(1, 1 - (1 - scrim * f) * (1 - scrim * 0.70)))
-      // html[data-atr-chat]::after only exists when there is something to apply
-      if (look && !on) rgb = filter(rgb)
-      if (look) {
-        const afterRadius = Math.hypot((sx / W - 0.5) / 1.2, (sy / H - 0.4) / 0.9)
-        rgb = blend(rgb, deeper, scrim * (0.45 + 0.50 * Math.min(1, afterRadius)))
-      }
       if (on && focus.scrim > 0) rgb = blend(rgb, deeper, focus.scrim)
       if (on && focus.band > 0) rgb = blend(rgb, deeper, focus.band)
       samples.push(rgb)

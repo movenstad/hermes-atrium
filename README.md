@@ -55,9 +55,9 @@ over it. The words there sit straight on the picture, so they stay light.
 Opening a conversation turns it into frosted, pale glass through Reading focus,
 so the dark text has a light ground under it.
 
-Settings edits the set for the mode you are in: the colours, the scrim, and the
-card, message and page opacities. The picture, its position, the blur and the
-sidebar opacity are shared. The table of starting looks above describes dark
+Settings edits the set for the mode you are in: the colours, the picture wash,
+and the card, message, page and menu rail opacities. The picture, its fit and
+position, and the sidebar column opacity are shared. The table of starting looks above describes dark
 mode.
 
 ![A conversation with reply panels over the picture](docs/images/chat.jpg)
@@ -85,9 +85,9 @@ its card and press the gear. On Hermes before 1.0 it is **Settings --> Plugins
 | Section | What is in it |
 | --- | --- |
 | Appearance | The four looks, and the **Background** and **Hermes Atrium styling** switches. |
-| Picture | **Choose image…**, the picture's path, **Reset look** and **Theme file**. Then fit, position, **Picture wash** (darkens the whole picture, or pales it in light mode), and **Blur in chats** with its colour and brightness, for the picture behind a conversation. Reading focus blurs it too, and the stronger blur is used. |
+| Picture | **Choose image…**, the picture's path, **Reset look** and **Theme file**. Then fit, position and **Picture wash**, which darkens the whole picture (or pales it in light mode). **Reset look** asks for a second click before it throws away the look's colours and opacities. To soften the picture behind a conversation, use Reading focus. |
 | Opacity | How much of the picture the sessions panel and cards, your messages, pages and the menu rail let through. Menu rail is the column of destinations on Hermes 1.0, drawn as a rounded card like the frame beside it; the status bar shares its backing. The classic layout adds **Sidebar column**, the column behind the sidebar's cards. |
-| Colours | The palette in three groups: surfaces, text, and prose and accent. |
+| Colours | The palette: surfaces (**Ground**, **Shade**, **Card**, **Your messages**, **Edges**) and text and accent. The four steps below Text (**Secondary text**, **Meta text**, **Labels**, **Faintest text**) are folded under **Text shades**. Hover a swatch to see what it paints. |
 | Reply panels | The panel behind every reply, with five dials under **Tune panel**. |
 | Layout & motion | Reading focus, app animations, and in the classic layout spacious margins (Hermes 1.0 has its own **Reading width** in Appearance). |
 
@@ -109,7 +109,7 @@ the first message fades it back.
 | Soft | A light blur, slightly less colour, slightly darker. |
 | Medium | A stronger blur, quieter colour, darker. The default. |
 | Strong | A heavy blur and muted colour, with most of the picture covered behind the reading column. The sides keep a little more. |
-| Solid | Close to a solid page with only a trace of the picture. With reply panels on, every panel is fully opaque, and Solidity and Maximum opacity are held at 100%. |
+| Solid | Close to a solid page with only a trace of the picture, and every reply on a fully opaque panel. Choosing it turns Reply panels on, and holds Solidity and Maximum opacity at 100%. |
 
 Light mode tones toward the look's light ground instead of darkening, so a
 conversation reads as frosted, pale glass.
@@ -155,10 +155,11 @@ A picture that will not fit is reported in the console.
 
 ## Theme files
 
-Each Custom look has an editable file in your Hermes home folder:
+Each look has an editable file in your Hermes home folder:
 
 | Look | File |
 | --- | --- |
+| Gruvbox | `~/.hermes/hermes-atrium-theme-gruvbox.json` |
 | Custom 1 | `~/.hermes/hermes-atrium-theme.json` |
 | Custom 2 | `~/.hermes/hermes-atrium-theme-2.json` |
 | Custom 3 | `~/.hermes/hermes-atrium-theme-3.json` |
@@ -183,9 +184,9 @@ the full list of what Atrium does outside drawing the window.
   file, is refused.
 - **Its own folder**: it lists `desktop-plugins/hermes-atrium/assets/` to find
   the shipped pictures. It opens no other plugin's folder.
-- **Three theme files outside its folder**: `hermes-atrium-theme.json`,
-  `hermes-atrium-theme-2.json` and `hermes-atrium-theme-3.json` in your Hermes
-  home folder, one per Custom look. It writes one when you move a knob on that
+- **Four theme files outside its folder**: `hermes-atrium-theme.json`,
+  `hermes-atrium-theme-2.json`, `hermes-atrium-theme-3.json` and
+  `hermes-atrium-theme-gruvbox.json` in your Hermes home folder, one per look. It writes one when you move a knob on that
   look or press **Theme file**, and reads them back so edits made in an editor
   take effect. **Theme file** also asks the system to show the file in your file
   manager.
@@ -193,11 +194,12 @@ the full list of what Atrium does outside drawing the window.
   can name a picture anywhere on disk. That file is read by the app's renderer
   to paint it, and nothing else is done with it.
 - **Pictures you upload**: kept in the app's local storage, under this plugin's
-  own keys, together with your settings and the three looks.
+  own keys, together with your settings and the four looks.
 - **The blurred picture Reading focus paints**: made in memory, a few tens of
   kilobytes, and never stored. Only the chosen level is saved.
-- **Background work**: one timer, every two seconds, that checks whether a theme
-  file changed. It stops when the plugin is disabled.
+- **Background work**: one timer that checks whether the theme file of the look
+  on screen changed: every two seconds while the Hermes window is in front,
+  every thirty while it is not. It stops when the plugin is disabled.
 - **Reading the app's state**: it follows which chat is focused, by its live and
   its saved session id (to tell a fresh draft from a conversation, and from a
   chat that is still opening), the active theme and whether the app is in light

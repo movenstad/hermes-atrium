@@ -90,7 +90,7 @@ or delisted once it is in.
 
 7. **The raw file bridge has one job.** `window.hermesDesktop` is used only to
    find the plugin's own `assets/` folder and to read, write and reveal the
-   three `hermes-atrium-theme*.json` files, because `ctx.files` cannot reach either
+   four `hermes-atrium-theme*.json` files (one per look), because `ctx.files` cannot reach either
    place. The validator warns on it, and the README explains why. Don't use the
    bridge for anything else.
 
@@ -248,7 +248,7 @@ panel thinner.
 
 ## Known sharp edges
 
-- `plugin.js` is about 4,900 lines. Read the `§` map at the top, then grep for
+- `plugin.js` is about 6,100 lines. Read the `§` map at the top, then grep for
   the section tag rather than reading linearly.
 - One `setInterval` loop runs for the life of the plugin: a 2s poll of the
   `hermes-atrium-theme*.json` files. Don't add per-frame work to it, and don't
