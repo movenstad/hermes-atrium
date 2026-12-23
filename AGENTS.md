@@ -62,7 +62,7 @@ or delisted once it is in.
 
 2. **The existing touchpoints are a fixed budget.** A few places still read the
    app's layout to decide what to paint: the page marks and the Sessions/Bots
-   switch marks in §8, `fitColumn`, the wordmark and the narrow-overlay mask.
+   switch marks in §8, `fitColumn` and the wordmark.
    They only set this plugin's own `data-atr-*` attributes and never act on the
    app. Don't add new ones, and don't widen these. If a feature needs more, ask
    Nous for an SDK hook instead.
