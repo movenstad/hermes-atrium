@@ -5015,37 +5015,6 @@ export default {
       readConfigOne(next, true)
     }
 
-
-    // Narrow rails are hover overlays, not persistent pins over the chat.
-    // The host pins them after a titlebar / keyboard reveal; explicitly close
-    // that reveal after the pointer leaves their combined chrome + guest area.
-    // One event-driven timeout, no polling and no work when the pane is closed.
-    let narrowHideTimer = 0
-    const clearNarrowHide = () => { clearTimeout(narrowHideTimer); narrowHideTimer = 0 }
-    const outsideNarrowRail = event => {
-      const overlay = document.querySelector('[data-narrow-overlay]')
-      if (!overlay || window.innerWidth >= 640) { clearNarrowHide(); return }
-      const target = event.target
-      if (!(target instanceof Element)) return
-      if (target.closest('[data-narrow-overlay], [data-pane-overlay], [role="dialog"], [role="menu"], [data-radix-popper-content-wrapper], div.fixed[data-atr-sbbtn]')) {
-        clearNarrowHide()
-        return
-      }
-      if (narrowHideTimer) return
-      const id = overlay.getAttribute('data-narrow-overlay')
-      narrowHideTimer = setTimeout(() => {
-        narrowHideTimer = 0
-        if (window.innerWidth < 640 && document.querySelector('[data-narrow-overlay]')?.getAttribute('data-narrow-overlay') === id) {
-          window.dispatchEvent(new CustomEvent('hermes:pane-toggle-reveal', { detail: { id, mode: 'close' } }))
-        }
-      }, 180)
-    }
-    document.addEventListener('pointermove', outsideNarrowRail, { passive: true })
-    ctx.onDispose?.(() => {
-      clearNarrowHide()
-      document.removeEventListener('pointermove', outsideNarrowRail)
-    })
-
     // A knob writes to the record of the look you are looking at. That is the
     // whole difference between the looks now: which record the controls edit.
     // Nothing here switches looks behind your back.

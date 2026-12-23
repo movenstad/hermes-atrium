@@ -64,6 +64,8 @@ export const Button = el('button'), ToggleRow = el('div'), Codicon = el('span'),
 export const requestTheme = () => {}, setAccentOverride = () => {}
 // The app's theme hook: undefined until a test says which mode the app is in.
 export const useTheme = () => ({ resolvedMode: window.__resolvedMode })
+// Which layout the app draws: undefined, as on a host without the hook, until a test says.
+export const usePortalShell = () => window.__portal
 `
 
 // Components are called directly by the JSX stub, so an effect runs at once and
@@ -705,6 +707,37 @@ async function main() {
   const gruvFile = await view.evaluate(() => [...document.querySelectorAll('#atrium-settings button')].find(x => x.textContent.trim() === 'Theme file')?.title || '')
   check('Gruvbox has a theme file of its own', gruvFile.includes('hermes-atrium-theme-gruvbox.json'), gruvFile)
   check('Gruvbox upgrade keeps a chosen surface and other knobs', gruv.rec?.edge === '#123456' && Number(gruv.rec?.posX) === 30, `${gruv.rec?.edge} posX ${gruv.rec?.posX}`)
+
+  // A side panel opened on a narrow window belongs to the app: the pointer
+  // leaving it must not close it. It still masks the chat behind it.
+  await view.setViewportSize({ width: 600, height: 800 })
+  for (const [layout, portal] of [['classic', false], ['redesigned', true]]) {
+    await open()
+    await view.evaluate(on => {
+      if (on) document.documentElement.dataset.shell = 'portal'
+      window.__portal = on
+      window.__contribs.find(c => c.area === 'statusBar.right').render()
+      window.__paneEvents = []
+      window.addEventListener('hermes:pane-toggle-reveal', e => window.__paneEvents.push(e.detail))
+      const host = document.createElement('style')
+      host.textContent = '.narrow-panel { position: fixed; inset: 0 auto 0 0; width: 240px; z-index: 40; background: rgba(30, 32, 40, 0.4); }'
+      document.head.prepend(host)
+      const panel = document.createElement('div')
+      panel.className = 'narrow-panel'
+      panel.dataset.narrowOverlay = 'sessions'
+      document.body.appendChild(panel)
+    }, portal)
+    await view.mouse.move(100, 400)
+    await view.mouse.move(500, 400, { steps: 5 })
+    await view.waitForTimeout(500)
+    const panel = await view.evaluate(() => ({
+      events: window.__paneEvents,
+      ground: getComputedStyle(document.querySelector('[data-narrow-overlay]')).backgroundColor
+    }))
+    check(`${layout}: a narrow side panel stays open when the pointer leaves it`, panel.events.length === 0, JSON.stringify(panel.events))
+    check(`${layout}: a narrow side panel keeps a solid ground`, /^rgb\(/.test(panel.ground), panel.ground)
+  }
+  await view.setViewportSize(WINDOW)
 
   // Screenshots from clean storage, for a human eye. The page is http and the
   // sheet names file:// urls, so those are pointed at the server for the shot
