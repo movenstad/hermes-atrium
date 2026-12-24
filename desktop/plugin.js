@@ -2052,8 +2052,10 @@ const portalCss = () => {
     '  --portal-welcome-card: rgba(var(--atr-hi), 0.06);',
     '  --portal-surface-elevated: var(--atr-glass-strong);',
     '  --portal-surface-floating: var(--atr-glass-strong);',
-    '  --portal-sidebar-agent-fill: rgba(var(--atr-hi), 0.045);',
-    '  --portal-sidebar-agent-fill-open: rgba(var(--atr-hi), 0.07);',
+    // An image, not a colour: Hermes 1.1 lays this straight into the card's
+    // background, where a colour voids the whole declaration.
+    '  --portal-sidebar-agent-fill: linear-gradient(rgba(var(--atr-hi), 0.045), rgba(var(--atr-hi), 0.045));',
+    '  --portal-sidebar-agent-fill-open: linear-gradient(rgba(var(--atr-hi), 0.07), rgba(var(--atr-hi), 0.07));',
     '  --portal-stroke-hairline: var(--atr-edge-strong);',
     '}',
     // The wrapper round the whole window paints the sidebar colour behind
@@ -2130,6 +2132,24 @@ const portalCss = () => {
     // composer's own glass do the covering.
     `${P} [data-slot='aui_sticky-prompt-edge'], ${P} [data-slot='composer-dock'][data-redesigned-composer]:not([data-popped-out])::before {`,
     '  background: none !important;',
+    '}',
+    // Hermes 1.0.0 wraps the card's fill in a gradient itself, and a gradient
+    // inside a gradient is void. Its 1.1 form works on both.
+    `html${P} .portal-sidebar [data-slot='agent-heading'] {`,
+    '  --portal-agent-card-ground: linear-gradient(var(--portal-agent-card-hover), var(--portal-agent-card-hover)), var(--portal-agent-card-fill), var(--portal-sidebar-background);',
+    '}',
+    // Window Glass clears the panels so the desktop's blur shows through them.
+    // Here the picture is what lies behind, so chat names landed straight on
+    // the painting. The panels keep Atrium's glass whatever Glass is set to.
+    `html${P}[data-hermes-glass] [data-tree-group] .portal-sidebar {`,
+    '  background: var(--portal-sidebar-panel-background);',
+    '}',
+    // Area "Whole window" clears the stage and the side panes as well.
+    `html${P}[data-hermes-glass]:not([data-hermes-glass-scope='sidebar']) [data-tree-group]:not([data-pane-host], [data-composer-owner], [data-zone-pane='sessions']) {`,
+    '  background: linear-gradient(var(--artwork-veil));',
+    '}',
+    `html${P}[data-hermes-glass]:not([data-hermes-glass-scope='sidebar']) [data-tree-group]:not([data-pane-host], [data-composer-owner]):is([data-zone-pane='files'], [data-zone-pane='review'], [data-zone-pane^='preview-tile']) {`,
+    '  background: linear-gradient(var(--portal-sidebar-panel-background));',
     '}',
   ]
 }

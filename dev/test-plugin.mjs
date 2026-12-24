@@ -739,6 +739,59 @@ async function main() {
   }
   await view.setViewportSize(WINDOW)
 
+  // Hermes's own painters for the panels, as 1.0.0 and 1.1.0 write them. The
+  // tokens Atrium sets are only right if the host's rules can use them, and
+  // Window Glass has rules of its own that clear the panels.
+  const PORTAL = ":root[data-shell='portal']"
+  const hostPainters = cardFill => `
+    ${PORTAL} { --artwork-panel-noise: linear-gradient(transparent); --artwork-veil: var(--portal-surface-stage-veil); }
+    .portal-sidebar { background: var(--artwork-panel-noise), var(--portal-sidebar-panel-background); }
+    .portal-sidebar [data-slot='agent-heading'] {
+      --portal-agent-card-fill: var(--portal-sidebar-agent-fill); --portal-agent-card-hover: transparent;
+      --portal-agent-card-ground: linear-gradient(var(--portal-agent-card-hover), var(--portal-agent-card-hover)), ${cardFill}, var(--portal-sidebar-background);
+      background: var(--portal-agent-card-ground); }
+    ${PORTAL} [data-tree-group]:not([data-zone-pane='sessions'], [data-zone-pane='files']) { background: linear-gradient(var(--artwork-veil)); }
+    ${PORTAL} [data-tree-group][data-zone-pane='files'] { background: linear-gradient(var(--portal-sidebar-panel-background)); }
+    ${PORTAL}[data-hermes-glass] [data-tree-group] .portal-sidebar { background: var(--artwork-panel-noise); }
+    ${PORTAL}[data-hermes-glass]:not([data-hermes-glass-scope='sidebar']) [data-tree-group] { background: none; }`
+  for (const [host, cardFill] of [
+    ['1.0.0', 'linear-gradient(var(--portal-agent-card-fill), var(--portal-agent-card-fill))'],
+    ['1.1.0', 'var(--portal-agent-card-fill)']
+  ]) {
+    await open()
+    const painted = await view.evaluate(css => {
+      const root = document.documentElement
+      root.dataset.shell = 'portal'
+      window.__portal = true
+      window.__contribs.find(c => c.area === 'statusBar.right').render()
+      const style = document.createElement('style')
+      style.textContent = css
+      document.head.prepend(style)
+      document.body.insertAdjacentHTML('beforeend', `
+        <div data-tree-group="a" data-zone-pane="sessions"><aside class="portal-sidebar"><div data-slot="agent-heading"></div></aside></div>
+        <div data-tree-group="b" data-zone-pane="workspace"></div>
+        <div data-tree-group="c" data-zone-pane="files"></div>`)
+      const read = () => Object.fromEntries(Object.entries({
+        sidebar: '.portal-sidebar', card: ".portal-sidebar [data-slot='agent-heading']",
+        stage: "[data-zone-pane='workspace']", files: "[data-zone-pane='files']"
+      }).map(([name, selector]) => {
+        const s = getComputedStyle(document.querySelector(selector))
+        // Only what paints: a clear layer or colour is the same as none.
+        return [name, (`${s.backgroundColor} ${s.backgroundImage}`.match(/(rgba?|color)\([^)]+\)/g) || []).filter(c => !/[,/] 0\)$/.test(c)).join(' ')]
+      }))
+      const off = read()
+      root.dataset.hermesGlass = ''
+      const whole = read()
+      root.dataset.hermesGlassScope = 'sidebar'
+      return { off, whole, sidebar: read() }
+    }, hostPainters(cardFill))
+    check(`Hermes ${host}: an agent card has a fill`, painted.off.card.includes('0.04'), painted.off.card || 'nothing')
+    for (const area of ['whole', 'sidebar']) {
+      const lost = Object.keys(painted.off).filter(k => !painted.off[k] || painted[area][k] !== painted.off[k])
+      check(`Hermes ${host}: Window Glass (${area}) keeps Atrium's panels`, !lost.length, lost.map(k => `${k}: ${painted[area][k] || 'nothing'}`).join(' | '))
+    }
+  }
+
   // Screenshots from clean storage, for a human eye. The page is http and the
   // sheet names file:// urls, so those are pointed at the server for the shot
   // only; this changes nothing the assertions above read.
