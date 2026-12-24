@@ -60,12 +60,14 @@ or delisted once it is in.
    an honest one. Read the app's state, not its markup. CSS over its surfaces
    is tolerated and reviewed; JS that drives them is not.
 
-2. **The existing touchpoints are a fixed budget.** A few places still read the
-   app's layout to decide what to paint: the page marks and the Sessions/Bots
-   switch marks in §8, `fitColumn` and the wordmark.
-   They only set this plugin's own `data-atr-*` attributes and never act on the
-   app. Don't add new ones, and don't widen these. If a feature needs more, ask
-   Nous for an SDK hook instead.
+2. **One touchpoint is left, and it is a fixed budget.** The scroll listener in
+   §8 checks whether the scrolled element is the chat (`closest`), so a
+   streaming reply does not count as a scroll gesture. It only sets this
+   plugin's own `data-atr-scrolling` attribute and never acts on the app. Don't
+   add another, and don't widen it. `dev/test-plugin.mjs` fails on the common
+   forms of any other lookup or observer, apart from the theme observer. It
+   reads text, so a pass does not replace reading the diff. If a feature needs
+   more, ask Nous for an SDK hook instead.
 
 3. **Removed features stay removed.** These were cut because they drove the
    app's own UI, and they must not come back in another form: the status dock
@@ -81,7 +83,7 @@ or delisted once it is in.
    it make network requests" is no, and must stay no.
 
 5. **Keep `requires_hermes` truthful (catalog rule 14).** `plugin.yaml` says
-   `>=0.23.3`. Using an SDK export or host API newer than that means raising it
+   `>=1.0.0`. Using an SDK export or host API newer than that means raising it
    in the same commit, or guarding the call so older hosts degrade quietly.
 
 6. **Keep the package layout.** `plugin.yaml` at the root and the desktop half
@@ -248,7 +250,7 @@ panel thinner.
 
 ## Known sharp edges
 
-- `plugin.js` is about 6,100 lines. Read the `§` map at the top, then grep for
+- `plugin.js` is about 4,600 lines. Read the `§` map at the top, then grep for
   the section tag rather than reading linearly.
 - One `setInterval` loop runs for the life of the plugin: a 2s poll of the
   `hermes-atrium-theme*.json` files. Don't add per-frame work to it, and don't
@@ -258,7 +260,9 @@ panel thinner.
 - Selectors cost scrolling. The transcript mounts rows as it scrolls, and every
   new row is matched against the whole sheet, from each selector's right end.
   A `div:has(input)` subject is tested on every div before any root gate can
-  reject it. Once the status chip reports the shell (`SHELL_PORTAL`), the sheet
-  leaves out the other shell's rules, which halved frame times on a long chat.
-  Give a new `:has()` or `[class*=]` rule a narrow subject, and put
-  classic-only rules in `classicOnly`.
+  reject it. Give a new `:has()` or `[class*=]` rule a narrow subject.
+- Atrium paints the redesigned layout only. `ShellMark` in the title bar and the
+  status bar chip report the layout to `reportShell`. Before the first report and
+  in the classic layout no picture, glass, reply panel or motion sheet is
+  painted. The theme, the snippet cards, the menu row, the chip and the settings
+  page stay. Don't write rules for the classic layout.
