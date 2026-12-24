@@ -65,9 +65,9 @@ or delisted once it is in.
    streaming reply does not count as a scroll gesture. It only sets this
    plugin's own `data-atr-scrolling` attribute and never acts on the app. Don't
    add another, and don't widen it. `dev/test-plugin.mjs` fails on the common
-   forms of any other lookup or observer, apart from the theme observer. It
-   reads text, so a pass does not replace reading the diff. If a feature needs
-   more, ask Nous for an SDK hook instead.
+   forms of any other lookup or observer. It reads text, so a pass does not
+   replace reading the diff. If a feature needs more, ask Nous for an SDK hook
+   instead.
 
 3. **Removed features stay removed.** These were cut because they drove the
    app's own UI, and they must not come back in another form: the status dock
@@ -261,6 +261,11 @@ panel thinner.
   new row is matched against the whole sheet, from each selector's right end.
   A `div:has(input)` subject is tested on every div before any root gate can
   reject it. Give a new `:has()` or `[class*=]` rule a narrow subject.
+- `requestTheme` replaces the theme in use, and with it an accent the user set in
+  chat, which Hermes keeps as a copy of the theme named `<theme>-accent-<hex>`.
+  Only `selectAppearance`, the user's own pick, calls it directly. Everything
+  else goes through `askForTheme`, which asks only when it has to. The theme and
+  the mode come from the SDK's hook through `reportTheme`, never from the page.
 - Atrium paints the redesigned layout only. `ShellMark` in the title bar and the
   status bar chip report the layout to `reportShell`. Before the first report and
   in the classic layout no picture, glass, reply panel or motion sheet is

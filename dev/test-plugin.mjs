@@ -19,6 +19,9 @@
 //   - an install from the previous build adopts the presets but keeps real edits;
 //   - the classic layout pauses the plugin without storing anything, and the
 //     redesigned one brings the same look back;
+//   - Atrium follows the theme and the mode from the SDK's theme hook: a preview
+//     changes nothing, a pick pauses it, and an accent set in chat stays until a
+//     look or a colour changes;
 //   - the source neither searches nor observes the app's page.
 import { chromium } from 'playwright-core'
 import fs from 'node:fs/promises'
@@ -62,11 +65,14 @@ const el = (tag) => (props) => {
   return node
 }
 export const Button = el('button'), ToggleRow = el('div'), Codicon = el('span'), ListRow = el('div'),
-  SegmentedControl = el('div'), Select = el('div'), SelectContent = el('div'), SelectItem = el('div'),
+  SegmentedControl = el('div'), SelectContent = el('div'), SelectItem = el('div'),
   SelectTrigger = el('div'), SelectValue = el('span')
+// The last select drawn keeps its handler, so a test can pick a value.
+export const Select = props => { window.__select = props.onValueChange; return el('div')(props) }
 export const requestTheme = name => { (window.__themeRequests ||= []).push(name) }, setAccentOverride = () => {}
-// The app's theme hook: undefined until a test says which mode the app is in.
-export const useTheme = () => ({ resolvedMode: window.__resolvedMode })
+// The app's theme hook. Like the real one it holds the theme in use, which a
+// preview does not change.
+export const useTheme = () => ({ themeName: window.__themeName, resolvedMode: window.__resolvedMode })
 // Which layout the app draws. open() sets it.
 export const usePortalShell = () => window.__portal
 `
@@ -132,7 +138,8 @@ const PREFIX = 'hermes.plugin.hermes-atrium.'
 const files = new Map(JSON.parse(sessionStorage.getItem('files') || '[]'))
 window.__bridge = { calls: [], files }
 // The theme the app painted at boot, before any plugin loaded.
-if (sessionStorage.getItem('bootTheme')) document.documentElement.dataset.hermesTheme = sessionStorage.getItem('bootTheme')
+window.__themeName = document.documentElement.dataset.hermesTheme = sessionStorage.getItem('bootTheme') || 'hermes-atrium'
+window.__resolvedMode = 'dark'
 window.hermesDesktop = {
   desktopPluginsRoot: async () => '/fake/home/.hermes/desktop-plugins',
   readDir: async (dir) => {
@@ -220,6 +227,25 @@ async function main() {
     if (report) await appShell(true)
     await view.waitForTimeout(1200)
   }
+  // What the app does when its theme or its mode changes: the title bar entry
+  // hears it from the hook first, then the app paints its page.
+  const hermes = async ({ theme, mode, ground }) => {
+    await view.evaluate(next => {
+      const root = document.documentElement
+      if (next.theme) window.__themeName = next.theme
+      if (next.mode) window.__resolvedMode = next.mode
+      window.__contribs.find(c => c.area === 'titleBar.center').render()
+      root.classList.toggle('dark', window.__resolvedMode === 'dark')
+      root.dataset.hermesTheme = window.__themeName
+      if (next.ground) document.body.style.backgroundColor = next.ground
+    }, { theme, mode, ground })
+    await view.waitForTimeout(400)
+  }
+  // Looking through the theme list paints a theme that is not in use.
+  const preview = async name => {
+    await view.evaluate(n => { document.documentElement.dataset.hermesTheme = n; window.__contribs.find(c => c.area === 'titleBar.center').render() }, name)
+    await view.waitForTimeout(400)
+  }
   const setLook = look => view.evaluate(l => localStorage.setItem('hermes.plugin.hermes-atrium.look', JSON.stringify(l)), look)
   const readRecord = key => view.evaluate(k => {
     const raw = localStorage.getItem('hermes.plugin.hermes-atrium.' + k)
@@ -296,13 +322,8 @@ async function main() {
       lift: /\.shiki \{ filter: brightness\(([\d.]+)\)/.exec(css)?.[1] || null
     }
   })
-  // What the app does on a mode switch: repaint its theme, class and attribute.
   const appMode = async mode => {
-    await view.evaluate(m => {
-      document.documentElement.classList.toggle('dark', m === 'dark')
-      document.documentElement.dataset.hermesTheme = 'hermes-atrium'
-    }, mode)
-    await view.waitForTimeout(600)
+    await hermes({ mode })
     return paintedState()
   }
   const inDark = await appMode('dark')
@@ -369,7 +390,8 @@ async function main() {
   await open()
   check('a light edit survives a restart', (await readRecord('skin3'))?.light?.link === '#123456')
 
-  // The status chip passes the app's own setting on, and it wins over the class.
+  // The mode comes from the title bar entry. The page's class, which a preview
+  // of a theme in the other mode moves too, has no say.
   await view.evaluate(() => {
     const probe = document.createElement('div')
     probe.id = 'atr-mode-probe'
@@ -377,17 +399,11 @@ async function main() {
       + '<div data-slot="aui_user-message-root"><p>prose <code>inline</code></p></div>'
     document.body.appendChild(probe)
   })
-  await appMode('dark')
-  const chip = mode => view.evaluate(m => {
-    window.__resolvedMode = m
-    window.__contribs.find(c => c.area === 'statusBar.right').render()
-  }, mode)
-  await chip('light')
-  await view.waitForTimeout(500)
-  check('the status chip reports a switch to light', (await paintedState()).ground === '238, 242, 247')
-  await chip(undefined)
-  const unmounted = await appMode('dark')
-  check('without the chip the painted class decides', unmounted.ground === '13, 17, 23', String(unmounted.ground))
+  check('the title bar entry reports a switch to light', (await appMode('light')).ground === '238, 242, 247')
+  await view.evaluate(() => { document.documentElement.classList.add('dark'); document.documentElement.dataset.hermesTheme = 'hermes-atrium' })
+  await view.waitForTimeout(400)
+  const classOnly = await paintedState()
+  check("the page's class does not decide the mode", classOnly.ground === '238, 242, 247', String(classOnly.ground))
   await view.evaluate(() => {
     document.getElementById('atr-mode-probe')?.remove()
     localStorage.removeItem('hermes.plugin.hermes-atrium.skin3')
@@ -819,7 +835,7 @@ async function main() {
   await appShell(true)
   await view.waitForTimeout(400)
   const before = await painted()
-  check('the redesigned layout is painted once it reports', Object.keys(before).length === 8 && (await themeAsks()) > 0, ids(before))
+  check('the redesigned layout is painted once it reports', Object.keys(before).length === 8 && (await themeAsks()) === 0, ids(before))
   const asksBefore = await themeAsks()
   const storedBefore = await stored()
   await appShell(false)
@@ -854,29 +870,143 @@ async function main() {
   await view.waitForTimeout(300)
   check('switching to classic from Settings pauses at once', ids(await painted()) === KEPT, ids(await painted()))
 
-  // Hermes repaints its own theme whenever a plugin registers something. Until
-  // Atrium's theme has been on, that is not the user picking another one.
-  const hermesPaints = async name => {
-    await view.evaluate(n => { document.documentElement.dataset.hermesTheme = n }, name)
-    await view.waitForTimeout(200)
-  }
+  // ── following Hermes's theme ─────────────────────────────────────────────
+  const isPainted = async () => 'atr-chrome-base' in await painted()
+  // A theme in use before Atrium's own has been on is not a pick: it can be the
+  // default or the profile's configured theme, and that one can change by itself.
   for (const [when, classic] of [['before the first report', false], ['in the classic layout', true]]) {
     await view.evaluate(() => { localStorage.clear(); sessionStorage.setItem('bootTheme', 'nous') })
     await open({ report: false })
     if (classic) await appShell(false)
-    await hermesPaints('nous')
-    await hermesPaints('nous')
+    await hermes({ theme: 'nous' })
+    await hermes({ theme: 'configured' })
     await appShell(true)
     await view.waitForTimeout(400)
-    check(`a fresh install starts after Hermes repaints its theme ${when}`,
-      (await themeAsks()) > 0 && 'atr-chrome-base' in await painted() && (await readRecord('away')) !== true, `asks ${await themeAsks()}, away ${await readRecord('away')}`)
+    check(`a fresh install starts when Hermes has another theme ${when}`,
+      (await themeAsks()) > 0 && await isPainted() && (await readRecord('away')) !== true && (await readRecord('hermesTheme')) === null,
+      `asks ${await themeAsks()}, away ${await readRecord('away')}, remembered ${await readRecord('hermesTheme')}`)
   }
-  await hermesPaints('hermes-atrium')
+  await hermes({ theme: 'hermes-atrium' })
   await appShell(false)
-  await hermesPaints('ember')
+  await hermes({ theme: 'ember' })
   await appShell(true)
   await view.waitForTimeout(300)
-  check('another theme picked while paused still parks Atrium', (await readRecord('away')) === true && !('atr-chrome-base' in await painted()))
+  check('another theme picked while paused still parks Atrium', (await readRecord('away')) === true && !(await isPainted()))
+
+  await view.evaluate(() => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('hermes.plugin.hermes-atrium.look', JSON.stringify('custom2')) })
+  await open()
+  const unpreviewed = await stored()
+  await preview('ember')
+  check('a preview neither pauses Atrium nor stores anything', await isPainted() && (await stored()) === unpreviewed)
+  await hermes({ theme: 'ember' })
+  check('a real pick pauses Atrium and is remembered', !(await isPainted()) && (await readRecord('away')) === true && (await readRecord('hermesTheme')) === 'ember')
+  await hermes({ theme: 'slate' })
+  await preview('mono')
+  check('the next pick is remembered while paused, a preview is not', (await readRecord('hermesTheme')) === 'slate', String(await readRecord('hermesTheme')))
+  // The reply panels stay while paused, over the app's own ground. The app paints
+  // that after the entry has reported, so the tone must be read after it too.
+  const panelOver = async ground => { await hermes({ theme: `on-${ground}`, ground }); return (await painted())['atr-reply-ground'] }
+  const overBlack = await panelOver('rgb(0, 0, 0)'), overWhite = await panelOver('rgb(255, 255, 255)')
+  await view.evaluate(() => { document.body.style.backgroundColor = '' })
+  check('a paused reply panel is solved for the theme just picked', Boolean(overBlack) && overBlack === await panelOver('rgb(0, 0, 0)') && overBlack !== overWhite)
+  await hermes({ theme: 'slate' })
+  await view.evaluate(() => sessionStorage.setItem('bootTheme', 'slate'))
+  await open()
+  check('Atrium stays paused after a restart and asks for nothing', !(await isPainted()) && (await themeAsks()) === 0 && (await readRecord('away')) === true)
+  await hermes({ theme: 'hermes-atrium' })
+  check('picking Atrium again brings back the last look', await isPainted() && (await readRecord('away')) === false && (await paintedState()).ground === '47, 43, 34', String((await paintedState()).ground))
+  await view.evaluate(() => { window.__contribs.find(c => c.area === 'statusBar.right').render(); window.__select('hermes') })
+  check('"Hermes appearance" returns to the last theme picked', await view.evaluate(() => window.__themeRequests.at(-1)) === 'slate' && !(await isPainted()), String(await view.evaluate(() => window.__themeRequests.at(-1))))
+
+  // In the classic layout Settings takes the title bar away, and themes are picked
+  // in Settings. Only the status bar entry can hear a pick there.
+  const pickInSettings = async (theme, mode = 'dark') => {
+    await view.evaluate(([name, m]) => {
+      window.__themeName = name
+      window.__resolvedMode = m
+      window.__contribs.find(c => c.area === 'statusBar.right').render()
+    }, [theme, mode])
+    await view.waitForTimeout(400)
+  }
+  const lastAsk = () => view.evaluate(() => (window.__themeRequests || []).at(-1))
+  const classicSettings = async boot => {
+    await view.evaluate(theme => {
+      localStorage.clear()
+      localStorage.setItem('hermes.plugin.hermes-atrium.look', JSON.stringify('custom2'))
+      localStorage.setItem('hermes.plugin.hermes-atrium.hermesTheme', JSON.stringify('slate'))
+      sessionStorage.setItem('bootTheme', theme)
+    }, boot)
+    await open()
+    await appShell(false)
+    await view.evaluate(() => window.__mountSettings())
+  }
+  await classicSettings('hermes-atrium')
+  await pickInSettings('hermes-atrium')
+  await view.evaluate(() => window.__select('hermes'))
+  await pickInSettings('slate')
+  await pickInSettings('hermes-atrium')
+  await appShell(true)
+  await view.waitForTimeout(400)
+  check('classic Settings: picking Atrium again wakes it', await isPainted() && (await readRecord('away')) === false, `away ${await readRecord('away')}`)
+  await classicSettings('hermes-atrium')
+  await pickInSettings('ember')
+  await view.evaluate(() => document.querySelector('#atrium-settings [aria-label="Custom 3"]').click())
+  await pickInSettings('hermes-atrium')
+  await view.evaluate(() => window.__select('hermes'))
+  check('classic Settings: "Hermes appearance" returns to a theme picked there', (await lastAsk()) === 'ember', String(await lastAsk()))
+  await classicSettings('hermes-atrium-accent-8a2be2')
+  await pickInSettings('ember')
+  await view.evaluate(() => window.__bridge.files.set('/fake/home/.hermes/hermes-atrium-theme-2.json', JSON.stringify({ link: '#222222' })))
+  await view.waitForTimeout(2600)
+  check('classic Settings: a theme file edit does not undo a pick', (await readRecord('skin2'))?.link === '#222222' && (await lastAsk()) === undefined && (await readRecord('away')) === true, `asked for ${await lastAsk()}, away ${await readRecord('away')}`)
+
+  // ── an accent set in chat ────────────────────────────────────────────────
+  // Hermes saves it as a copy of the theme, named after the colour, and any
+  // request for the theme drops the copy.
+  const accent = () => view.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--atr-accent').trim())
+  const setInput = (label, value) => view.evaluate(([l, v]) => {
+    const box = document.querySelector(`#atrium-settings input[aria-label="${l}"]`)
+    box.value = v
+    box.dispatchEvent(new Event('change', { bubbles: true }))
+  }, [label, value])
+  const COPY = 'hermes-atrium-accent-8a2be2'
+  await view.evaluate(copy => { localStorage.clear(); localStorage.setItem('hermes.plugin.hermes-atrium.look', JSON.stringify('custom2')); sessionStorage.setItem('bootTheme', copy) }, COPY)
+  await open()
+  check('a start keeps the accent set in chat', (await themeAsks()) === 0 && await isPainted() && (await accent()) === '#8a2be2', `asks ${await themeAsks()}, ${await accent()}`)
+  await hermes({ mode: 'light' })
+  check('a mode change keeps it', (await themeAsks()) === 0 && (await accent()) === '#8a2be2', `asks ${await themeAsks()}, ${await accent()}`)
+  await hermes({ mode: 'dark' })
+  await view.evaluate(() => window.__mountSettings())
+  await setInput('Sessions panel and cards', '0.95')
+  await view.waitForTimeout(400)
+  const accentRecord = await readRecord('skin2')
+  const accentFile = await view.evaluate(() => JSON.parse(window.__bridge.files.get('/fake/home/.hermes/hermes-atrium-theme-2.json')))
+  check('an opacity change keeps it', (await themeAsks()) === 0 && (await accent()) === '#8a2be2' && Number(accentRecord?.card) === 0.95, `asks ${await themeAsks()}, ${await accent()}`)
+  check("the look and its file keep the look's own accent", accentRecord?.accent === '#d9b45a' && accentFile?.accent === '#d9b45a', `${accentRecord?.accent} ${accentFile?.accent}`)
+  await setInput('Links', '#123456')
+  check('a colour change asks for the theme once', (await themeAsks()) === 1, `asks ${await themeAsks()}`)
+  await hermes({ theme: 'hermes-atrium' })
+  check("the look's own accent is back after it", (await accent()) === '#d9b45a', await accent())
+  await setInput('Links', '#654321')
+  check('a colour change without an accent copy asks for nothing', (await themeAsks()) === 1, `asks ${await themeAsks()}`)
+  await hermes({ theme: COPY })
+  check('an accent set while running shows at once', (await accent()) === '#8a2be2' && (await themeAsks()) === 1, await accent())
+  await view.evaluate(() => document.querySelector('#atrium-settings [aria-label="Custom 3"]').click())
+  await hermes({ theme: 'hermes-atrium' })
+  check('a look change asks for the theme once', (await themeAsks()) === 2 && (await accent()) === '#e3b341', `asks ${await themeAsks()}, ${await accent()}`)
+  await view.evaluate(() => document.querySelector('#atrium-settings [aria-label="Gruvbox"]').click())
+  await hermes({ theme: COPY })
+  check('an accent set after a look change stays', (await themeAsks()) === 3 && (await accent()) === '#8a2be2', `asks ${await themeAsks()}, ${await accent()}`)
+  // A theme file edited while the app was closed moves the colours before the
+  // entry has said which theme is on.
+  await view.evaluate(() => {
+    localStorage.setItem('hermes.plugin.hermes-atrium.look', JSON.stringify('custom2'))
+    sessionStorage.setItem('files', JSON.stringify([['/fake/home/.hermes/hermes-atrium-theme-2.json', JSON.stringify({ ground: '#101010' })]]))
+  })
+  await open({ report: false })
+  await appShell(true)
+  await view.waitForTimeout(300)
+  check('colours edited in the file before the start drop the accent copy', (await themeAsks()) === 1, `asks ${await themeAsks()}`)
   await view.evaluate(() => { localStorage.clear(); sessionStorage.clear() })
 
   // The Sidebar column knob is retired. A slot where it was the only edit is
@@ -904,15 +1034,12 @@ async function main() {
   check('it stays yours without a theme file too', (await readRecord('skin2'))?.ground === '#16261e', (await readRecord('skin2'))?.ground)
 
   // The catalog refuses code that searches or observes the app's page. Optional
-  // calls are read as plain ones, so a disguised form counts the same. Two uses
-  // are allowed: the scroll listener's check for the chat, and the theme
-  // observer (#22 replaces it).
+  // calls are read as plain ones, so a disguised form counts the same. One use
+  // is allowed: the scroll listener's check for the chat.
   const source = (await fs.readFile(path.join(dir, 'plugin.js'), 'utf8')).replace(/^\s*\/\/.*$/gm, '').replace(/\?\.(?=[(\[])/g, '').replaceAll('?.', '.')
-  const reads = source.split('\n').filter(l => /querySelector|getElementsBy|elements?FromPoint|createTreeWalker|\.evaluate\(|\.closest\(|\.matches\(|parentElement|activeElement|\.children\b|\bnew \w*Observer|\.observe\(/.test(l)).map(l => l.trim())
+  const reads = source.split('\n').filter(l => /querySelector|getElementsBy|elements?FromPoint|createTreeWalker|\.evaluate\(|\.closest\(|\.matches\(|parentElement|activeElement|\.children\b|\bnew \w*Observer|\.observe\(|dataset\.hermes/.test(l)).map(l => l.trim())
   const allowed = [
-    "if (target.nodeType === 1 && target.closest('[data-chat-surface]')) return",
-    'themeObs = new MutationObserver(onTheme)',
-    "themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-hermes-theme'] })"
+    "if (target.nodeType === 1 && target.closest('[data-chat-surface]')) return"
   ]
   check('the source neither searches nor observes the app\'s page', reads.join('\n') === allowed.join('\n'), reads.filter(l => !allowed.includes(l)).join(' | ').slice(0, 300))
 
