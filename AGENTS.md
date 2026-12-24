@@ -91,10 +91,11 @@ or delisted once it is in.
    check.
 
 7. **The raw file bridge has one job.** `window.hermesDesktop` is used only to
-   find the plugin's own `assets/` folder and to read, write and reveal the
-   four `hermes-atrium-theme*.json` files (one per look), because `ctx.files` cannot reach either
-   place. The validator warns on it, and the README explains why. Don't use the
-   bridge for anything else.
+   find the plugin's own `assets/` folder and to read and write the four
+   `hermes-atrium-theme*.json` files (one per look), because `ctx.files` cannot
+   reach either place. The validator warns on it, and the README explains why.
+   Don't use the bridge for anything else: showing a file in the file manager
+   and copying text go through `ctx.os`.
 
 ## Hard constraints
 
@@ -252,9 +253,12 @@ panel thinner.
 
 - `plugin.js` is about 4,600 lines. Read the `§` map at the top, then grep for
   the section tag rather than reading linearly.
-- One `setInterval` loop runs for the life of the plugin: a 2s poll of the
+- One `ctx.setInterval` loop runs for the life of the plugin: a 2s poll of the
   `hermes-atrium-theme*.json` files. Don't add per-frame work to it, and don't
   add another interval.
+- Take timers and listeners from `ctx`, so Hermes removes them when the plugin
+  stops or fails to load. It does not remove what is taken out after a stop, so
+  code that waits for a file or the clipboard checks `atrDisposed` first.
 - The style sheet is emitted as text and rebuilt when a look changes. Treat it as
   a string, not a live style.
 - Selectors cost scrolling. The transcript mounts rows as it scrolls, and every

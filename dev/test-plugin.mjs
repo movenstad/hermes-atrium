@@ -22,6 +22,9 @@
 //   - Atrium follows the theme and the mode from the SDK's theme hook: a preview
 //     changes nothing, a pick pauses it, and an accent set in chat stays until a
 //     look or a colour changes;
+//   - stopping the plugin, a load that fails partway and a reload leave no timer,
+//     listener, style or attribute behind;
+//   - the copy check and the Theme file button follow what really happened;
 //   - the source neither searches nor observes the app's page.
 import { chromium } from 'playwright-core'
 import fs from 'node:fs/promises'
@@ -45,7 +48,11 @@ export const atom = (init) => {
 }
 export const useValue = (a) => a.get()
 // A focused session, so the chat mark follows host state as it does in the app.
-export const host = { state: { focusedSessionId: atom('run-1') } }
+export const host = { state: { focusedSessionId: atom('run-1'), focusedStoredSessionId: atom(null) } }
+// The area names, as Hermes 1.0.0 exports them.
+export const CHAT_EMPTY_AREA = 'chat.empty', SIDEBAR_NAV_AREA = 'sidebar.nav', THEMES_AREA = 'themes', TRANSCRIPT_DIRECTIVE_AREA = 'transcript.directives'
+export const STATUSBAR_AREAS = { left: 'statusBar.left', right: 'statusBar.right' }
+export const TITLEBAR_AREAS = { center: 'titleBar.center', left: 'titleBar.left', right: 'titleBar.right' }
 const el = (tag) => (props) => {
   const p = props || {}
   const node = document.createElement(tag)
@@ -132,7 +139,23 @@ html, body { margin: 0; height: 100%; }
 <div data-slot="sidebar"></div>
 <div data-slot="aui_assistant-message-content">A reply sitting in the reading column, long enough to occupy a few lines and to be measured against the picture behind it.</div>
 <script type="module">
-import plugin from '/plugin.js'
+// Everything still running on the page, whoever started it: a bare setTimeout is
+// a leak exactly because the plugin context never hears of it. Playwright puts
+// listeners on the page too, so only those the plugin asked for are counted.
+const live = window.__live = { timers: new Map(), listeners: [] }
+const { setTimeout: startTimeout, setInterval: startInterval, clearTimeout: stopTimer } = window
+window.setTimeout = (fn, ms) => { const id = startTimeout(() => { live.timers.delete(id); fn() }, ms); live.timers.set(id, 'timeout'); return id }
+window.setInterval = (fn, ms) => { const id = startInterval(fn, ms); live.timers.set(id, 'interval'); return id }
+window.clearTimeout = window.clearInterval = id => { live.timers.delete(id); stopTimer(id) }
+for (const target of [window, document]) {
+  const add = target.addEventListener.bind(target), remove = target.removeEventListener.bind(target)
+  const capture = options => Boolean(typeof options === 'object' ? options?.capture : options)
+  target.addEventListener = (type, fn, options) => { if (new Error().stack.includes('/plugin.js')) live.listeners.push({ type, fn, capture: capture(options) }); add(type, fn, options) }
+  target.removeEventListener = (type, fn, options) => {
+    live.listeners = live.listeners.filter(l => !(l.type === type && l.fn === fn && l.capture === capture(options)))
+    remove(type, fn, options)
+  }
+}
 const PREFIX = 'hermes.plugin.hermes-atrium.'
 // A test can leave theme files on this fake disk for the next load.
 const files = new Map(JSON.parse(sessionStorage.getItem('files') || '[]'))
@@ -140,10 +163,13 @@ window.__bridge = { calls: [], files }
 // The theme the app painted at boot, before any plugin loaded.
 window.__themeName = document.documentElement.dataset.hermesTheme = sessionStorage.getItem('bootTheme') || 'hermes-atrium'
 window.__resolvedMode = 'dark'
+// A test can make one bridge call slow.
+const disk = async name => { if (sessionStorage.getItem('slow') === name) await new Promise(r => startTimeout(r, 400)) }
 window.hermesDesktop = {
   desktopPluginsRoot: async () => '/fake/home/.hermes/desktop-plugins',
   readDir: async (dir) => {
     window.__bridge.calls.push(['readDir', dir])
+    await disk('readDir')
     const base = dir.replace(/\\\\/g, '/')
     if (base.endsWith('/desktop-plugins')) return { entries: [{ name: 'hermes-atrium', path: base + '/hermes-atrium', isDirectory: true }] }
     if (base.endsWith('/hermes-atrium')) return { entries: [
@@ -154,20 +180,65 @@ window.hermesDesktop = {
     }
     return { entries: [] }
   },
-  readFileText: async (p) => { window.__bridge.calls.push(['readFileText', p]); return files.has(p) ? { ok: true, text: files.get(p) } : { ok: false, text: '' } },
-  writeTextFile: async (p, t) => { window.__bridge.calls.push(['writeTextFile', p]); files.set(p, t); return { ok: true } },
-  revealPath: async () => ({ ok: true })
+  readFileText: async (p) => { window.__bridge.calls.push(['readFileText', p]); await disk('readFileText'); return files.has(p) ? { ok: true, text: files.get(p) } : { ok: false, text: '' } },
+  writeTextFile: async (p, t) => { window.__bridge.calls.push(['writeTextFile', p]); await window.__save?.(); files.set(p, t); return { ok: true } },
+  revealPath: async (p) => { window.__bridge.calls.push(['revealPath', p]); return true }
 }
-const ctx = {
-  storage: {
-    get: (k, d) => { const raw = localStorage.getItem(PREFIX + k); return raw === null ? d : JSON.parse(raw) },
-    set: (k, v) => { try { localStorage.setItem(PREFIX + k, JSON.stringify(v)) } catch {} },
-    remove: (k) => localStorage.removeItem(PREFIX + k)
-  },
-  register: (c) => { (window.__contribs ||= []).push(c) }, registerSettingsPage: (p) => { window.__settings = p }, registerDirective: () => {},
-  onDispose: () => {}, setInterval: (f, ms) => setInterval(f, ms), setTimeout: (f, ms) => setTimeout(f, ms),
+// The plugin context, with the lifetime rules of createPluginContext and
+// createPluginLifetime in Hermes 1.0.0: everything taken out through it is undone
+// when the plugin stops, and what is taken out after that is not.
+const failAt = sessionStorage.getItem('failAt')
+const createCtx = disposers => {
+  const track = dispose => { disposers.push(dispose); return dispose }
+  const cleanups = new Set()
+  const scoped = cleanup => {
+    if (!cleanups.tracked) { cleanups.tracked = true; track(() => { cleanups.forEach(run => run()); cleanups.clear() }) }
+    cleanups.add(cleanup)
+    return () => { cleanups.delete(cleanup); cleanup() }
+  }
+  return {
+    storage: {
+      get: (k, d) => { const raw = localStorage.getItem(PREFIX + k); return raw === null ? d : JSON.parse(raw) },
+      set: (k, v) => { try { localStorage.setItem(PREFIX + k, JSON.stringify(v)) } catch {} },
+      remove: (k) => localStorage.removeItem(PREFIX + k)
+    },
+    register: (c) => {
+      if (c.id === failAt) throw new Error('made to fail at ' + failAt)
+      ;(window.__contribs ||= []).push(c)
+      return track(() => { window.__contribs = window.__contribs.filter(x => x !== c) })
+    },
+    registerSettingsPage: (p) => {
+      if (failAt === 'settings') throw new Error('made to fail at settings')
+      window.__settings = p
+      return track(() => { window.__settings = null })
+    },
+    onDispose: fn => { track(fn) },
+    setTimeout: (fn, ms) => {
+      const clear = () => clearTimeout(id)
+      const id = setTimeout(() => { cleanups.delete(clear); fn() }, ms)
+      return scoped(clear)
+    },
+    setInterval: (fn, ms) => { const id = setInterval(fn, ms); return scoped(() => clearInterval(id)) },
+    addEventListener: (target, type, fn, options) => {
+      target.addEventListener(type, fn, options)
+      return scoped(() => target.removeEventListener(type, fn, options))
+    },
+    os: {
+      writeClipboard: async text => { (window.__copied ||= []).push(text); return window.__clipboard !== false },
+      revealPath: async p => { window.__bridge.calls.push(['os.revealPath', p]); return true }
+    }
+  }
 }
-plugin.register(ctx)
+// Loading and stopping, as the app's runtime loader does it: a load that throws is
+// rolled back, and a cleanup that throws does not hold up the others.
+let loads = 0
+window.__load = async () => {
+  const { default: plugin } = await import('/plugin.js?load=' + (loads += 1))
+  const disposers = []
+  window.__stop = () => disposers.splice(0).forEach(dispose => { try { dispose() } catch (e) { console.error('disposer failed: ' + e) } })
+  try { plugin.register(createCtx(disposers)) } catch (e) { window.__loadError = String(e); window.__stop() }
+}
+await window.__load()
 window.__mountSettings = () => {
   if (!window.__settings) return false
   const host = document.createElement('div')
@@ -1032,6 +1103,107 @@ async function main() {
   await view.evaluate(() => sessionStorage.clear())
   await open()
   check('it stays yours without a theme file too', (await readRecord('skin2'))?.ground === '#16261e', (await readRecord('skin2'))?.ground)
+
+  // ── stopping, failing and reloading ──────────────────────────────────────
+  // What the plugin has on the page or running right now.
+  const traces = () => view.evaluate(() => [
+    ...[...document.querySelectorAll('[id^=atr-]:not(#atrium-settings *)')].map(el => '#' + el.id),
+    ...document.documentElement.getAttributeNames().filter(name => name.startsWith('data-atr-')),
+    ...[...window.__live.timers.values()], ...window.__live.listeners.map(l => 'on ' + l.type),
+    ...(window.__contribs || []).map(c => 'area ' + c.area)
+  ])
+  await view.evaluate(() => {
+    localStorage.clear()
+    localStorage.setItem('hermes.plugin.hermes-atrium.look', JSON.stringify('custom2'))
+    localStorage.setItem('hermes.plugin.hermes-atrium.motion', 'false')
+  })
+  logs.length = 0
+  await open()
+  const running = await traces()
+  // Stop it with every short wait still pending.
+  await view.evaluate(() => {
+    window.__mountSettings()
+    ;[...document.querySelectorAll('#atrium-settings button')].find(x => x.textContent.trim() === 'Reset look').click()
+    document.dispatchEvent(new Event('scroll'))
+    window.__contribs.find(c => c.area === 'chat.empty').data.render({ sessionId: 'run-1' })
+  })
+  const waiting = await traces()
+  check('a running plugin has one repeating timer, two listeners and three short waits',
+    running.filter(t => t === 'interval').length === 1 && running.filter(t => t.startsWith('on ')).length === 2
+    && waiting.filter(t => t === 'timeout').length === 3 && ['data-atr-chat', 'data-atr-motion', 'data-atr-scrolling'].every(a => waiting.includes(a)), waiting.join(' | '))
+  await view.evaluate(() => window.__stop())
+  const stopped = await traces()
+  check('stopping leaves nothing behind', !stopped.length && !logs.some(l => l.includes('disposer failed')), stopped.concat(logs.filter(l => l.includes('disposer failed'))).join(' | '))
+  await view.evaluate(() => window.__load())
+  await appShell(true)
+  await view.waitForTimeout(1200)
+  const reloaded = await traces()
+  check('a reload runs the same as the first load', reloaded.sort().join() === running.sort().join(), reloaded.join(' | '))
+
+  for (const failAt of ['snippet', 'settings']) {
+    await view.evaluate(at => sessionStorage.setItem('failAt', at), failAt)
+    logs.length = 0
+    await open({ report: false })
+    const left = await traces()
+    check(`a load that fails at ${failAt} leaves nothing behind`,
+      (await view.evaluate(() => window.__loadError))?.includes(failAt) && !left.length && !logs.some(l => l.includes('disposer failed')),
+      left.concat(logs.filter(l => l.includes('disposer failed'))).join(' | '))
+  }
+  // Files still being read when the plugin stops must not paint or register.
+  await view.evaluate(() => {
+    sessionStorage.clear()
+    sessionStorage.setItem('files', JSON.stringify([['/fake/home/.hermes/hermes-atrium-theme-2.json', JSON.stringify({ ground: '#101010' })]]))
+  })
+  for (const slow of ['readDir', 'readFileText']) {
+    await view.evaluate(name => sessionStorage.setItem('slow', name), slow)
+    await view.goto(`${origin}/index.html?v=${Date.now()}`)
+    await view.waitForFunction(name => window.__registered && window.__bridge.calls.some(c => c[0] === name), slow)
+    await appShell(true)
+    await view.evaluate(() => window.__stop())
+    await view.waitForTimeout(2200)
+    const late = await traces()
+    check(`stopping during a slow ${slow} leaves nothing behind`, !late.length, late.join(' | '))
+  }
+  await view.evaluate(() => { localStorage.clear(); sessionStorage.clear() })
+
+  // ── the copy button and Theme file ───────────────────────────────────────
+  await open()
+  const copyCard = async works => {
+    await view.evaluate(ok => {
+      window.__clipboard = ok
+      document.querySelector('.atr-snip')?.remove()
+      const card = window.__contribs.find(c => c.area === 'transcript.directives').data.render({ attrs: { title: 'Host', value: 'example' } })
+      document.body.appendChild(card)
+      card.querySelector('button').click()
+    }, works)
+    await view.waitForTimeout(100)
+    return view.evaluate(() => document.querySelector('.atr-snip button').hasAttribute('data-done'))
+  }
+  check('a failed copy shows no check mark', (await copyCard(false)) === false)
+  check('a copy that worked shows one', (await copyCard(true)) === true && await view.evaluate(() => window.__copied?.at(-1)) === 'Host — example')
+  await view.waitForTimeout(1300)
+  check('the check mark goes away again', await view.evaluate(() => !document.querySelector('.atr-snip button').hasAttribute('data-done')))
+
+  await view.evaluate(() => window.__mountSettings())
+  const pressThemeFile = save => view.evaluate(kind => {
+    window.__bridge.files.clear()
+    window.__bridge.calls.length = 0
+    window.__save = kind === 'slow' ? () => new Promise(r => setTimeout(r, 600)) : () => Promise.reject(new Error('disk full'))
+    ;[...document.querySelectorAll('#atrium-settings button')].find(x => x.textContent.trim() === 'Theme file').click()
+  }, save)
+  const reveals = () => view.evaluate(() => window.__bridge.calls.filter(c => /revealPath/.test(c[0])).map(c => c.join(' ')))
+  await pressThemeFile('slow')
+  await view.waitForTimeout(400)
+  const early = await reveals()
+  await view.waitForTimeout(500)
+  check('Theme file shows the folder once a slow save is done',
+    !early.length && (await reveals()).join() === 'os.revealPath /fake/home/.hermes/hermes-atrium-theme-gruvbox.json', `${early.join()} then ${(await reveals()).join()}`)
+  logs.length = 0
+  await pressThemeFile('failed')
+  await view.waitForTimeout(500)
+  check('Theme file stays put and warns when the save failed',
+    !(await reveals()).length && logs.some(l => l.startsWith('[warning] [hermes-atrium]') && l.includes('disk full')), `${(await reveals()).join()} ${logs.join(' | ')}`)
+  await view.evaluate(() => localStorage.clear())
 
   // The catalog refuses code that searches or observes the app's page. Optional
   // calls are read as plain ones, so a disguised form counts the same. One use
