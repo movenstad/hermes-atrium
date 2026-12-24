@@ -63,7 +63,9 @@ theme file without leaking into another slot, Reset returns a slot to its own
 preset and clears an uploaded picture key, and an install from the previous
 build adopts the presets while keeping real edits. It runs in the redesigned
 layout, and checks that the classic one pauses the plugin and that switching back
-restores the look. It also reads the source for code that searches or observes
+restores the look. It plays Hermes's theme hook as well: a preview changes
+nothing, a pick pauses Atrium, and an accent set in chat stays until a look or a
+colour changes. It also reads the source for code that searches or observes
 the app's page.
 
 The stubs matter. The SDK ones must return real DOM nodes: a stub returning

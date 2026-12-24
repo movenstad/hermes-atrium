@@ -36,7 +36,7 @@
  *   §5  APP MOTION (interface animation, in its own sheet)
  *   §6  PAINTING, THEMES & ACCENT
  *   §7  SNIPPET CARDS & LOOK CHIP
- *   §8  PLUGIN REGISTRATION (register: settings, timers, observers)
+ *   §8  PLUGIN REGISTRATION (register: settings, theme, timers)
  */
 
 import { atom, Button, Codicon, host, requestTheme, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, ToggleRow, usePortalShell, useTheme, useValue } from '@hermes/plugin-sdk'
@@ -241,7 +241,9 @@ const GRUVBOX_LIGHT = {
 
 // The mode on screen, kept in step with the app in §8.
 let UI_MODE = 'dark'
-const hostMode = () => (typeof document !== 'undefined' && document.documentElement?.classList?.contains?.('dark') === false ? 'light' : 'dark')
+// The accent set in chat, while Hermes shows the copy of our theme that carries
+// it (§8). Empty otherwise. It is never written to a look's record.
+let chatAccent = ''
 // Whether a palette is a light one, judged by the palette itself, so a Custom
 // set with its colours the other way round still gets the matching materials.
 const isPaleSkin = (set = SKIN) => replyLuminance(hexRgb(set.ground)) > replyLuminance(hexRgb(set.ink))
@@ -1767,8 +1769,8 @@ const portalCss = () => {
     '}',
     // The brand gesture (selected rows, switches, the rail's badge) is the
     // redesign's blue until someone picks an accent. Left at the default, it
-    // wears the look's own accent, so a Gruvbox window is not lit in navy; a
-    // pick in Appearance sets data-portal-accent and wins.
+    // wears Atrium's accent (the look's own, or one set in chat), so a Gruvbox
+    // window is not lit in navy; a pick in Appearance sets data-portal-accent and wins.
     `html${P}:not([data-portal-accent]) {`,
     '  --portal-raw-accent: var(--atr-accent);',
     `  --portal-raw-accent-on: ${SKIN.deeper};`,
@@ -2155,7 +2157,7 @@ const sheetCss = (date, gl = false, { backdrop = true, chrome = true, split = fa
     `  --atr-ink-1: ${cssRgb(zf.ink[1])};`,
     `  --atr-ink-2: ${cssRgb(zf.ink[2])};`,
     `  --atr-ink-3: ${cssRgb(zf.ink[3])};`,
-    `  --atr-accent: ${SKIN.accent};`,
+    `  --atr-accent: ${chatAccent || SKIN.accent};`,
     '}',
     // Outside the :root block, on purpose: these are rules, not custom
     // properties, and a stray `{` inside a declaration block makes the parser
@@ -2794,14 +2796,11 @@ const lookPreview = (image, fallback) => {
 // keep counting as ours or the plugin would park itself on the first launch
 // after a rename.
 const LEGACY_THEMES = ['atrium']
-// Hermes paints an accent override as a derived theme named
-// `<base>-accent-<hex>` (accentedTheme in the app's themes/context.tsx), and a
-// saved accent is installed under the same name. That is still our theme with
-// our accent on it. Counting it as foreign froze the app at launch: the plugin
-// parked and cleared the accent, the app repainted plain `hermes-atrium`, the
-// plugin woke and set the accent again, and the two traded the attribute
-// forever on the main thread.
-const themeBase = name => String(name || '').replace(/-accent-[0-9a-f]{3,8}$/i, '')
+// Hermes saves an accent set in chat as a full copy of the theme, named
+// `<base>-accent-<hex>` (accentedTheme in the app's themes/context.tsx). That is
+// still our theme, with that accent on it. Counting it as foreign parked Atrium.
+const ACCENT_COPY = /-accent-([0-9a-f]{3,8})$/i
+const themeBase = name => String(name || '').replace(ACCENT_COPY, '')
 const isOurTheme = name => {
   const base = themeBase(name)
   return base === THEME_NAME || base === GROUND_THEME || LEGACY_THEMES.includes(base)
@@ -2910,12 +2909,19 @@ function SnippetCard({ attrs, onCopy }) {
   })
 }
 
-// ── Which layout is on ─────────────────────────────────────────────────────
-// Renders nothing and reports which layout the window has. Not withdrawn on
-// unmount: the layout does not change because the title bar went away.
-function ShellMark({ onShell }) {
+// ── Which theme, mode and layout are on ────────────────────────────────────
+// Reports the theme in use, light or dark, and which layout the window has. Not
+// withdrawn on unmount: none of it changes because the title bar went away. The
+// theme goes first, so the first paint has the right mode.
+const useHostReport = ({ onTheme, onShell }) => {
   const portal = usePortalShell()
+  const { themeName, resolvedMode } = useTheme()
+  useEffect(() => { onTheme(themeName, resolvedMode) }, [themeName, resolvedMode])
   useEffect(() => { onShell(portal) }, [portal])
+}
+// Renders nothing. The redesign keeps it mounted on every page.
+function ShellMark(props) {
+  useHostReport(props)
   return null
 }
 
@@ -2924,16 +2930,11 @@ function ShellMark({ onShell }) {
 // this quiet was invisible at the far end of the bar, and a lamp reads faster
 // than a word.
 
-function PhaseChip({ appearance, onSelect, onMode, onShell }) {
+function PhaseChip({ appearance, onSelect, ...report }) {
   const selected = useValue(appearance)
-  // Settings covers the title bar in the classic layout, and the switch between
-  // the layouts is in Settings, so the chip reports it as well.
-  const portal = usePortalShell()
-  useEffect(() => { onShell(portal) }, [portal])
-  // The app's Light, Dark or System choice, resolved. It is told on mount and on
-  // every change, and withdrawn on unmount.
-  const mode = useTheme()?.resolvedMode
-  useEffect(() => { onMode(mode); return () => onMode(null) }, [mode])
+  // The classic layout takes the title bar away while Settings is open, which is
+  // where themes and the layout are picked, so the chip reports as well.
+  useHostReport(report)
   const choices = [...LOOK_IDS.map(id => [id, lookLabel(id)]), ['hermes', 'Hermes appearance']]
   return jsxs(Select, { value: selected, onValueChange: onSelect, children: [
     // 18px inside the status bar's 20px row (`h-5`). The control's default
@@ -2953,7 +2954,7 @@ function PhaseChip({ appearance, onSelect, onMode, onShell }) {
 }
 
 
-// ══ §8 PLUGIN REGISTRATION (register: settings, timers, observers) ═════════
+// ══ §8 PLUGIN REGISTRATION (register: settings, theme, timers) ═════════════
 
 
 // ── The Atrium mark ─────────────────────────────────────────────────────────
@@ -2964,8 +2965,8 @@ function PhaseChip({ appearance, onSelect, onMode, onShell }) {
 //   - the rail glyph rides the codicon slot as a CSS mask, so it is one colour
 //     and takes the rail's own ink and hover states like every core icon. At
 //     16px a sun in the arch reads as an eye, so this cut has mountains only.
-//   - the header mark is drawn in currentColor, with the pane and the sun in the
-//     look's accent, so the mark changes colour with the look the way the
+//   - the header mark is drawn in currentColor, with the pane and the sun in
+//     Atrium's accent, so the mark changes colour with the look the way the
 //     panels do. The pane is a faint wash of the accent: the tinted glass.
 const ATRIUM_ARCH = 'M5 21V10.5a7 7 0 0 1 14 0V21'
 const ATRIUM_GLYPH_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">'
@@ -3081,11 +3082,8 @@ export default {
     // Picking another theme in Appearance must really switch to it:
     // while one is selected, Hermes Atrium draws no painting and asks for no theme. Picking
     // a Hermes Atrium theme, the status chip or a look wakes it again. Remembered across restarts.
-    let away = false
-    if (typeof document !== 'undefined') {
-      const now = document.documentElement.dataset.hermesTheme || ''
-      away = (stored('away') === true || stored(STORE_KEYS.auto) === false) && Boolean(now) && !isOurTheme(now)
-    }
+    // A start under one of Atrium's own themes wakes it too (reportTheme).
+    let away = stored('away') === true || stored(STORE_KEYS.auto) === false
     // The desktop tint is gone. Its old `gruvboxTint` palette is in
     // RETIRED_KEYS, so the load-time cleanup deletes it: the store is shared and
     // full means broken, and no build reads that key any more.
@@ -3260,12 +3258,18 @@ export default {
       renderReplyGround()
     }
 
-    // Repaint when the skin, the look or the picture changes. Nothing here runs
-    // on a clock: a still picture cannot drift.
-    const apply = () => {
-      repaint()
-      if (away || !redesigned) return
-      requestTheme(THEME_NAME)
+    // Every request replaces the theme in use, and with it an accent set in chat,
+    // so Atrium asks only when it starts under another theme, when you pick a look
+    // (selectAppearance), and when the look's colours move under an accent copy:
+    // the copy holds the palette it was made with and would hide the new colours.
+    let themeInUse = ''
+    let recoloured = false
+    const askForTheme = () => {
+      if (!themeInUse) return
+      const moved = recoloured
+      recoloured = false
+      if (away) return
+      if (isOurTheme(themeInUse) ? moved && chatAccent : redesigned) requestTheme(THEME_NAME)
     }
 
     // ── themes: one stable host entry ──────────────────────────────────────
@@ -3283,6 +3287,7 @@ export default {
       const light = skinValues(record, 'light'), dark = skinValues(record, 'dark')
       const key = [light, dark].map(set => SKIN_COLORS.map(([k]) => set[k]).join()).join('|')
       if (liveFor === key) return
+      recoloured = liveFor !== null
       liveFor = key
       ctx.register({ id: 'hermes-atrium.theme', area: THEMES_AREA, order: 38, data: {
         name: THEME_NAME, label: 'Hermes Atrium',
@@ -3291,38 +3296,7 @@ export default {
       } })
     }
     let liveFor = null
-
-    // One stable host theme. Picking any other Hermes theme parks Atrium.
-    // Only leaving Atrium's own theme counts. The app repaints the theme it has
-    // whenever a plugin registers something, and before Atrium has asked for its
-    // own, that read as a pick and parked a fresh install for good.
-    let themeObs = null
-    let oursOn = typeof document !== 'undefined' && isOurTheme(document.documentElement.dataset.hermesTheme || '')
-    if (typeof MutationObserver === 'function' && typeof document !== 'undefined') {
-      const onTheme = () => {
-        const picked = document.documentElement.dataset.hermesTheme || ''
-        if (!picked) return
-        if (!isOurTheme(picked)) {
-          ctx.storage.set('hermesTheme', picked)
-          if (!oursOn && !away) return
-          oursOn = false
-          if (!away) { away = true; ctx.storage.set('away', true); clearSheet() }
-          appearance.set('hermes')
-          replyRefreshKey = ''
-          renderReplyGround()
-          return
-        }
-        oursOn = true
-        if (themeBase(picked) === THEME_NAME) {
-          if (away) { wake(); appearance.set(look.get()) ; apply() }
-        }
-        // The app sets this attribute on every repaint of its theme, a switch
-        // between light and dark included.
-        syncMode()
-      }
-      themeObs = new MutationObserver(onTheme)
-      themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-hermes-theme'] })
-    }
+    const publishLook = () => { registerLive(); repaint(); askForTheme() }
 
     // ── snippet cards: the medium for "small boxes I can copy" ──
     ensureSnippetStyle()
@@ -3344,7 +3318,7 @@ export default {
     ctx.register({
       id: 'shell-mark',
       area: 'titleBar.center',
-      render: () => jsx(ShellMark, { onShell: portal => reportShell(portal) })
+      render: () => jsx(ShellMark, { onTheme: reportTheme, onShell: reportShell })
     })
 
     // ── one quiet status-bar readout, so the mode is never a mystery ──
@@ -3352,7 +3326,7 @@ export default {
       id: 'phase-chip',
       area: 'statusBar.right',
       order: 96,
-      render: () => jsx(PhaseChip, { appearance, onSelect: selectAppearance, onMode: mode => reportMode(mode), onShell: portal => reportShell(portal) })
+      render: () => jsx(PhaseChip, { appearance, onSelect: selectAppearance, onTheme: reportTheme, onShell: reportShell })
     })
 
     // ── a row in the app's left menu, straight to the settings page ──
@@ -3537,7 +3511,6 @@ export default {
     // write through to each look's own keys.
     const LOOK_SKINS = Object.fromEntries(LOOK_IDS.map(id => [id, readLookSkin(id)]))
     const skinOf = which => LOOK_SKINS[which] || LOOK_SKINS.custom
-    UI_MODE = hostMode()
     const uiMode = atom(UI_MODE)
     setSkin(skinOf(look.get()))
     pictureReady = () => { if (!atrDisposed) { replyPictureVersion += 1; renderReplyGround(nowAt()) } }
@@ -3546,23 +3519,46 @@ export default {
     ensurePictureStyle()
     const skin = atom({ ...skinOf(look.get()) })
 
-    // ── light or dark ────────────────────────────────────────────────────────
-    // The app says which mode it is in through the status chip while that is
-    // mounted. With the status bar hidden, the class it paints the theme with
-    // says the same.
-    let reportedMode = null
-    function syncMode() {
-      const next = reportedMode || hostMode()
-      if (next === UI_MODE) return
-      UI_MODE = next
-      uiMode.set(next)
-      setSkin(skin.get())
-      ensurePictureStyle()
-      repaint()
-    }
-    function reportMode(mode) {
-      reportedMode = mode === 'light' || mode === 'dark' ? mode : null
-      if (reportedMode) syncMode()
+    // ── the app's theme, light or dark ───────────────────────────────────────
+    // From ShellMark and the chip. A preview does not change the theme in use. Only leaving
+    // Atrium's own theme counts as picking another one and parks Atrium. Before
+    // Atrium's has been on, the name is whatever Hermes starts with, which can be
+    // its default or the profile's configured theme, and can change by itself.
+    function reportTheme(name, mode) {
+      if (atrDisposed) return
+      const modeMoved = (mode === 'light' || mode === 'dark') && mode !== UI_MODE
+      const themeMoved = Boolean(name) && name !== themeInUse
+      if (!modeMoved && !themeMoved) return
+      if (modeMoved) {
+        UI_MODE = mode
+        uiMode.set(mode)
+        setSkin(skin.get())
+        ensurePictureStyle()
+      }
+      if (themeMoved) {
+        const wasOurs = isOurTheme(themeInUse)
+        const ours = isOurTheme(name)
+        themeInUse = name
+        const hex = ours && ACCENT_COPY.exec(name)?.[1]
+        chatAccent = hex ? `#${hex}` : ''
+        if (ours && away) {
+          wake()
+          appearance.set(look.get())
+        } else if (!ours && (away || wasOurs)) {
+          ctx.storage.set('hermesTheme', name)
+          if (!away) { away = true; ctx.storage.set('away', true) }
+          appearance.set('hermes')
+        }
+        askForTheme()
+      }
+      // This runs before the app has painted the change (a child's effect comes
+      // before ThemeProvider's), and a reply panel can be solved against the
+      // app's own colours, so the repaint waits for that to finish.
+      queueMicrotask(() => {
+        if (atrDisposed) return
+        replyRefreshKey = ''
+        repaint()
+      })
     }
     // The layout, from ShellMark or the chip. Classic pauses Atrium: what it painted goes,
     // the theme and the snippet cards stay, and nothing is stored. The motion
@@ -3572,7 +3568,8 @@ export default {
       if (next === redesigned) return
       redesigned = next
       writeStyle('atr-pane-rail', next ? PANE_RAIL_CSS : '')
-      apply()
+      repaint()
+      askForTheme()
       writeStyle('atr-motion-style', next ? MOTION_CSS : '')
     }
     registerLive()
@@ -3594,10 +3591,6 @@ export default {
         renderReplyGround()
         return
       }
-      if (typeof document !== 'undefined') {
-        const current = document.documentElement.dataset.hermesTheme
-        if (current && !isOurTheme(current)) ctx.storage.set('hermesTheme', current)
-      }
       wake()
       auto.set(true)
       look.set(next)
@@ -3612,6 +3605,7 @@ export default {
       persist()
       registerLive()
       repaint()
+      recoloured = false
       requestTheme(THEME_NAME) // your own pick, so it counts while paused too
       // A file for this look may have changed while another was on screen: the
       // poll only follows the visible one. Re-read it now, quietly, so the first
@@ -3637,8 +3631,7 @@ export default {
       if (pictureMoved) ensurePictureStyle()
       // The host theme's colours are skin values, so a palette change has to
       // re-publish them and not just repaint the sheet.
-      registerLive()
-      apply()
+      publishLook()
     }
     // A knob edits what is on screen: colours and opacities go into the set for
     // the mode you are in, everything else is shared by both.
@@ -3661,8 +3654,7 @@ export default {
       writeLookSkin(which, next)
       writeConfig(which, next)
       ensurePictureStyle()
-      registerLive()
-      apply()
+      publishLook()
     }
     // ── files: the painting, and one hermes-atrium-theme*.json per look ──────
     // A theme file IS a look. Custom 1 keeps the name the first Custom preset
@@ -3781,7 +3773,7 @@ export default {
         // its own values, because they are what should be painted.
         LOOK_SKINS[which] = next
         writeLookSkin(which, next)
-        if (!switchTo && look.get() === which) { skin.set(next); setSkin(next); registerLive(); repaint() }
+        if (!switchTo && look.get() === which) { skin.set(next); setSkin(next); publishLook() }
         return
       }
       fromFile = true
@@ -3923,7 +3915,7 @@ export default {
         }
         ensurePictureStyle()
         appearanceAssets.set(appearanceAssets.get() + 1)
-        apply()
+        repaint()
         console.info(`[hermes-atrium] painting: ${owner}/assets/${found.split(/[\\/]/).pop()}`)
       } else {
         console.warn(`[hermes-atrium] no picture in <plugin>/assets (looked for ${PICTURE_NAMES[0]} or any image)`)
@@ -4415,7 +4407,7 @@ export default {
           className: 'mb-6 flex items-start gap-4 rounded-[0.9rem] p-4',
           style: { background: 'var(--atr-glass-sunk, var(--ui-bg-tertiary))', boxShadow: 'var(--atr-lift, none)' },
           children: [
-            // the bare mark, in the page's own ink with the look's accent: no card, no shadow
+            // the bare mark, in the page's own ink with Atrium's accent: no card, no shadow
             jsx('div', {
               className: 'shrink-0 text-foreground',
               style: { width: '2.5rem', height: '2.5rem', flex: 'none', marginTop: '0.15rem' },
@@ -4550,7 +4542,6 @@ export default {
     // A plugin is a guest: leave the host as we found it when it unloads.
     ctx.onDispose?.(() => {
       atrDisposed = true
-      themeObs?.disconnect()
       clearInterval(configTimer)
       iconStyle?.remove()
       if (typeof document !== 'undefined') { document.getElementById('atr-snippet-style')?.remove(); document.getElementById('atr-motion-style')?.remove(); document.getElementById('atr-pane-rail')?.remove() }

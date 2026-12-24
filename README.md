@@ -61,6 +61,13 @@ position are shared. The table of starting looks above describes dark mode.
 
 ![A conversation with reply panels over the picture](docs/images/chat.jpg)
 
+### An accent set in chat
+
+Ask Hermes in chat for another accent colour and Atrium wears it in light and
+dark, also after a restart. Picking a look or changing one of the look's colours
+brings the look's own accent back. The look and its theme file never take the
+chat accent over.
+
 ## Install
 
 Atrium needs Hermes 1.0.0 or newer, with the redesigned interface on (see
@@ -216,8 +223,8 @@ the full list of what Atrium does outside drawing the window.
   its saved session id (to tell a fresh draft from a conversation, and from a
   chat that is still opening), the active theme, whether the app is in light
   or dark mode, and whether the redesigned interface is on (it paints only
-  there). That last one is reported by an empty, invisible entry in the title
-  bar and by the look picker in the status bar. It also adds an empty,
+  there). An empty, invisible entry in the title bar and the look picker in the
+  status bar report the theme, the mode and the layout. It also adds an empty,
   invisible entry to Hermes's empty-chat slot, which tells it when the focused
   session has no messages yet; it waits a moment (150 ms) before acting on that,
   so a chat that is still loading does not flicker. It does not read messages.
