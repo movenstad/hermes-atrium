@@ -228,6 +228,8 @@ the full list of what Atrium does outside drawing the window.
   invisible entry to Hermes's empty-chat slot, which tells it when the focused
   session has no messages yet; it waits a moment (150 ms) before acting on that,
   so a chat that is still loading does not flicker. It does not read messages.
+- **Clipboard**: the copy button on a card puts the card's text on it. It never
+  reads it.
 - **Scrolling**: it notices when something other than the chat is scrolled, to
   hold hover animations still until the scroll ends. For that it checks whether
   the scrolled element is the chat.

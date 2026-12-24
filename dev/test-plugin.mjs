@@ -1131,7 +1131,12 @@ async function main() {
   check('a running plugin has one repeating timer, two listeners and three short waits',
     running.filter(t => t === 'interval').length === 1 && running.filter(t => t.startsWith('on ')).length === 2
     && waiting.filter(t => t === 'timeout').length === 3 && ['data-atr-chat', 'data-atr-motion', 'data-atr-scrolling'].every(a => waiting.includes(a)), waiting.join(' | '))
-  await view.evaluate(() => window.__stop())
+  // The title bar entry can still hold its report when the plugin stops.
+  await view.evaluate(() => {
+    const entry = window.__contribs.find(c => c.area === 'titleBar.center')
+    window.__stop()
+    for (const portal of [false, true]) { window.__portal = portal; entry.render() }
+  })
   const stopped = await traces()
   check('stopping leaves nothing behind', !stopped.length && !logs.some(l => l.includes('disposer failed')), stopped.concat(logs.filter(l => l.includes('disposer failed'))).join(' | '))
   await view.evaluate(() => window.__load())
@@ -1188,7 +1193,8 @@ async function main() {
   const pressThemeFile = save => view.evaluate(kind => {
     window.__bridge.files.clear()
     window.__bridge.calls.length = 0
-    window.__save = kind === 'slow' ? () => new Promise(r => setTimeout(r, 600)) : () => Promise.reject(new Error('disk full'))
+    window.__save = kind === 'failed' ? () => Promise.reject(new Error('disk full')) : () => new Promise(r => setTimeout(r, 600))
+    if (kind === 'none') delete window.hermesDesktop.writeTextFile
     ;[...document.querySelectorAll('#atrium-settings button')].find(x => x.textContent.trim() === 'Theme file').click()
   }, save)
   const reveals = () => view.evaluate(() => window.__bridge.calls.filter(c => /revealPath/.test(c[0])).map(c => c.join(' ')))
@@ -1198,11 +1204,26 @@ async function main() {
   await view.waitForTimeout(500)
   check('Theme file shows the folder once a slow save is done',
     !early.length && (await reveals()).join() === 'os.revealPath /fake/home/.hermes/hermes-atrium-theme-gruvbox.json', `${early.join()} then ${(await reveals()).join()}`)
-  logs.length = 0
-  await pressThemeFile('failed')
-  await view.waitForTimeout(500)
-  check('Theme file stays put and warns when the save failed',
-    !(await reveals()).length && logs.some(l => l.startsWith('[warning] [hermes-atrium]') && l.includes('disk full')), `${(await reveals()).join()} ${logs.join(' | ')}`)
+  // Hermes in a browser reads files but has no call to write them.
+  for (const [save, when] of [['failed', 'the save failed'], ['none', 'there is no way to save']]) {
+    logs.length = 0
+    await pressThemeFile(save)
+    await view.waitForTimeout(500)
+    check(`Theme file stays put and warns once when ${when}`,
+      !(await reveals()).length && logs.filter(l => l.startsWith('[warning] [hermes-atrium]')).length === 1, `${(await reveals()).join()} ${logs.join(' | ')}`)
+  }
+  for (const slow of ['read', 'save']) {
+    await open()
+    await view.evaluate(() => window.__mountSettings())
+    if (slow === 'read') await view.evaluate(() => sessionStorage.setItem('slow', 'readFileText'))
+    await pressThemeFile('slow')
+    await view.waitForTimeout(100)
+    await view.evaluate(() => { window.__stop(); window.__bridge.calls.length = 0 })
+    await view.waitForTimeout(1200)
+    const after = await view.evaluate(() => window.__bridge.calls.map(c => c.join(' ')))
+    check(`stopping during Theme file's ${slow} ends it there`, !after.length, after.join(' | '))
+    await view.evaluate(() => sessionStorage.clear())
+  }
   await view.evaluate(() => localStorage.clear())
 
   // The catalog refuses code that searches or observes the app's page. Optional

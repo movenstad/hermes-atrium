@@ -3042,8 +3042,8 @@ export default {
       document.head.appendChild(iconStyle)
     }
 
-    // Our own leftovers from an instance that died before registering its
-    // disposer: a stale canvas or starfield is a full-screen layer at z-index
+    // Leftovers from an older build that died before registering its disposer: a
+    // stale canvas or starfield is a full-screen layer at z-index
     // -1, so it would sit on top of the sheet.
     for (const staleId of ['atr-gl-sky', 'atr-gl-sky-style', 'atr-aurora-stars', ...SHEET_IDS]) {
       let stale = document.getElementById(staleId)
@@ -3562,7 +3562,7 @@ export default {
     // sheet goes in last, so its transitions win over the look's.
     function reportShell(portal) {
       const next = portal === true
-      if (next === redesigned) return
+      if (atrDisposed || next === redesigned) return
       redesigned = next
       writeStyle('atr-pane-rail', next ? PANE_RAIL_CSS : '')
       repaint()
@@ -3707,7 +3707,7 @@ export default {
     // started while it was in flight, and if a write is still in flight at all.
     const FILE_WRITES = {}   // which -> { started, pending }
     const fileWrites = which => (FILE_WRITES[which] ||= { started: 0, pending: 0 })
-    // Answers whether the save worked, once it is done.
+    // Answers false when the save failed, once that is known.
     const writeConfig = async (which, sk) => {
       const path = CONFIG_PATHS[which]
       const state = fileWrites(which)
@@ -3720,8 +3720,7 @@ export default {
       try {
         await desk.writeTextFile(path, text)
         return true
-      } catch (error) {
-        console.warn(`[hermes-atrium] ${SKIN_STORES[which].file} was not saved:`, String(error))
+      } catch {
         return false
       } finally {
         state.pending -= 1
@@ -3948,9 +3947,12 @@ export default {
       if (!path) return
       let exists = false
       try { const r = await desk.readFileText(path); exists = Boolean(r && r.ok !== false) } catch {}
+      if (atrDisposed) return
       if (!exists) {
         LAST_CONFIG_TEXT[which] = null
-        if (!(await writeConfig(which, skinOf(which)))) return
+        const saved = await writeConfig(which, skinOf(which))
+        if (atrDisposed) return
+        if (!saved) { console.warn(`[hermes-atrium] ${SKIN_STORES[which].file} could not be saved, so its folder was not opened`); return }
       }
       ctx.os.revealPath(path)
     }
