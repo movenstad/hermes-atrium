@@ -57,14 +57,16 @@ so the dark text has a light ground under it.
 
 Settings edits the set for the mode you are in: the colours, the picture wash,
 and the card, message, page and menu rail opacities. The picture, its fit and
-position, and the sidebar column opacity are shared. The table of starting looks above describes dark
-mode.
+position are shared. The table of starting looks above describes dark mode.
 
 ![A conversation with reply panels over the picture](docs/images/chat.jpg)
 
 ## Install
 
-Atrium is not in the marketplace catalog yet, so install it from this
+Atrium needs Hermes 1.0.0 or newer, with the redesigned interface on (see
+[The classic layout](#the-classic-layout)).
+
+It is not in the marketplace catalog yet, so install it from this
 repository by name:
 
 ```
@@ -79,22 +81,32 @@ yes when the installer asks).
 The settings page edits whichever look is selected. The other looks keep their
 own values. To open it, press **Atrium** in the app's left menu, below the
 other destinations. You can also find Hermes Atrium in **Hermes Market**, open
-its card and press the gear. On Hermes before 1.0 it is **Settings --> Plugins
---> Hermes Atrium**.
+its card and press the gear.
 
 | Section | What is in it |
 | --- | --- |
 | Appearance | The four looks, and the **Background** and **Hermes Atrium styling** switches. |
 | Picture | **Choose image…**, the picture's path, **Reset look** and **Theme file**. Then fit, position and **Picture wash**, which darkens the whole picture (or pales it in light mode). **Reset look** asks for a second click before it throws away the look's colours and opacities. To soften the picture behind a conversation, use Reading focus. |
-| Opacity | How much of the picture the sessions panel and cards, your messages, pages and the menu rail let through. Menu rail is the column of destinations on Hermes 1.0, drawn as a rounded card like the frame beside it; the status bar shares its backing. The classic layout adds **Sidebar column**, the column behind the sidebar's cards. |
+| Opacity | How much of the picture the sessions panel and cards, your messages, pages and the menu rail let through. Menu rail is the column of destinations, drawn as a rounded card like the frame beside it; the status bar shares its backing. |
 | Colours | The palette: surfaces (**Ground**, **Shade**, **Card**, **Your messages**, **Edges**) and text and accent. The four steps below Text (**Secondary text**, **Meta text**, **Labels**, **Faintest text**) are folded under **Text shades**. Hover a swatch to see what it paints. |
 | Reply panels | The panel behind every reply, with five dials under **Tune panel**. |
-| Layout & motion | Reading focus, app animations, and in the classic layout spacious margins (Hermes 1.0 has its own **Reading width** in Appearance). |
+| Layout & motion | Reading focus and app animations. For a narrower chat column, use Hermes's own **Reading width** under Settings, Appearance. It replaces Atrium's earlier **Spacious margins** switch. |
 
 ![The Hermes Atrium settings page](docs/images/settings.png)
 
 The picture's path box takes a file on your computer (`~/Pictures/x.jpg`) and
 applies it on Enter or when you leave the box. Web addresses are refused.
+
+### The classic layout
+
+Hermes can still be switched back to its classic layout. Atrium pauses there: no
+picture, no glass, no reply panels and no animations of its own. The theme
+colours of your look and the copyable cards in replies stay, and so do the look
+picker in the status bar and the **Atrium** row in the left menu. The settings
+page shows only the looks. Turn **Redesigned interface** back on under Settings,
+Appearance, and everything returns as you left it, without a restart. The
+popped-out Browser window always uses the classic layout, so Atrium paints
+nothing there.
 
 ### Reading focus
 
@@ -114,7 +126,7 @@ the first message fades it back.
 Light mode tones toward the look's light ground instead of darkening, so a
 conversation reads as frosted, pale glass.
 
-On Hermes 1.0 a conversation sits on the stage, the pane inside the window's
+A conversation sits on the stage, the pane inside the window's
 frame. Atrium lays a veil of the look's own ground over it, as thin as the
 picture allows: just enough that replies read at 7:1 (WCAG AAA) and
 timestamps and labels at 4.5:1. With reply panels on, the panels carry the
@@ -127,7 +139,7 @@ no veil, so the painting shows in full.
 **Reply panels** gives every reply a solid panel, so prose never sits directly
 on the picture. The panel's tone is solved against the picture actually behind
 the reading column, so the same numbers work on a painting and on a photograph
-you drop in. On Hermes 1.0 the panels are flat cards edged by the frame's
+you drop in. The panels are flat cards edged by the frame's
 hairline. In dark mode they share a tint with your own messages, or the card
 tint where a look's faint text needs it. In light mode they are the look's own
 ground, a step lighter than the stage. With it on, five sliders appear under
@@ -172,7 +184,7 @@ of seconds. Moving a knob in Settings writes it back.
 The keys at the top of a file are the dark mode colours and opacities. The
 `light` block holds the same keys for light mode. A file from an earlier version
 has no such block and uses the look's own light set until you add one or move a
-knob.
+knob. A setting that no longer exists, such as `sidebar`, is ignored.
 
 ## What it touches on your computer
 
@@ -203,11 +215,15 @@ the full list of what Atrium does outside drawing the window.
 - **Reading the app's state**: it follows which chat is focused, by its live and
   its saved session id (to tell a fresh draft from a conversation, and from a
   chat that is still opening), the active theme, whether the app is in light
-  or dark mode, and whether the redesigned interface is on (so it only loads the
-  styles for the layout on screen). It also adds an empty,
+  or dark mode, and whether the redesigned interface is on (it paints only
+  there). That last one is reported by an empty, invisible entry in the title
+  bar and by the look picker in the status bar. It also adds an empty,
   invisible entry to Hermes's empty-chat slot, which tells it when the focused
   session has no messages yet; it waits a moment (150 ms) before acting on that,
   so a chat that is still loading does not flicker. It does not read messages.
+- **Scrolling**: it notices when something other than the chat is scrolled, to
+  hold hover animations still until the scroll ends. For that it checks whether
+  the scrolled element is the chat.
 - **No credentials, no shell commands, no processes.**
 
 It reaches these files through the desktop app's own file bridge, because the

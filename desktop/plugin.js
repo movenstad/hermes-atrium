@@ -24,27 +24,22 @@
  *                        conversation, made once on a canvas (§1)
  *   snippet cards     -> a `::snippet{...}` transcript directive (copy)
  *   calmer chat       -> CSS over the app's own surfaces
- *   two shells        -> Hermes 1.0's redesign (`data-shell='portal'`) is
+ *   the redesign      -> Hermes 1.0's layout (`data-shell='portal'`) is
  *                        restyled through its own surface tokens (portalCss,
- *                        §4); rules written for the classic layout are scoped
- *                        to it with classicOnly, so they stay out of the frame
+ *                        §4); in the classic layout Atrium pauses (§8)
  *
  * CONTENTS (search for the tag, e.g. "══ §5"):
  *   §1  SETUP, SKIN, PAINTING & MATERIALS
  *   §2  REPLY PANELS (tone solver)
- *   §3  SIDEBAR SWITCH HOOKS
+ *   §3  MENU SELECTORS
  *   §4  APP CSS (sheetCss: layout, glass material, every surface)
- *   §5  APP MOTION (always-on interface animation)
+ *   §5  APP MOTION (interface animation, in its own sheet)
  *   §6  PAINTING, THEMES & ACCENT
  *   §7  SNIPPET CARDS & LOOK CHIP
  *   §8  PLUGIN REGISTRATION (register: settings, timers, observers)
  */
 
-import { atom, Button, Codicon, host, requestTheme, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, ToggleRow, useTheme, useValue } from '@hermes/plugin-sdk'
-// The same module again as a namespace, for exports an older Hermes may lack:
-// a named import of a missing export fails the whole plugin at load, while a
-// namespace member is just undefined and can be checked.
-import * as SDK from '@hermes/plugin-sdk'
+import { atom, Button, Codicon, host, requestTheme, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, ToggleRow, usePortalShell, useTheme, useValue } from '@hermes/plugin-sdk'
 import { useEffect } from 'react'
 import { jsx, jsxs } from 'react/jsx-runtime'
 
@@ -59,7 +54,7 @@ const CHAT_EMPTY_AREA = 'chat.empty'
 // its own record, so every look keeps an independent picture and palette.
 // `skin`/`skinImage` are Custom 1's, and they can never move: they are the keys
 // the first Custom preset has always written. Custom 2 and 3 are numbered.
-const STORE_KEYS = { auto: 'auto', sky: 'sky', chrome: 'chrome', replyGround: 'replyGround', panel: 'panel', look: 'look', margins: 'margins', motion: 'motion', readingFocus: 'readingFocus', skin: 'skin', skinImage: 'skinImage', skin2: 'skin2', skinImage2: 'skinImage2', skin3: 'skin3', skinImage3: 'skinImage3', gruvboxSkin: 'gruvboxSkin', gruvboxSkinImage: 'gruvboxSkinImage' }
+const STORE_KEYS = { auto: 'auto', sky: 'sky', chrome: 'chrome', replyGround: 'replyGround', panel: 'panel', look: 'look', motion: 'motion', readingFocus: 'readingFocus', skin: 'skin', skinImage: 'skinImage', skin2: 'skin2', skinImage2: 'skinImage2', skin3: 'skin3', skinImage3: 'skinImage3', gruvboxSkin: 'gruvboxSkin', gruvboxSkinImage: 'gruvboxSkinImage' }
 
 // Keys earlier builds stored and nothing reads any more. They are removed at
 // load because the app and every plugin share one local store of about 10 MB,
@@ -70,7 +65,7 @@ const STORE_KEYS = { auto: 'auto', sky: 'sky', chrome: 'chrome', replyGround: 'r
 // several megabytes that no build reads. Only keys that build is known to have
 // written are removed, never a whole prefix, so a different plugin that happens
 // to share the old id keeps its data.
-const RETIRED_KEYS = ['pins', 'collapseWork', 'statusDock', 'statusDockOpen', 'statusPin', 'shelf', 'library', 'libraryOpen', 'home', 'homeCard', 'recents', 'liveStarts', 'turnTimes', 'glassBackdrop', 'gruvboxTint', 'tint']
+const RETIRED_KEYS = ['pins', 'collapseWork', 'statusDock', 'statusDockOpen', 'statusPin', 'shelf', 'library', 'libraryOpen', 'home', 'homeCard', 'recents', 'liveStarts', 'turnTimes', 'glassBackdrop', 'gruvboxTint', 'tint', 'margins']
 const LEGACY_STORE_IDS = ['atrium']
 const LEGACY_STORE_KEYS = [...Object.values(STORE_KEYS), ...RETIRED_KEYS, 'away', 'hermesTheme']
 
@@ -130,13 +125,11 @@ const SKIN_DEFAULTS = {
   posX: 46,
   posY: 45,
   scrim: 0.31,
-  // No sidebar wash by default: the gaps between the cards show the picture at
-  // full strength, which is what makes the cards float. A look has no blur of
-  // its own any more. Reading focus is the one control for the picture behind
-  // a conversation, so two settings no longer fight over the same layer; a
-  // record or theme file that still holds `blur`, `saturate` or `brightness`
-  // has them dropped on its next write (readLookSkin keeps only these keys).
-  sidebar: 0,
+  // A look has no blur of its own any more. Reading focus is the one control
+  // for the picture behind a conversation, so two settings no longer fight over
+  // the same layer; a record or theme file that still holds `blur`, `saturate`,
+  // `brightness` or `sidebar` has them dropped on its next write (readLookSkin
+  // keeps only these keys).
   card: 0.78,
   bubble: 0.78,
   // Page panes (a plugin route, the Bots roster, a preview) paint no ground of
@@ -190,17 +183,6 @@ const SKIN_DEFAULTS = {
 const pct = v => `${Math.round(v * 100)}%`
 const SKIN_SLIDERS = [
   ['scrim', 'Picture wash', 0, 0.9, 0.01, pct],
-  // Sidebar opacity starts at zero, and zero means clear: the rail behind the
-  // cards is transparent and the gaps show the picture. The range is 0..1 and
-  // the wash is `sidebar * 0.5`, so the old 0.74 position is still reachable at
-  // 0.74 and now reads as the 0.37 wash it always painted. It used to start at
-  // 0.4 with the floor remapped to clear, which meant the number under the
-  // slider was never the number it used, and zero was not selectable at all.
-  // The classic layout's sidebar column. Hermes 1.0 paints its sessions panel
-  // from `card` instead, so Settings shows this row in the classic layout only.
-  ['sidebar', 'Sidebar column', 0, 1, 0.01, pct],
-  // On Hermes 1.0 this is the sessions panel; in the classic layout, the
-  // sidebar's cards and the chat's own.
   ['card', 'Sessions panel and cards', 0.4, 1, 0.01, pct],
   ['bubble', 'Your messages', 0.4, 1, 0.01, pct],
   // The floor is 0.5 rather than 0: a page carries dense small type with no
@@ -209,13 +191,13 @@ const SKIN_SLIDERS = [
   // 1 is a solid sheet for anyone who wants the pages opaque.
   ['page', 'Pages', 0.5, 1, 0.01, pct],
   // Zero is allowed: over a dark painting the rail can be clear glass, and the
-  // ink is the user's to judge. Hermes 1.0 only; the classic shell has no rail.
+  // ink is the user's to judge.
   ['rail', 'Menu rail', 0, 1, 0.01, pct]
 ]
 // [key, label, what it paints]. The third entry is the swatch's tooltip in
 // Settings. The keys are stored and never change; the labels name what each
-// colour paints on Hermes 1.0, because `ground` and `deeper` were named for the
-// classic layout's chat and sidebar and no longer said where they show.
+// colour paints, because `ground` and `deeper` were named for an older layout's
+// chat and sidebar and no longer said where they show.
 const SKIN_COLORS = [
   ['ground', 'Ground', 'The base of panes, the menu rail and status bar, and the reply panels.'],
   ['deeper', 'Shade', 'The deepest colour. The picture is washed toward it, and menus, code blocks and text on accent buttons use it.'],
@@ -237,9 +219,8 @@ let SKIN = { ...SKIN_DEFAULTS }
 // ── Light and dark ──────────────────────────────────────────────────────────
 // A look is one picture and two sets of these knobs. The keys at the top of its
 // record are the dark set, which is what every earlier build wrote, and `light`
-// holds the light one. The picture, its fit and position, the glass and the
-// sidebar wash are shared. Which set is on screen follows the app's own Light,
-// Dark or System setting.
+// holds the light one. The picture, its fit and position are shared. Which set is
+// on screen follows the app's own Light, Dark or System setting.
 const MODE_KEYS = ['scrim', 'card', 'bubble', 'page', 'rail', ...SKIN_COLORS.map(c => c[0])]
 const modeValues = source => Object.fromEntries(MODE_KEYS
   .filter(key => source?.[key] !== undefined && source[key] !== null && source[key] !== '')
@@ -496,6 +477,11 @@ const presetSkin = which => ({ ...SKIN_DEFAULTS, ...(LOOK_PRESETS[which]?.skin |
 const RETIRED_GRUVBOX_SURFACES = { ground: '#16261e', deeper: '#0c1612', cardTint: '#1d3328', bubbleTint: '#2b4636', edge: '#4f7360' }
 const isRetiredSurface = (key, value) => Boolean(RETIRED_GRUVBOX_SURFACES[key]) && String(value).toLowerCase() === RETIRED_GRUVBOX_SURFACES[key]
 
+// The retired `sidebar` knob (shipped at 0) can be the only thing someone
+// changed. Its value is dropped on the next write, so the record keeps `edited`
+// in its place, or the next start would swap the look for its preset.
+const hasRetiredEdit = record => Boolean(record?.edited) || Number(record?.sidebar ?? 0) !== 0
+
 // Whether a stored Custom record holds nothing but the shipped Gruvbox defaults,
 // which is what the previous build wrote the first time any knob moved. Only the
 // knobs are judged: `image` lives under its own per-look key, so a picture the
@@ -503,13 +489,13 @@ const isRetiredSurface = (key, value) => Boolean(RETIRED_GRUVBOX_SURFACES[key]) 
 // A record whose only difference is the previous build's resolved path for our
 // own painting therefore still counts as untouched, and readLookSkin puts the
 // preset's picture back.
-const isShippedDefaults = (record, which) => Object.keys(SKIN_DEFAULTS).every(key => {
+const isShippedDefaults = (record, which) => !hasRetiredEdit(record) && (Object.keys(SKIN_DEFAULTS).every(key => {
   if (key === 'image') return true
   const a = record[key], b = SKIN_DEFAULTS[key]
   if (a === undefined) return true
   if (typeof b === 'number') return Number(a) === b
   return String(a).toLowerCase() === String(b).toLowerCase() || isRetiredSurface(key, a)
-}) || isRetiredPreset(record, which)
+}) || isRetiredPreset(record, which))
 
 // Whether a record holds nothing but a preset an earlier build seeded this slot
 // with. Same test as above, against each retired preset's knobs.
@@ -655,10 +641,8 @@ const materialVars = () => {
 // makes a Custom palette reach the app's own menus, which used to stay gruvbox
 // green under any picture.
 //
-// `sidebarBackground` is transparent on purpose, and `upstream` set it that way
-// for the floating sidebar: the rail behind the cards must show the picture at
-// full strength, or the gaps between the cards match their own tone and the
-// column reads as one slab. The cards paint themselves from the skin.
+// `sidebarBackground` is transparent on purpose: the sessions panel paints
+// itself from the skin (portalCss).
 const skinGrounds = (set = SKIN) => {
   const a = (hex, alpha) => `rgba(${hexTriple(hex)}, ${alpha})`
   return {
@@ -949,7 +933,7 @@ const pictureBackdrop = (bounds, filtered = true, all = false) => {
   const offsetY = (height - drawnHeight) * skinNumber(SKIN.posY, 45) / 100
   // Reading focus tones a conversation's picture with the set chatLayerCss uses.
   const glass = chatGlass(true, filtered)
-  const chat = glass.focus && document.documentElement.matches?.("html[data-atr-chat='1']")
+  const chat = glass.focus && document.documentElement.dataset.atrChat === '1'
   const set = chat ? toningSet() : SKIN
   const pixels = source.pixels.data, samples = [], deeper = hexRgb(set.deeper)
   const scrim = skinNumber(set.scrim, 0.31)
@@ -1003,162 +987,6 @@ const pictureBackdrop = (bounds, filtered = true, all = false) => {
   }
   return all ? samples : [replyMean(samples)]
 }
-
-// Session tabs (the session rows in the tree — `data-tree-tab`, workspace or
-// session-tile): wide pills, the active one a flat matte block, the same
-// matte material the sidebar cards wear. The pane tabs (Sessions / Bots) are NOT
-// these; they keep their own look.
-// A function, not a constant: some of these rules read the palette on screen,
-// and a constant would hold whatever it was when the module loaded.
-const sessionTabCss = () => [
-  // Top tabs: soft pills, sentence case, no rules between them. The active tab
-  // is a flat matte block of the same material as the cards; the rest stay
-  // quiet until hovered.
-  "[role='tab'][data-tree-tab]:not([data-atr-strip] *) {",
-  '  position: relative;',
-  '  height: 26px !important; min-height: 26px !important; margin: 4px 1px 0 !important;',
-  '  padding-inline: 4px 6px !important;',
-  '  border: 0 !important; border-radius: var(--atr-r-control, 8px) !important;',
-  '  background: transparent !important; box-shadow: none !important;',
-  "  color: var(--atr-ink-2, #ebdbb2) !important; opacity: 0.78;",
-  '  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease, opacity 140ms ease;',
-  '}',
-  // An UNSELECTED session tab still wears a fill, so its label never sits on
-  // the painting. Measured on the shipped picture, an idle tab's label landed
-  // at 3.0:1 against its lightest patch and only 0.56 luma of ink, because the
-  // tab had no ground AND was dimmed to 0.78 opacity; the two together are what
-  // made a row of session names read as ghosts.
-  //
-  // It is the thinner end of the ladder on purpose: idle 48%, hover 68%,
-  // active opaque.
-  //
-  // Alpha alone cannot carry this distinction, and that is worth writing down.
-  // The tint and the painting are both very dark, so over a dark patch
-  // `tint 58%` and `tint 32%` land within 0.001 luma of each other: fewer
-  // percent of "almost the same colour" is still almost the same colour. The
-  // separation therefore comes from the ACTIVE tab being lifted toward the ink
-  // (see the aria-selected rule), not from thinning this one. Thinning still
-  // matters on a light patch, where it is plainly visible, which is why the
-  // number moved too.
-  "[role='tab'][data-tree-tab]:not([data-atr-strip] *):not([aria-selected='true']) {",
-  '  opacity: 1;',
-  '  color: var(--atr-ink-1, #ebdbb2) !important;',
-  // Light mode leaves the picture unwashed, so a light tab carries its own text.
-  `  background: color-mix(in srgb, var(--atr-tint, #282828) ${isPaleSkin() ? 82 : 48}%, transparent) !important;`,
-  '  box-shadow: inset 0 0 0 1px var(--atr-edge) !important;',
-  '}',
-  "[role='tab'][data-tree-tab]:not([data-atr-strip] *):not([aria-selected='true']):hover {",
-  '  color: var(--atr-ink-0, #fbf1c7) !important;',
-  `  background: color-mix(in srgb, var(--atr-tint, #282828) ${isPaleSkin() ? 92 : 68}%, transparent) !important;`,
-  '}',
-  "[role='tab'][data-tree-tab]:not([data-atr-strip] *)::before { display: none !important; }",
-  "[role='tab'][data-tree-tab]:not([data-atr-strip] *) .uppercase {",
-  '  text-transform: none !important; letter-spacing: 0 !important;',
-  '  font-size: 12px !important; font-weight: 500 !important;',
-  '}',
-  "[role='tab'][data-tree-tab]:not([data-atr-strip] *):is(:hover, [aria-selected='true']) { opacity: 1; }",
-  "[role='tab'][data-tree-tab]:not([data-atr-strip] *):hover {",
-  '  color: var(--atr-ink-1, #ebdbb2) !important;',
-  '  background: rgba(var(--atr-hi), 0.06) !important;',
-  '}',
-  "[role='tab'][data-tree-tab]:not([data-atr-strip] *)[aria-selected='true'] {",
-  '  color: var(--atr-ink-0, #fbf1c7) !important;',
-  // The active tab is the one surface in this row that must never be confused
-  // for the picture, so its fill is lifted strongly toward the ink: 28%, not
-  // the 10% it used to carry.
-  //
-  // 10% put it at 0.0318 luma. The painting under the tab row runs up to 0.045
-  // on its lighter patches, so the active tab was landing within 1.01:1 of the
-  // bare picture there — indistinguishable from no tab at all, which is exactly
-  // what made "which one is selected" hard to answer. 28% puts it at 0.0990,
-  // clear of every patch the row covers, and a solid step above the idle fill.
-  //
-  // This is also why thinning the idle tabs cannot do this job on its own: the
-  // tint and the painting are both dark, so fewer percent of the tint is still
-  // dark. The active tab has to be genuinely lighter, not the others darker.
-  isPaleSkin()
-    ? `  background: rgba(${hexTriple(SKIN.deeper)}, 0.97) !important;`
-    : '  background: color-mix(in srgb, var(--atr-m-solid, rgb(17, 18, 24)) 72%, rgb(var(--atr-hi, 255, 255, 255))) !important;',
-  '  box-shadow: inset 0 0 0 1px color-mix(in srgb, rgb(var(--atr-hi, 251, 241, 199)) 22%, transparent) !important;',
-  '}',
-  // ── The fixed titlebar tools ───────────────────────────────────────────
-  // Settings, layout, HUD and the two pane toggles are `fixed z-70` and paint no
-  // ground of their own. Over the shipped painting their ink measured 1.19:1
-  // against the patch underneath, so they were invisible wherever the picture
-  // happened to be dark. Stock Hermes has them on a flat titlebar, which is why
-  // they always read there.
-  //
-  // The look to match is the STOCK one: plain icons on a ground, no chip, no
-  // pill. So rather than boxing the group, lift the band they sit on and give
-  // the glyphs a floor. `html.dark body::after` already paints a 54px scrim down
-  // the top of the window, but it is `z-index: 40` and this cluster is `z-70`,
-  // so the scrim passes *under* them and does them no good. This rule lifts just
-  // the titlebar row's share of it to the cluster's layer, which is the smallest
-  // change that makes the band behave like a stock titlebar.
-  //
-  // `:has(> :is(button, a))` keeps the backdrop off an empty cluster: a
-  // contributed page can park a slot here with nothing in it, and a flat band
-  // over an empty row would read as a stray stripe.
-  //
-  // Painted as a background on the cluster itself, not as an ::before with
-  // `z-index: -1`: the cluster is `position: fixed`, so a negative-z pseudo
-  // element paints BEHIND the whole stacking context and lands under the
-  // picture instead of over it (measured: 1.01:1, i.e. no band at all). A
-  // background on the element is always above what is behind it.
-  //
-  // The box is exactly the buttons, so nothing here can push the cluster into
-  // the native window controls: the app reserves `count * 24px` and the layout
-  // box is unchanged by a background.
-  "html:root [data-titlebar-cluster='right']:has(> :is(button, a)) {",
-  `  background: rgba(${hexTriple(SKIN.deeper)}, ${isPaleSkin() ? 0.85 : 0.34});`,
-  '  border-radius: calc(10px * var(--atr-corner-scale, 1));',
-  '}',
-  // A light palette draws dark icons on a picture nothing washes, so the left
-  // cluster needs the same ground.
-  ...(isPaleSkin() ? [
-  "html:root [data-titlebar-cluster='left']:has(> :is(button, a)) {",
-  `  background: rgba(${hexTriple(SKIN.deeper)}, 0.85);`,
-  '  border-radius: calc(10px * var(--atr-corner-scale, 1));',
-  '}',
-  ] : []),
-  // The icons are `text-muted-foreground/85` on the app's token chain, which
-  // Atrium has already pointed at its ink ramp; the /85 alpha is what pushed
-  // them under the floor. Full ink, as stock draws them.
-  "[data-titlebar-cluster='right'] > :is(button, a) {",
-  '  color: var(--atr-ink-1, #ebdbb2) !important;',
-  '}',
-  "[data-titlebar-cluster='right'] > :is(button, a):hover {",
-  '  color: var(--atr-ink-0, #fbf1c7) !important;',
-  '  background: rgba(var(--atr-hi), 0.10) !important;',
-  '}',
-  "[data-titlebar-cluster='right'] > :is(button, a) :is(svg, i, [class*='codicon']) {",
-  '  opacity: 1 !important;',
-  '}',
-  // the + button: a quiet rounded square in line with the pills
-  "button[aria-label='New session tab'] {",
-  '  width: 26px !important; height: 26px !important; margin: 4px 0 0 4px !important; border-radius: var(--atr-r-control, 8px) !important;',
-  '  color: var(--atr-ink-3, #d5c4a1) !important; background: transparent !important; border: 0 !important;',
-  '  transition: background-color 140ms ease, color 140ms ease, transform 140ms ease;',
-  '}',
-  "button[aria-label='New session tab']:hover { background: rgba(var(--atr-hi), 0.08) !important; color: var(--atr-ink-0, #fbf1c7) !important; }",
-  "button[aria-label='New session tab']:active { transform: scale(0.94); }",
-  "button[aria-label='New session tab'] :is(svg, i) { width: 14px !important; height: 14px !important; font-size: 14px !important; }",
-  ...(isPaleSkin() ? [`button[aria-label='New session tab'] { background: rgba(${hexTriple(SKIN.deeper)}, 0.85) !important; color: var(--atr-ink-1) !important; }`] : []),
-  // a tab's close button: hidden until the tab is hovered or active
-  "[role='tab'][data-tree-tab]:not([data-atr-strip] *) button { border-radius: calc(5px * var(--atr-corner-scale, 1)) !important; opacity: 0; transition: opacity 120ms ease, background-color 120ms ease; }",
-  "[role='tab'][data-tree-tab]:not([data-atr-strip] *):is(:hover, [aria-selected='true']) button { opacity: 0.7; }",
-  "[role='tab'][data-tree-tab]:not([data-atr-strip] *) button:hover { opacity: 1; background: rgba(var(--atr-hi), 0.10) !important; }",
-  // Wider tabs: the app caps them at 12rem and sizes them to the title. Give
-  // every tab a generous fixed span (Chrome-style), shrinking only when crowded.
-  "[role='tab'][data-tree-tab]:not([data-atr-strip] *) { flex: 0 1 220px !important; width: 220px !important; min-width: 120px !important; max-width: 260px !important; height: 28px !important; padding-inline: 10px 6px !important; }",
-  "[role='tab'][data-tree-tab]:not([data-atr-strip] *) .truncate { flex: 1 1 auto !important; min-width: 0 !important; }",
-  "[role='tab'][data-tree-tab]:not([data-atr-strip] *) button[aria-label='Close'] { width: 18px !important; height: 18px !important; margin-left: 6px !important; flex: none !important; align-self: center !important; }",
-  // the app hides the close slot (opacity 0, no pointer) until hover; show it on the active tab too
-  "[role='tab'][data-tree-tab]:not([data-atr-strip] *):is(:hover, [aria-selected='true']) span:has(> button[aria-label='Close']) { opacity: 1 !important; pointer-events: auto !important; z-index: 2; }",
-  "[role='tab'][data-tree-tab]:not([data-atr-strip] *) .pane-tab-content { padding-right: 22px !important; }",
-  "[role='tab'][data-tree-tab]:not([data-atr-strip] *) span:has(> button[aria-label='Close']) { align-items: center !important; padding-right: 6px; }",
-  "[role='tab'][data-tree-tab]:not([data-atr-strip] *) button[aria-label='Close'] .codicon { opacity: 1 !important; visibility: visible !important; font-size: 12px !important; color: var(--atr-ink-2, #ebdbb2) !important; }",
-]
 
 // ── Refinement pass ────────────────────────────────────────────────────────
 // The audit found ten different corner radii, ten font sizes, three border
@@ -1221,25 +1049,9 @@ const polishCss = () => [
   '  --atr-ease: cubic-bezier(0.2, 0, 0, 1);',
   '}',
 
-  // One radius per role. Buttons, inputs and rows are controls; cards and code
-  // are surfaces; chips are inline. Atrium's own components (`atr-*`) opt out:
-  // their sheet/card radius must not be flattened to the control radius just
-  // because the host renders them as a <button> (the new-tab shelf cards were).
-  // The redesign keeps its own control radii, which its rows, chips and
+  // One radius per role inside a message: cards and code are surfaces, chips are
+  // inline. The redesign keeps its own control radii, which its rows, chips and
   // segmented controls are drawn around.
-  ...classicOnly([
-  "button:not([class*='rounded-full']):not([class*='atr-']), input, select, textarea, [role='button']:not([class*='rounded-full']):not([class*='atr-']), [role='tab'], [role='option'] {",
-  '  border-radius: var(--atr-r-control) !important;',
-  '}',
-  // Search fields are the exception: the app's Input primitive draws the border,
-  // fill and radius on a <span> wrapping the real <input>, so the rule above
-  // only rounds the invisible inner field. The model picker's search therefore
-  // kept the app's 12px radius on a 32px row and read as a pill beside 8px
-  // controls. Round the wrapper to the same control radius.
-  ":is(span, div):has(> input[role='searchbox']) {",
-  '  border-radius: var(--atr-r-control) !important;',
-  '}',
-  ]),
   "[data-slot='aui_message'] :is(pre, table),",
   "[data-slot='aui_message'] :is(.rounded-lg, .rounded-xl, .rounded-2xl) {",
   '  border-radius: var(--atr-r-card) !important;',
@@ -1391,18 +1203,12 @@ const polishCss = () => [
   '  min-width: 0 !important;',
   '}',
 
-  // Settings nav: the open group is shown by its children, not by a second
-  // filled box above the selected child
-  ...classicOnly(["html body button[data-tour][class*='bg-(--ui-bg-tertiary)'][class*='border-(--ui-stroke-tertiary)'] { background: transparent !important; border-color: transparent !important; color: var(--atr-ink-0, #fbf1c7) !important; }"]),
   // No orange or yellow text, anywhere: the app's accent-coloured text
   // utilities, spinners and time stamps all fall back to the ink ramp.
   "html body :is([class*='text-(--ui-accent)'], [class*='text-(--accent)'], [class*='text-primary']:not([class*='text-primary-foreground']), [class*='text-amber'], [class*='text-yellow'], [class*='text-orange'], [class*='text-(--theme-primary)'], .glyph-spinner, .glyph-spinner *) { color: var(--atr-ink-2, #cdc4b4) !important; }",
   "html body time { color: var(--atr-ink-3, #a8a092) !important; }",
   // unread badge and tab dots: no orange
   "[role='tab'][data-tree-tab] [class*='rounded-full'][class*='bg-'] { background: var(--atr-ink-2, #cdc4b4) !important; }",
-  // Settings is a floating sheet, solid enough that nothing reads through it
-  "div.rounded-xl[data-atr-setbox] { background: var(--atr-glass-strong) !important; border-radius: var(--atr-radius-lg) !important; box-shadow: var(--atr-lift-float) !important; isolation: isolate; }",
-  "[class*='grid-cols-[13rem_minmax(0,1fr)]'] > aside { background: rgba(0, 0, 0, 0.16) !important; }",
   // focus: a soft cream ring, never the orange accent; the composer gets none
   "html body :focus-visible { outline: 1.5px solid rgba(var(--atr-hi), 0.38) !important; outline-offset: 2px; border-color: rgba(var(--atr-hi), 0.28) !important; }",
   "html body :is([data-slot='composer-rich-input'], [data-slot^='composer'] textarea, [data-slot^='composer'] [contenteditable='true'], [data-slot^='composer'] input):is(:focus, :focus-visible) { outline: none !important; box-shadow: none !important; border-color: transparent !important; }",
@@ -1435,10 +1241,6 @@ const polishCss = () => [
     "html body div[data-slot='composer-surface'][data-slot][class] { background: linear-gradient(var(--atr-m-comp-a), var(--atr-m-comp-b)) !important; backdrop-filter: blur(18px) saturate(1.25) brightness(1.08) !important; box-shadow: inset 0 1px 0 rgba(var(--atr-hi), 0.07), inset 0 0 0 1px rgba(var(--atr-hi), 0.06) !important; }",
     "html body :is(.composer-human-message, [class*='composer-human-message']):not(.composer-human-message-container) { background: linear-gradient(var(--atr-m-bub-a), var(--atr-m-bub-b)) !important; box-shadow: inset 0 1px 0 rgba(var(--atr-hi), 0.07), inset 0 0 0 1px rgba(var(--atr-hi), 0.06), 0 6px 20px rgba(0, 0, 0, 0.16) !important; border-color: transparent !important; }",
   ],
-  // No live backdrop blur on a full-height sheet: the frosted glass it sat
-  // behind is already baked, and the 28px pass was the most expensive one left.
-  "div.rounded-xl[data-atr-setbox] { backdrop-filter: none !important; }",
-
   // Two text roles still resolved to a colour the theme never chose — the pane
   // tab label and the sidebar timestamps both computed to rgb(33 3 25), which is
   // 1.1:1 on this ground. Named explicitly rather than guessed at the token.
@@ -1522,17 +1324,6 @@ const gruvboxTextCss = () => [
   // The soft-focus layer behind a conversation is Reading focus's alone
   // (chatLayerCss); a look no longer adds a blurred layer of its own here.
   `::selection { background: ${SKIN.edge} !important; color: ${SKIN.ink} !important; }`,
-  // The tab bar floats on the picture with nothing marking where it ends. The very top of the
-  // window is a touch darker, fading out under the tabs, with a faint line at the bar's foot.
-  // The redesign has no tab bar there: its frame starts 6px under the window's top.
-  ...classicOnly([
-  'html.dark body::after {',
-  "  content: ''; position: fixed; left: 0; right: 0; top: 0; height: 54px; z-index: 40; pointer-events: none;",
-  `  background: linear-gradient(rgba(${hexTriple(SKIN.ink)}, 0.07), rgba(${hexTriple(SKIN.ink)}, 0.07)) 0 37px / 100% 1px no-repeat,`,
-  `    linear-gradient(rgba(${hexTriple(SKIN.deeper)}, 0.38) 0, rgba(${hexTriple(SKIN.deeper)}, 0.27) 37px, rgba(${hexTriple(SKIN.deeper)}, 0) 54px);`,
-  '}',
-  ]),
-
   // Title
   ":is([data-slot='aui_assistant-message-content'], [data-slot='aui_user-message-root'], [data-slot='user-message']) :is(h1, h2, h3, h4, h5, h6) {",
   '  color: var(--atr-ink-0, #fbf1c7) !important;',
@@ -1774,10 +1565,7 @@ const ZF_NIGHT = [20, 21, 25]
 const cssRgb = ([r, g, b]) => `rgb(${r} ${g} ${b})`
 
 const REPLY_SHELL = "[data-slot='aui_assistant-message-content']"
-// `portal` is the redesign's own panel (see renderReplyGround), written for
-// that shell only, so one sheet serves both and no script has to ask which
-// shell is on screen.
-const replyGroundCss = (material, portal = null) => {
+const replyGroundCss = material => {
   // No rule at all when the panel is switched off entirely (alpha 0 is only
   // reachable with `solid` set to 0): even padding, nested fills and hit areas
   // are then byte-for-byte the host's own styles.
@@ -1788,11 +1576,6 @@ const replyGroundCss = (material, portal = null) => {
     `  --atr-reply-ground: rgba(${material.color.join(', ')}, ${material.alpha});`,
     `  --atr-reply-pad: ${REPLY_PAD()};`,
     '}',
-    ...(portal?.alpha ? [
-      "html:root[data-shell='portal'] {",
-      `  --atr-reply-ground: rgba(${portal.color.join(', ')}, ${portal.alpha});`,
-      '}'
-    ] : []),
     // The host shell pads only the left gutter, so a wash painted on its bare
     // box put the first line on the top edge and full lines on the right edge,
     // where the 12px radius then cut into the glyphs.
@@ -1861,8 +1644,7 @@ const replyGroundCss = (material, portal = null) => {
 // off a probe of the plugin's own, painted with the host's own text and
 // chat-surface tokens over the page ground. The column is not measured: the
 // picture is sampled over the centred reading width (pictureBackdrop's own
-// fallback region), which is where a reply sits whether or not the margins
-// are spacious.
+// fallback region), which is where a reply sits.
 const replyCssRgb = value => {
   if (SKIN_HEX.test(String(value).trim())) return hexRgb(String(value).trim())
   const numbers = String(value).match(/[\d.]+/g)?.map(Number)
@@ -1895,18 +1677,10 @@ const replyHostGround = () => {
   return { ink, tint: replyLuminance(ink) > 0.18 ? ZF_NIGHT : [250, 251, 253], samples: [ground], bounds: null }
 }
 
-// ══ §3 SIDEBAR SWITCH HOOKS ════════════════════════════════════════════════
+// ══ §3 MENU SELECTORS ══════════════════════════════════════════════════════
 
-// The sidebar's own strip: the zone header whose tablist holds the Sessions
-// tab (markStrips). The workspace tab bar, Files and Terminal do not match it.
-const STRIP_HOOK = '[data-atr-strip]'
-
-// A strip of two or three tabs becomes a switch: SESSIONS | BOTS, plus Bots'
-// own Scheduled jobs while it is open. data-atr-switch holds the count, which
-// sizes the pill. A longer strip falls back to the app's own tabs.
 const MENU_SURFACES = ":is([data-slot='dropdown-menu-content'], [data-slot='dropdown-menu-sub-content'], [data-slot='context-menu-content'], [data-slot='context-menu-sub-content'], [data-slot='popover-content'], [data-slot='select-content'], [data-slot='menubar-content'], [data-slot='dialog-content'] [data-slot='command'])"
 const MENU_ROWS = ":is([role='menuitem'], [role='option'], [role='menuitemcheckbox'], [role='menuitemradio'], [cmdk-item], [data-slot='command-item'])"
-const SWITCH_HOOK = '[data-atr-strip][data-atr-switch]'
 
 // ══ §4 APP CSS (sheetCss: layout, glass material, every surface) ═══════════
 
@@ -1943,76 +1717,6 @@ const cornerCss = () => [
   '}',
 ]
 
-// ── Two shells ─────────────────────────────────────────────────────────────
-// Hermes 1.0 ships a redesigned shell and marks it with `<html data-shell="portal">`.
-// The classic layout is still one switch away (Settings, Appearance,
-// "Redesigned interface") and sets nothing. The two share the transcript, the
-// composer, menus and dialogs, but not the frame: the redesign draws its own
-// sidebar, page cards and column, out of its own surface tokens.
-//
-// Rules written for the classic frame (the sidebar cards, the Sessions | Bots
-// switch, the floating pages, the chat margins, the tab pills) are kept to the
-// classic shell. In the redesign they matched the new sidebar's slots and broke
-// it: the sessions list was centred into a column three times its width and
-// clipped, and the composer was pinned edge to edge. The redesign gets its own
-// block instead (portalCss), which sets the redesign's tokens to Atrium's
-// material rather than fighting its layout.
-const CLASSIC_SHELL = ":not([data-shell='portal'])"
-// Which shell this window renders, as Hermes reports it through the SDK's
-// usePortalShell (read by the status chip, §7). null until it is known, or on
-// a Hermes without the hook. While it is known, the sheet leaves out the other
-// shell's rules entirely instead of gating them with a root selector.
-//
-// That is a scrolling fix, not tidiness. The browser matches a selector from
-// its right end, so `:root:not(portal) [x] > div:has(input)` tests
-// `div:has(input)`, a search of each div's contents, on every div in the
-// window before the root gate can reject it, and again on every row the
-// transcript mounts while it scrolls. Measured on a long chat at 144 Hz, the
-// gated rules alone doubled the average frame time.
-let SHELL_PORTAL = null
-// Split a selector list on its top-level commas, leaving `:is(a, b)` whole.
-const splitSelectors = list => {
-  const out = []
-  let depth = 0, quote = '', cur = ''
-  for (const ch of list) {
-    if (quote) { if (ch === quote) quote = '' } else if (ch === '"' || ch === "'") quote = ch
-    else if (ch === '(' || ch === '[') depth++
-    else if (ch === ')' || ch === ']') depth--
-    else if (ch === ',' && !depth) { out.push(cur); cur = ''; continue }
-    cur += ch
-  }
-  out.push(cur)
-  return out
-}
-// A selector that names the root keeps it as its subject and gains the gate;
-// any other is put under a gated root.
-const classicSelector = sel => {
-  const root = /^(\s*)(html|:root)(?![\w-])/.exec(sel)
-  return root ? sel.slice(0, root[0].length) + CLASSIC_SHELL + sel.slice(root[0].length) : sel.replace(/^\s*/, ws => `${ws}:root${CLASSIC_SHELL} `)
-}
-// Rewrites every rule's selector in a block of sheet lines, at-rule bodies
-// included, and returns it as one line of the sheet. Declarations are copied
-// as they are. A selector must not start inside `:where(html…)` or similar:
-// those would be put under the root rather than gated, and match nothing.
-const classicOnly = lines => {
-  if (SHELL_PORTAL === true) return []
-  let out = '', buf = ''
-  const stack = []
-  for (const ch of lines.join('\n')) {
-    if (ch === '{') {
-      const atRule = buf.trim().startsWith('@')
-      out += (atRule ? buf : splitSelectors(buf).map(classicSelector).join(',')) + '{'
-      stack.push(atRule ? 'at' : 'rule')
-      buf = ''
-    } else if (ch === '}') {
-      out += buf + '}'
-      buf = ''
-      stack.pop()
-    } else buf += ch
-  }
-  return [out + buf]
-}
-
 // ── The redesign ───────────────────────────────────────────────────────────
 // The redesign is a frame on a canvas. The canvas (the nav rail, the band
 // above the frame) shows the app's artwork; inside the frame sit the sessions
@@ -2025,8 +1729,6 @@ const classicOnly = lines => {
 // composer take Atrium's glass. The frame, its radii and its spacing stay the
 // redesign's own.
 const portalCss = () => {
-  // The classic shell has none of these surfaces (see SHELL_PORTAL).
-  if (SHELL_PORTAL === false) return []
   const P = ":root[data-shell='portal']"
   return [
     // `html:root:root` outranks the redesign's `:root[data-shell][data-custom-skin]`.
@@ -2059,7 +1761,7 @@ const portalCss = () => {
     '  --portal-stroke-hairline: var(--atr-edge-strong);',
     '}',
     // The wrapper round the whole window paints the sidebar colour behind
-    // everything, in this shell as in the classic one.
+    // everything.
     `${P} [data-slot='sidebar-wrapper'] {`,
     '  background-color: transparent !important;',
     '}',
@@ -2116,7 +1818,7 @@ const portalCss = () => {
     // A new chat's landing takes the page veil in the redesign, which buried
     // the painting under an 85% slab on the screen meant to show it off. The
     // landing has no text on the picture but its own composer, so it goes
-    // clear and keeps only the look's own scrim, as the classic empty chat did.
+    // clear and keeps only the look's own scrim.
     // A workspace page (Market, Connections) opens in the same group, over a
     // landing that stays mounted under it, so a group showing a page keeps
     // its veil: matched on the landing alone, those pages lost their backing
@@ -2154,69 +1856,12 @@ const portalCss = () => {
   ]
 }
 
-// ── The floating sidebar ──────────────────────────────────────────
-// The sidebar column becomes one card. Parked, it sits off-screen and a touch
-// on the left edge slides it in; pinned, the same card is docked, inset from
-// the window edge, and the chat sits beside it. Everything that rides on the
-// card (the status data, the snippet row, the mode button) moves with it.
-// The mode morph: the sidebar column and the main pane are captured and glide
-// to their new boxes on Cmd+S. Emitted only when the platform has view
-// transitions, because the rules do nothing otherwise.
-const SIDEBAR_CSS = [
+const NARROW_OVERLAY_CSS = [
   // The host replaces the desktop rail with a native overlay below its narrow
   // breakpoint, and it must mask the transcript even when the theme
   // deliberately makes pinned sidebar surfaces transparent.
   "html:root body [data-narrow-overlay] { background: var(--atr-m-solid, var(--ui-bg-chrome)) !important; background-image: none !important; }",
 ]
-
-// ── Which zones paint their own ground ─────────────────────────────────────
-// A zone's container is cleared to transparent so the picture is the ground
-// everywhere. Only some panes back that with a surface of their own:
-//
-//   chat       the reply panels grade the ink against the picture (§2)
-//   sessions   the sidebar cards paint themselves
-//   files      the right sidebar's aside carries a surface token
-//   app pages  Artifacts, Messaging, Capabilities wear the chat token, which
-//              the sheet already fills as a floating card
-//   terminal   xterm paints its own canvas, and the pane's body does not even
-//              live in the zone (it is a keep-alive host), so it is named by
-//              pane id rather than looked for
-//
-// Everything else is a page that draws no ground: a plugin route (Security,
-// Memory Wiki), the Bots roster, a preview of a file or a patch. Their
-// headings, rows and code sat straight on the wallpaper and disappeared over a
-// light passage. `data-atr-page` is how the sheet gives them one.
-//
-// Two gates, both load-bearing:
-//   * a keep-alive pane host carries `data-tree-group` too, but it is a sibling
-//     laid OVER the zone rather than the zone itself; a fill there would paint
-//     glass over a neighbour. `data-pane-host` names it.
-//   * a surface inside a HIDDEN pane does not paint. An inactive tab stays
-//     mounted with `data-pane-hidden`, so the sessions column is still in the
-//     DOM while Bots is fronted. Counting it left the Bots roster on the
-//     wallpaper, which is exactly the bug this fixes.
-const PAGE_GROUND_MARKS = [
-  '[data-chat-surface]',
-  "[data-slot='sidebar']",
-  '[data-slot="aui_thread-content"]',
-  'aside[class*="bg-(--ui-sidebar-surface-background)"]',
-  'section[class*="bg-(--ui-chat-surface-background)"]:not([data-chat-surface])'
-]
-// Panes whose content paints its own surface, or whose zone must stay clear.
-const PAGE_GROUND_PANES = new Set(['terminal'])
-const marksPageGround = zone => {
-  if (!zone?.querySelector || zone.hasAttribute('data-pane-host')) return false
-  const active = zone.querySelector('[data-tree-tab][aria-selected="true"]')
-  if (active && PAGE_GROUND_PANES.has(active.getAttribute('data-tree-tab'))) return false
-  return !PAGE_GROUND_MARKS.some(sel => [...zone.querySelectorAll(sel)].some(el => !el.closest('[data-pane-hidden]')))
-}
-// The element the page fill goes on: the zone's own body box. The
-// `[data-zone-body]` wrapper is `display: contents` (it exists to carry the
-// zone's context menu), so the fill belongs on the first element inside it,
-// which is the flex body the pane renders into. Marking that element rather
-// than writing a selector for it keeps the fill off the keep-alive anchors,
-// which are absolutely positioned children of the same box.
-const pageBodyOf = zone => zone?.querySelector?.('[data-zone-body]')?.firstElementChild || null
 
 // `backdrop` paints the ground the app sits on (the painting or your picture);
 // `chrome` paints Atrium's own panels, type and controls. They are separate
@@ -2246,35 +1891,10 @@ const sheetCss = (date, gl = false, { backdrop = true, chrome = true, split = fa
   const glassPct = a => `${Math.round(a)}%`
   // The brightest ink the sheet asks for; the skin's own text colour.
   const solidInk = SKIN.ink
-  // The sidebar is the cards, and only the cards.
-  //
-  // `sideCard` is the cards' own fill: the deeper ground with the ink mixed in,
-  // at the slider's alpha, because a card that was only the ground was the same
-  // colour as the gaps.
-  //
-  // The rail behind them is transparent and stays that way. It used to carry a
-  // wash of its own, and that wash is what killed the floating look: it dimmed
-  // the picture inside the gaps, so the gaps came down to the cards' tone and
-  // the column read as one slab with rounded corners. Measured on the user's own
-  // screenshot, the gaps sat 8.9 luma under the cards; the reference look, with
-  // a clear rail, separates them by 32.6. Leaving the rail alone gives the gaps
-  // the full picture back, which is the contrast that makes the cards float.
-  //
-  // Which slider owns the sidebar cards: Card opacity, not Sidebar opacity.
-  // Sidebar opacity was the original owner, which left the card slider only
-  // touching the chat's own cards while every sidebar surface ignored it. The
-  // slider is named for the cards it paints, and the reply panels' Solidity
-  // floor is what gives it a genuinely solid end of the range.
+  // The fill of the sessions panel and its cards: the deeper ground with the ink
+  // mixed in, at the `card` slider's alpha.
   const sideAlpha = skinNumber(SKIN.card, 0.96)
   const sideCard = `rgba(${hexTriple(hexFade(SKIN.deeper, SKIN.ink, 0.04))}, ${String(sideAlpha)})`
-  // Sidebar opacity is the column the cards sit on. The slider now runs 0..1
-  // and zero is genuinely clear, which is the floating look: at 0 the gaps
-  // between the cards are the bare picture. The top half of the range is the
-  // useful part, so the wash is `sidebar * 0.5`: 0.74 lands on the 0.37 wash
-  // this column has always painted, and 1.0 is a half wash.
-  const sideSlider = skinNumber(SKIN.sidebar, 0)
-  const sideWashAlpha = Math.max(0, Math.min(1, sideSlider)) * 0.5
-  const sideWash = `rgba(${hexTriple(SKIN.deeper)}, ${sideWashAlpha.toFixed(3)})`
   // Zero, always: the host's token chain puts the theme's seed at
   // --theme-mix-sidebar and colour-mix takes a percentage there. At 100% an
   // opaque seed decides the fill on its own and swallows the neutral above
@@ -2358,130 +1978,6 @@ const sheetCss = (date, gl = false, { backdrop = true, chrome = true, split = fa
     '  color: var(--atr-ink-1) !important;',
     '  stroke: currentColor !important;',
     '}',
-    ...classicOnly([
-    // The sidebar, as a stack of floating panels. The column itself goes
-    // transparent and drops its edge, and each region inside it becomes a card
-    // in the composer's clothes: `--dt-card` at 88% plus the 0.75rem frost,
-    // both lifted from the input bar. The gaps between cards show the backdrop,
-    // which is what makes the column read as floating pieces rather than one
-    // strip. `:has(input)` is how the search row is named: it is the only
-    // region in the column holding an input.
-    ':root:root {',
-    '  --sidebar-edge-border: color-mix(in srgb, var(--ui-base) 18%, transparent);',
-    '}',
-    // No live backdrop-filter here: re-blurring the picture behind the whole
-    // column costs a full-window pass on every scroll.
-    //
-    // Both the rail and the shell wrapper go transparent, so the gaps between
-    // the cards show the picture at full strength. That contrast is what makes
-    // the cards float; any fill here flattens the column into one panel.
-    //
-    // [data-slot='sidebar'] matters most. The host renders it with
-    // `collapsible="none"`, and that div carries Tailwind's `bg-sidebar`, which
-    // maps to --sidebar, which the theme above used to paint solid. This div is
-    // the parent of sidebar-content, so it sits behind every card: as long as it
-    // has a fill, the cards' gaps are that fill and the column reads as one slab
-    // no matter what the cards do. Measured on the user's screenshot: a flat
-    // band from the first card to the bottom of the window, no gap anywhere.
-    "[data-tour='sessions-sidebar'],",
-    "[data-slot='sidebar'] {",
-    `  background: ${sideWash} !important;`,
-    '  border-color: transparent;',
-    '}',
-    // The wrapper below the window's own theme scope, so it is the host's
-    // color-mix that would win here; the seed mix keeps that mix off the
-    // neutral, and transparent keeps the shell from painting the whole window.
-    "[data-slot='sidebar-wrapper'] {",
-    '  background-color: transparent !important;',
-    '}',
-    "[data-slot='sidebar-content'] {",
-    '  gap: 0.5rem;',
-    '  padding-top: calc(var(--titlebar-height, 0rem) + 0.625rem);',
-    '  padding-bottom: 0.5rem;',
-    '}',
-    /* The first card drops default padding so the 3 action buttons fill the panel without grey edges on top/bottom */
-    "[data-slot='sidebar-content'] > [data-slot='sidebar-group'] { padding: 0 !important; }",
-    "[data-slot='sidebar-content'] > [data-slot='sidebar-group'] [data-slot='sidebar-menu'] { gap: 0 !important; }",
-    "[data-slot='sidebar-content'] > [data-slot='sidebar-group'] [data-slot='sidebar-menu-button'] {",
-    '  border-radius: 0 !important;',
-    '  border: none !important;',
-    '  height: 1.85rem !important;',
-    '}',
-    "[data-slot='sidebar-content'] > [data-slot='sidebar-group'],",
-    "[data-slot='sidebar-content'] > [data-sessions-mode],",
-    "[data-slot='sidebar-content'] > div:has(input),",
-    "[data-slot='sidebar-content'] > div:last-child {",
-    '  background: var(--atr-side-card);',
-    '  border: none;',
-    '  border-radius: var(--atr-radius);',
-    '  overflow: hidden;',
-    '}',
-    // Every pane paints a surface, and they nest: the zone container
-    // (`data-tree-group`, the editor surface), then the chat pane root
-    // (`data-chat-surface`), then the transcript wrapper. Clearing only the
-    // header left the pane's own surface behind it, which is the box that
-    // survived every previous attempt. All three go transparent, so the picture
-    // is the ground everywhere and only the sidebar cards and the active tab
-    // are painted.
-    '[data-tree-group],',
-    '[data-chat-surface],',
-    "[data-slot='composer-bounds'],",
-    // The app shell paints `[data-slot=sidebar-wrapper]` (with `[data-contrib-shell]`)
-    // across the WHOLE window with an ink fill — 74% opaque at this density — which
-    // dims the picture to a barely-visible tint and reads as "nothing is rendering".
-    // The app's own glass mode clears exactly this pair; do the same.
-    "[data-slot='sidebar-wrapper'],",
-    '[data-contrib-shell] {',
-    '  background: transparent !important;',
-    '}',
-    "[data-slot='composer-bounds'],",
-    "[data-slot='composer-dock'],",
-    "[data-slot='composer-root'],",
-    "[class~='group/composer'],",
-    "[class~='group/composer-surface'],",
-    "[data-slot='composer-surface'],",
-    "form[data-slot='composer'] {",
-    '  border: none !important;',
-    '  outline: none !important;',
-    '  box-shadow: none !important;',
-    '}',
-    // Retain the input box's floating shape with rounded corners matching the other panels (0.45rem)
-    ":is([data-slot='composer-surface'], [class~='group/composer-surface'], .composer-fallback-surface) {",
-    '  border-radius: var(--atr-radius) !important;',
-    '  overflow: hidden !important;',
-    '}',
-    // The root's own fade layer spans the 5px grab margin and darkens toward
-    // the bottom, so around a floating surface it reads as a lopsided shadow.
-    "[data-slot='composer-root'] > .pointer-events-none.absolute:not([data-slot]) {",
-    '  background: none !important;',
-    '}',
-    // Status stack card: the composer's fill, corner radius and hairline edge,
-    // with the bottom left open into the composer (the fillets close it).
-    "[data-slot='composer-status-stack'] > div[class*='rounded-t-'] {",
-    '  background: var(--atr-glass) !important;',
-    '  border-color: var(--atr-edge) !important;',
-    '  border-bottom-color: transparent !important;',
-    '  border-top-left-radius: var(--atr-radius) !important;',
-    '  border-top-right-radius: var(--atr-radius) !important;',
-    '  box-shadow: none !important;',
-    // inset by the composer's corner radius (plus the root's 5px grab margin),
-    // so the stack sits inside the composer's rounded shoulders and the
-    // fillets have room to flare out into them
-    "  margin-inline: calc(5px + var(--atr-radius)) !important;",
-    '}',
-    // Outer dock and root wrappers remain transparent so no box leaks outside
-    "[data-slot='composer-dock'],",
-    "[data-slot='composer-root'],",
-    "[class~='group/composer'] {",
-    '  background: transparent !important;',
-    '  background-color: transparent !important;',
-    '}',
-    "[data-slot='sidebar-content'] input {",
-    '  border: none !important;',
-    '  outline: none !important;',
-    '  box-shadow: none !important;',
-    '}',
-    ]),
     "[data-slot='user-message'], [data-slot='assistant-message'] {",
     '  border: none !important;',
     '  outline: none !important;',
@@ -2514,37 +2010,6 @@ const sheetCss = (date, gl = false, { backdrop = true, chrome = true, split = fa
     ":is(.composer-human-message, [class*='composer-human-message']) :is(p, span, div, button, code) {",
     '  color: var(--atr-ink-0) !important;',
     '}',
-    // User message hover cluster: remove the background box around time and actions, position bottom-right.
-    // Classic layout only. The classic bubble pads its right side to seat this
-    // cluster inside it; Hermes 1.0 drops that padding and puts the time and
-    // Restore beside the bubble, shown on hover. Applied there, this rule laid
-    // the time over the end of every short message, always visible.
-    ...classicOnly([
-    ":is([data-slot='aui_user-message-root'], [data-slot='user-message'], .composer-human-message, [class*='composer-human-message']) [class*='group-hover/user-message'] {",
-    '  background: transparent !important;',
-    '  background-color: transparent !important;',
-    '  box-shadow: none !important;',
-    '  border: none !important;',
-    '  outline: none !important;',
-    '  padding: 0 !important;',
-    '  position: absolute !important;',
-    '  right: 0.5rem !important;',
-    '  bottom: 0.35rem !important;',
-    '  display: flex !important;',
-    '  align-items: flex-end !important;',
-    '  justify-content: flex-end !important;',
-    '  opacity: 0.85 !important;',
-    '  transition: opacity 0.15s ease-in-out !important;',
-    '}',
-    ":is([data-slot='aui_user-message-root'], [data-slot='user-message']):hover [class*='group-hover/user-message'] {",
-    '  opacity: 1 !important;',
-    '}',
-    // Remove stop button on user messages
-    ":is([data-slot='aui_user-message-root'], [data-slot='user-message']) [class*='group-hover/user-message'] button,",
-    ":is([data-slot='aui_user-message-root'], [data-slot='user-message']) button[aria-label*='Stop' i] {",
-    '  display: none !important;',
-    '}',
-    ]),
     // User message time: accent colour
     ":is([data-slot='aui_user-message-root'], [data-slot='user-message'], .composer-human-message, [class*='composer-human-message']) [class*='group-hover/user-message'] :is(time, span, div),",
     ":is([data-slot='aui_user-message-root'], [data-slot='user-message'], .composer-human-message, [class*='composer-human-message']) time,",
@@ -2559,534 +2024,10 @@ const sheetCss = (date, gl = false, { backdrop = true, chrome = true, split = fa
     ":is([data-slot='aui_thread-content'], [data-slot='thread']) :is(p, li, span, h1, h2, h3, h4) {",
     '  color: var(--atr-ink-0);',
     '}',
-    ...classicOnly([
-    // Panel items: visible, legible grey hierarchy on dark card backgrounds
-    ":is([data-tour='sessions-sidebar'], [data-slot='sidebar-content'], [data-sessions-mode]) {",
-    '  color: var(--atr-ink-1);',
-    '}',
-    // Primary items: session titles, navigation buttons, menu actions
-    ":is([data-tour='sessions-sidebar'], [data-slot='sidebar-content'], [data-sessions-mode]) :is([data-slot='sidebar-menu-button'], [data-slot='sidebar-menu-action'], [data-slot='sidebar-menu-sub-button'], button, a, [role='button']) {",
-    '  color: var(--atr-ink-1) !important;',
-    '}',
-    ":is([data-tour='sessions-sidebar'], [data-slot='sidebar-content'], [data-sessions-mode]) :is([data-slot='sidebar-menu-button'], [data-slot='sidebar-menu-action'], [data-slot='sidebar-menu-sub-button'], button, a, [role='button']) :is(span:not([class*='text-xs']):not([class*='tabular-nums']), p, div, label) {",
-    '  color: inherit;',
-    '}',
-    // Override Tailwind muted and sidebar foreground classes in panels
-    ":is([data-tour='sessions-sidebar'], [data-slot='sidebar-content'], [data-sessions-mode]) [class*='text-sidebar-foreground'] {",
-    '  color: var(--atr-ink-1) !important;',
-    '}',
-    ":is([data-tour='sessions-sidebar'], [data-slot='sidebar-content'], [data-sessions-mode]) [class*='text-muted'] {",
-    '  color: var(--atr-ink-2) !important;',
-    '}',
-    // Active session item remains crisp bright white
-    ":is([data-tour='sessions-sidebar'], [data-slot='sidebar-content'], [data-sessions-mode]) :is([data-slot='sidebar-menu-button'], button, a, [role='button'])[data-active='true'],",
-    ":is([data-tour='sessions-sidebar'], [data-slot='sidebar-content'], [data-sessions-mode]) :is([data-slot='sidebar-menu-button'], button, a, [role='button'])[data-active='true'] * {",
-    '  color: var(--atr-ink-0) !important;',
-    '}',
-    // Panel SVGs and icons: visible medium-light grey
-    ":is([data-tour='sessions-sidebar'], [data-slot='sidebar-content'], [data-sessions-mode]) :is(svg, [data-slot*='icon']) {",
-    '  color: var(--atr-ink-2) !important;',
-    '  stroke: currentColor;',
-    '}',
-    // Disentangle date and 3-dot hamburger/kebab menu so they never collide
-    ":is([data-slot='sidebar-menu-item'], [data-sessions-mode] li, [data-row-actions]) {",
-    '  position: relative !important;',
-    '}',
-    "[data-sessions-mode] [data-slot='sidebar-menu-button'] {",
-    '  padding-right: 2.25rem !important;',
-    '}',
-    "[data-sessions-mode] [data-row-actions] {",
-    '  display: flex !important;',
-    '  align-items: center !important;',
-    '  justify-content: flex-end !important;',
-    '  gap: 0.375rem !important;',
-    '  position: relative !important;',
-    '}',
-    // In Hermes session-row, the kebab button previously had absolute right-0 which collided with the date.
-    // Flow the button cleanly beside the date with dedicated breathing room:
-    "[data-sessions-mode] [data-row-actions] button,",
-    "[data-sessions-mode] [data-row-actions] [role='button'],",
-    "[data-sessions-mode] [data-slot='sidebar-menu-action'] {",
-    '  position: relative !important;',
-    '  right: auto !important;',
-    '  top: auto !important;',
-    '  transform: none !important;',
-    '  flex-shrink: 0 !important;',
-    '  display: inline-flex !important;',
-    '  align-items: center !important;',
-    '  justify-content: center !important;',
-    '  margin-left: 0.25rem !important;',
-    '  z-index: 2 !important;',
-    '}',
-    // Ensure the date / tail does not disappear or fade into the button on hover
-    "[data-sessions-mode] [data-row-actions] .session-row-tail,",
-    "[data-sessions-mode] [data-row-actions] [class*='session-row-tail'] {",
-    '  opacity: 1 !important;',
-    '  display: inline-flex !important;',
-    '  align-items: center !important;',
-    '}',
-    // Timestamps, dates, snippets, and secondary metadata in visible grey
-    "[data-sessions-mode] :is(time, [class*='text-xs'], [class*='tabular-nums'], [class*='date'], [class*='time'], [class*='snippet'], [class*='preview'], [class*='desc']) {",
-    '  color: var(--atr-ink-2) !important;',
-    '  flex-shrink: 0 !important;',
-    '  margin-left: auto !important;',
-    '  white-space: nowrap !important;',
-    '}',
-    // 3-dot kebab icon: clear, visible medium-grey by default, bright white on hover
-    "[data-sessions-mode] [data-row-actions] button svg,",
-    "[data-sessions-mode] [data-slot='sidebar-menu-action'] svg {",
-    '  color: var(--atr-ink-2) !important;',
-    '  stroke: currentColor !important;',
-    '}',
-    "[data-sessions-mode] [data-row-actions] button:hover svg,",
-    "[data-sessions-mode] [data-slot='sidebar-menu-action']:hover svg {",
-    `  color: ${solidInk} !important;`,
-    '}',
-    // ── Session status indicators in chat history panel ──────────────────────
-    // Remove the traveling border laser/arc animation around running session rows
-    '.arc-border.arc-row,',
-    ':root.dark .arc-border.arc-row {',
-    '  display: none !important;',
-    '  opacity: 0 !important;',
-    '  animation: none !important;',
-    '}',
-    // Base indicator dot geometry: clean 6px circular dot
-    ":is([data-sessions-mode], [data-tour='sessions-sidebar'], [data-slot='sidebar-content']) [class*='place-items-center'] span[class*='rounded-full'],",
-    ":is([data-sessions-mode], [data-tour='sessions-sidebar'], [data-slot='sidebar-content']) [class*='place-items-center'] span[role='status'] {",
-    '  width: 6px !important;',
-    '  height: 6px !important;',
-    '  border-radius: 9999px !important;',
-    '  display: inline-block !important;',
-    '  flex-shrink: 0 !important;',
-    '}',
-    // Grey dot: not working right now (idle, draft, background, settled - clean slate default)
-    ":is([data-sessions-mode], [data-tour='sessions-sidebar'], [data-slot='sidebar-content']) [class*='place-items-center'] span[class*='rounded-full'] {",
-    '  background: #64748b !important;',
-    '  background-color: #64748b !important;',
-    '  border-color: #64748b !important;',
-    '  border: none !important;',
-    '  box-shadow: none !important;',
-    '  opacity: 0.65 !important;',
-    '  animation: none !important;',
-    '}',
-    // Green dot: turn is done (unread / finished)
-    ":is([data-sessions-mode], [data-tour='sessions-sidebar'], [data-slot='sidebar-content']) [class*='place-items-center'] span[role='status']:is([class*='ui-success'], [aria-label*='finish' i], [title*='finish' i], [aria-label*='unread' i], [title*='unread' i]) {",
-    '  background: #22c55e !important;',
-    '  background-color: #22c55e !important;',
-    '  border-color: #22c55e !important;',
-    '  border: none !important;',
-    '  box-shadow: 0 0 5px rgba(34, 197, 94, 0.45) !important;',
-    '  opacity: 1 !important;',
-    '  animation: none !important;',
-    '}',
-    // Yellow dot: action required (needs input, tool approval, clarify)
-    ":is([data-sessions-mode], [data-tour='sessions-sidebar'], [data-slot='sidebar-content']) [class*='place-items-center'] span[role='status']:is([class*='amber'], [aria-label*='input' i], [title*='answer' i], [title*='input' i]) {",
-    '  background: #eab308 !important;',
-    '  background-color: #eab308 !important;',
-    '  border-color: #eab308 !important;',
-    '  border: none !important;',
-    '  box-shadow: 0 0 6px rgba(234, 179, 8, 0.55) !important;',
-    '  opacity: 1 !important;',
-    '  animation: none !important;',
-    '}',
-    // Blue dot: ONLY when actually running (working / stalled turn). Every
-    // working/stalled dot already carries `ui-accent` and role=status, so the
-    // old `:has(> .arc-row)` fallback was redundant — and it made Blink
-    // re-evaluate :has() for every virtualized row mount while scrolling.
-    ":is([data-sessions-mode], [data-tour='sessions-sidebar'], [data-slot='sidebar-content']) [class*='place-items-center'] span[role='status']:is([class*='ui-accent'], [aria-label*='session running' i]) {",
-    '  background: #3b82f6 !important;',
-    '  background-color: #3b82f6 !important;',
-    '  border-color: #3b82f6 !important;',
-    '  border: none !important;',
-    '  box-shadow: 0 0 6px rgba(59, 130, 246, 0.6) !important;',
-    '  opacity: 1 !important;',
-    '  position: relative !important;',
-    // Static on purpose. An infinite pulse, however small, keeps the
-    // compositor drawing the WHOLE window at display refresh (120 Hz) for as
-    // long as any session runs, and every translucent surface above the
-    // picture is re-composited each time. A lit dot says "running" just as well.
-    '  animation: none !important;',
-    '}',
-    // The pulse ring rides a pseudo-element: transform and opacity only, so it
-    // animates on the compositor instead of repainting the dot's box-shadow on
-    // the main thread while the history list scrolls.
-    ":is([data-sessions-mode], [data-tour='sessions-sidebar'], [data-slot='sidebar-content']) [class*='place-items-center'] span[role='status']:is([class*='ui-accent'], [aria-label*='session running' i])::after {",
-    "  content: ''; position: absolute; inset: -3px; border-radius: 9999px; pointer-events: none;",
-    '  box-shadow: 0 0 0 1.5px rgba(59, 130, 246, 0.35) !important;',
-    '  animation: none !important;',
-    '}',
-    '@media (prefers-reduced-motion: reduce) {',
-    // Mirrors the running-dot selectors' specificity (plus html) so the
-    // override actually wins; the shorter selector it replaced lost to the
-    // dot rules and the pulse kept animating under reduced motion.
-    "  html :is([data-sessions-mode], [data-tour='sessions-sidebar'], [data-slot='sidebar-content']) [class*='place-items-center'] span[role='status'],",
-    "  html :is([data-sessions-mode], [data-tour='sessions-sidebar'], [data-slot='sidebar-content']) [class*='place-items-center'] span[role='status']::after {",
-    '    animation: none !important;',
-    '  }',
-    '}',
-    // Section headers: PINNED, SESSIONS, YESTERDAY, MATRIX
-    ":is([data-tour='sessions-sidebar'], [data-slot='sidebar-content'], [data-sessions-mode]) :is([data-slot='sidebar-group-label'], [class*='group-label'], [class*='sidebar-group-label'], h2, h3) {",
-    '  color: var(--atr-ink-3) !important;',
-    '  font-weight: 500;',
-    '}',
-    // Search input text and placeholder
-    "[data-slot='sidebar-content'] input {",
-    '  color: var(--atr-ink-1) !important;',
-    '}',
-    "[data-slot='sidebar-content'] input::placeholder {",
-    '  color: var(--atr-ink-3) !important;',
-    '  opacity: 1 !important;',
-    '}',
-    // Keyboard shortcut badges
-    ":is([data-tour='sessions-sidebar'], [data-slot='sidebar-content']) kbd {",
-    '  color: var(--atr-ink-3) !important;',
-    '  border-color: rgba(148, 163, 184, 0.28) !important;',
-    '  background: rgba(var(--atr-hi), 0.05) !important;',
-    '}',
-    // Switch tabs: inactive tab in grey, active in white
-    `${SWITCH_HOOK} > [role='tablist'] > [data-slot='pane-tab'] {`,
-    '  color: var(--atr-ink-2) !important;',
-    '}',
-    `${SWITCH_HOOK} > [role='tablist'] > [data-slot='pane-tab']:hover {`,
-    `  color: ${solidInk} !important;`,
-    '}',
-    `${SWITCH_HOOK} > [role='tablist'] > [data-slot='pane-tab'][data-active='true'] {`,
-    '  color: var(--atr-ink-0) !important;',
-    '}',
-    // Hover state on panel items
-    ":is([data-tour='sessions-sidebar'], [data-slot='sidebar-content'], [data-sessions-mode]) :is([data-slot='sidebar-menu-button'], button, a, [role='button']):hover {",
-    `  color: ${solidInk} !important;`,
-    '  background-color: rgba(var(--atr-hi), 0.08) !important;',
-    '}',
-    ":is([data-tour='sessions-sidebar'], [data-slot='sidebar-content'], [data-sessions-mode]) :is([data-slot='sidebar-menu-button'], button, a, [role='button']):hover * {",
-    `  color: ${solidInk} !important;`,
-    '}',
-    ":is([data-tour='sessions-sidebar'], [data-slot='sidebar-content'], [data-sessions-mode]) :is([data-slot='sidebar-menu-button'], button, a, [role='button']):hover :is(svg, [data-slot*='icon']) {",
-    `  color: ${solidInk} !important;`,
-    '}',
-    // Profile rail at the bottom
-    "[data-slot='profile-rail'] :is(span, p, div, label) {",
-    '  color: var(--atr-ink-2) !important;',
-    '}',
-    "[data-slot='profile-rail'] :is(svg, [data-slot*='icon']) {",
-    '  color: var(--atr-ink-3) !important;',
-    '}',
-    ]),
     "[data-slot='user-message'] {",
     '  background: var(--atr-glass) !important;',
     `  color: ${solidInk} !important;`,
     '}',
-    ...classicOnly([
-    // The zone headers (the tab bar and the SESSIONS | BOTS strip) stay BARE:
-    // no card, no edge, no radius. A card on the header AND a box on the tab
-    // inside it read as a box in a box, and giving the header a fill put a card
-    // behind the whole top bar, which is window chrome and not part of the
-    // sidebar. Only the tab carries the material, so the header is the backdrop.
-    //
-    // The strip's own small track is the one thing that is painted, and it is
-    // styled below with the switch: a pill hugging the two labels, not a card
-    // spanning the column. That is what the reference look does.
-    '[data-panel-header],',
-    "[class~='group/pane-header'],",
-    '[data-atr-strip] {',
-    '  background: transparent;',
-    '  border: none;',
-    // The active tab paints nothing of its own: the pill on the track IS the
-    // state now, and a tab fill under it would read as a box inside a box.
-    '  --pane-tab-active-bg: transparent;',
-    '  --pane-tab-strip-bg: transparent;',
-    '  --pane-tab-active-accent: transparent;',
-    '}',
-    // ── SESSIONS | BOTS: one long sliding switch ──────────────────────────
-    // Two boxes that trade places read as two buttons. A switch reads as ONE
-    // control with two positions, so the strip's tablist becomes a recessed
-    // track in the cards' material — long, centred — and the active state is a
-    // pill that SLIDES between the halts. The labels never move; only the pill
-    // does, which is the whole difference.
-    // Only the switch lives on this strip. The app parks a minimize chevron in
-    // the strip's trailing slot, and beside a two-position switch it reads as a
-    // third control, so the strip is reduced to its tablist. The zone's own menu
-    // still minimizes it.
-    `${STRIP_HOOK} > *:not([role='tablist']) {`,
-    '  display: none;',
-    '}',
-    // The strip is pinned to the BOTTOM of the header band, which the shell sizes
-    // inline at 34px (titlebar) + 28px (tab row) = 62px. Two consequences, and
-    // both are why this rule has no vertical padding at all:
-    //   - zero bottom padding is what puts the switch in the exact 28px row the
-    //     shell reserved for tabs, so it never reaches up into the titlebar band
-    //     (a drag region) and nothing clips;
-    //   - 10px inline is the column's own `px-2.5`, so the switch is exactly as
-    //     wide as the cards underneath instead of wider than them.
-    `${STRIP_HOOK} {`,
-    '  height: auto;',
-    '  padding: 0 0.625rem;',
-    // The 24px switch pinned to the bottom of the 62px band starts 4px under
-    // the titlebar, but the right sidebar and the preview card start 0.625rem
-    // under it. Lowering the strip 0.375rem puts all three tops on one line. It
-    // eats into the gap above the first sidebar card, which has room to give.
-    // z-index keeps the zone body, which comes later in the DOM, from
-    // painting over the 6px that now hangs below the header.
-    '  bottom: -0.375rem;',
-    '  z-index: 1;',
-    '}',
-    // The history panel gives up a little floor, so a short window yields list
-    // height to the switch instead of clipping it.
-    "[data-sessions-mode] [class~='min-h-32'] {",
-    '  min-height: 7rem;',
-    '}',
-    `${SWITCH_HOOK} > [role='tablist'] {`,
-    '  position: relative;',
-    '  width: 100%;',
-    // 24px in the 28px tab row. The strip is pinned to the row's bottom, so a
-    // switch as tall as the row put its top edge flush against the titlebar
-    // band and it read as part of the window chrome. The 4px left over is the
-    // gap between the two.
-    '  height: 1.5rem;',
-    '  min-height: 0;',
-    '  margin-inline: auto;',
-    // No inset at all: the pill covers a whole half of the track, edge to edge,
-    // so the switch has no uncovered sliver at either end.
-    '  padding: 0;',
-    '  border: none;',
-    '  border-radius: 999px;',
-    // Recessed: a well, not a card, so the pill on top reads as the raised
-    // piece instead of a card on a card. A light palette's well is a faint
-    // shade, which leaves the other label bare on the picture, so it gets glass.
-    `  background: var(${isPaleSkin() ? '--atr-glass-strong' : '--atr-well'});`,
-    '  box-shadow: inset 0 0 0 1px var(--atr-edge);',
-    '  overflow: hidden;',
-    '}',
-    `${SWITCH_HOOK} > [role='tablist']::after {`,
-    "  content: '';",
-    '  position: absolute;',
-    '  top: 0;',
-    '  bottom: 0;',
-    '  left: 0;',
-    // Half the track, edge to edge, so a halt is the whole side and nothing is
-    // left uncovered at either end.
-    '  width: 50%;',
-    '  border-radius: 999px;',
-    '  background: var(--atr-glass-hover);',
-    '  box-shadow: none;',
-    '  transition: transform 220ms cubic-bezier(0.32, 0.72, 0, 1);',
-    '  pointer-events: none;',
-    '}',
-    // Three halts: the pill is a third of the track.
-    `${SWITCH_HOOK}[data-atr-switch='3'] > [role='tablist']::after {`,
-    '  width: calc(100% / 3);',
-    '}',
-    // The pill rides to whichever label is active, one pill-width per halt.
-    `${SWITCH_HOOK} > [role='tablist']:has(> [data-slot='pane-tab']:nth-child(2)[data-active='true'])::after {`,
-    '  transform: translateX(100%);',
-    '}',
-    `${SWITCH_HOOK} > [role='tablist']:has(> [data-slot='pane-tab']:nth-child(3)[data-active='true'])::after {`,
-    '  transform: translateX(200%);',
-    '}',
-    // The labels: equal halves over the track, bare — no box, no underline, no
-    // hover wash — and above the pill in paint order.
-    `${SWITCH_HOOK} > [role='tablist'] > [data-slot='pane-tab'] {`,
-    '  flex: 1 1 0;',
-    '  min-width: 0;',
-    '  height: 100%;',
-    '  min-height: 0;',
-    '  position: relative;',
-    '  z-index: 1;',
-    '  margin: 0;',
-    '  border: none;',
-    '  border-radius: 999px;',
-    '  background: transparent;',
-    '  box-shadow: none;',
-    '}',
-    `${SWITCH_HOOK} > [role='tablist'] > [data-slot='pane-tab']:hover,`,
-    `${SWITCH_HOOK} > [role='tablist'] > [data-slot='pane-tab'][data-active='true'] {`,
-    '  background: transparent;',
-    '  box-shadow: none;',
-    '}',
-    `${SWITCH_HOOK} > [role='tablist'] > [data-slot='pane-tab'] [class~='pane-tab-content'] {`,
-    '  justify-content: center;',
-    '}',
-    // Three halts share the strip the host gives Bots (it drops the header to
-    // the titlebar band there), so the labels lose their tracking and inner
-    // padding to fit whole words where they can.
-    `${SWITCH_HOOK}[data-atr-switch='3'] > [role='tablist'] > [data-slot='pane-tab'] {`,
-    '  font-size: 0.625rem;',
-    '  letter-spacing: 0;',
-    '}',
-    `${SWITCH_HOOK}[data-atr-switch='3'] > [role='tablist'] > [data-slot='pane-tab'] :is([class~='pane-tab-content'], [class~='pane-tab-content'] > span, [class~='tracking-wide']) {`,
-    '  padding-inline: 0;',
-    '  margin-inline: 0;',
-    '  letter-spacing: 0;',
-    '}',
-    '@media (prefers-reduced-motion: reduce) {',
-    `  ${SWITCH_HOOK} > [role='tablist']::after { transition: none; }`,
-    '}',
-    // The history scrolls without a scrollbar. `scrollbar-gutter: stable`
-    // reserved a lane for a bar that is now hidden, and that reserved lane is
-    // what made the column look uneven. Same idiom the app uses on its own
-    // strip scrollers, so it stays consistent with the rest of the chrome.
-    '[data-sessions-mode],',
-    '[data-sessions-mode] [class~="scrollbar-fade"] {',
-    '  scrollbar-gutter: auto;',
-    '  scrollbar-width: none;',
-    '  -ms-overflow-style: none;',
-    '}',
-    '[data-sessions-mode]::-webkit-scrollbar,',
-    '[data-sessions-mode] [class~="scrollbar-fade"]::-webkit-scrollbar {',
-    '  display: none;',
-    '  width: 0;',
-    '  height: 0;',
-    '}',
-    // Inset history items away from card borders with balanced breathing room
-    '[data-sessions-mode] {',
-    '  padding: 0.375rem 0.375rem 0.25rem;',
-    '  box-sizing: border-box;',
-    '}',
-    // Lessen awkwardly large dead space at the bottom of the history panel
-    "[data-sessions-mode] [class~='pb-1.75'] {",
-    '  padding-bottom: 0.25rem;',
-    '}',
-    // Center bottom bar elements vertically so they are never shifted high
-    "[data-slot='sidebar-content'] > div:last-child {",
-    '  display: flex;',
-    '  align-items: center;',
-    '  padding: 0.25rem 0.375rem !important;',
-    '}',
-    "[data-slot='sidebar-content'] > div:last-child > [data-slot='profile-rail'],",
-    "[data-slot='profile-rail'] {",
-    '  display: flex;',
-    '  align-items: center;',
-    '  width: 100%;',
-    '  margin: auto 0;',
-    '}',
-    "[data-slot='profile-rail'] button, [data-slot='profile-rail'] [role='button'] {",
-    '  display: inline-flex;',
-    '  align-items: center;',
-    '  justify-content: center;',
-    '  vertical-align: middle;',
-    '  margin: auto 0;',
-    '}',
-    "footer[data-slot='statusbar'], [data-slot='statusbar'] {",
-    '  display: flex;',
-    '  align-items: center;',
-    '}',
-    "[data-slot='statusbar'] > div {",
-    '  display: flex;',
-    '  align-items: center;',
-    '  height: 100%;',
-    '}',
-    "[data-slot='statusbar'] button, [data-slot='statusbar'] a, [data-slot='statusbar'] span {",
-    '  display: inline-flex;',
-    '  align-items: center;',
-    '  vertical-align: middle;',
-    '}',
-    // The chat slide on session switch lives in the always-on motion sheet
-    // (§5b) with the rest of the interface motion, so it survives the background off.
-    // Spacious chat margins setting: apply margins symmetrically from both sides,
-    // keeping composer-bounds and thread full-width so the quick-jump timeline is never compressed,
-    // and make the input bar short and centered to match the spacious layout.
-    // When messages exist, constrain thread content to a comfortable reading column.
-    "html[data-atr-margins='spacious']:not([data-atr-draft]) [data-slot='aui_thread-content'] {",
-    '  --composer-width: min(46rem, calc(100% - 7rem));',
-    '  max-width: min(46rem, calc(100% - 7rem)) !important;',
-    '  margin-left: auto !important;',
-    '  margin-right: auto !important;',
-    // no inner padding: the column's edges ARE the composer's edges, so the
-    // chat and the input box line up (user bubbles already sit flush, and the
-    // reply text keeps Hermes's own small indent, like the composer's pad)
-    '  padding-left: 0 !important;',
-    '  padding-right: 0 !important;',
-    '  box-sizing: border-box !important;',
-    '}',
-    // In spacious margins mode, when chat is empty (intro / wordmark shown),
-    // thread content and intro remain full-width (100%), so the HERMES AGENT
-    // display lettering spans the full canvas, exactly as in non-spacious mode.
-    "html[data-atr-draft] [data-slot='aui_thread-content'] {",
-    '  --composer-width: 100% !important;',
-    '  max-width: 100% !important;',
-    '  width: 100% !important;',
-    '  padding-left: 1.5rem !important;',
-    '  padding-right: 1.5rem !important;',
-    '  box-sizing: border-box !important;',
-    '}',
-    "html[data-atr-draft] [data-slot='aui_thread-content'] > * {",
-    '  width: 100% !important;',
-    '  max-width: 100% !important;',
-    '}',
-    "[data-slot='aui_intro'] {",
-    '  width: 100% !important;',
-    '  max-width: 100% !important;',
-    '  margin-inline: auto !important;',
-    '}',
-    "[data-slot='aui_intro'] > div {",
-    '  --composer-width: 100% !important;',
-    '  width: 100% !important;',
-    '  max-width: 100% !important;',
-    '  margin-inline: auto !important;',
-    '}',
-    "[data-slot='aui_intro'] :is(.wordmark, [class*='wordmark']) {",
-    '  width: calc(100% - 1rem) !important;',
-    '  max-width: 100% !important;',
-    '  margin-inline: auto !important;',
-    '}',
-    "[data-slot='aui_intro'] p:last-child {",
-    '  color: var(--atr-ink-0) !important;',
-    '  max-width: 34rem !important;',
-    '  margin-inline: auto !important;',
-    '  font-size: 0.875rem !important;',
-    '  line-height: 1.45 !important;',
-    '}',
-    // measured fit (fitColumn): exact left edge and width of the composer surface
-    "html[data-atr-margins='spacious'] [data-slot='aui_thread-content'][data-atr-col-fit] {",
-    '  margin-left: var(--atr-col-left) !important;',
-    '  margin-right: 0 !important;',
-    '  width: var(--atr-col-w) !important;',
-    '  max-width: var(--atr-col-w) !important;',
-    '  --composer-width: var(--atr-col-w);',
-    '}',
-    // Default margins: the host centres the composer on the whole chat zone,
-    // 1rem in from each side, while the thread's column sits 1.5rem in and
-    // stops short of its own scrollbar. So the bar stuck out past the
-    // messages, further on the right than the left. It is pinned instead to
-    // the zone's edges with the same 0.25rem inset as the Terminal tab under
-    // it, and the right inset also clears the thin scrollbar (~11px), so the
-    // bar is wider than the messages by the same amount on both sides. The
-    // 5px each side is the root's transparent grab margin around the surface.
-    "html:not([data-atr-margins='spacious']) [data-slot='composer-dock']:not([data-popped-out]):not([data-hud-shell] *) {",
-    '  left: calc(0.25rem - 5px) !important;',
-    '  right: calc(0.25rem + 11px - 5px) !important;',
-    '  width: auto !important;',
-    '  max-width: none !important;',
-    '  translate: none !important;',
-    '  transform: none !important;',
-    '}',
-    "html[data-atr-margins='spacious'] [data-slot='composer-bounds'],",
-    "html[data-atr-margins='spacious'] [data-slot='thread'],",
-    "html[data-atr-margins='spacious'] [data-slot='aui_thread-viewport'] {",
-    '  width: 100% !important;',
-    '  max-width: 100% !important;',
-    '}',
-    // Make the input dock also short and centered when spacious margins are on
-    "html[data-atr-margins='spacious'] [data-slot='composer-dock']:not([data-popped-out]),",
-    "html[data-atr-margins='spacious'] [data-slot='composer-root']:not([data-popped-out]):not([data-slot='composer-dock'] *) {",
-    // the surface is the dock minus its 5px grab margin each side, so it is
-    // exactly the chat column's min(46rem, 100% - 7rem)
-    '  width: calc(min(46rem, calc(100% - 7rem)) + 10px) !important;',
-    '  max-width: calc(100% - 1rem) !important;',
-    '  left: 0 !important;',
-    '  right: 0 !important;',
-    '  margin-left: auto !important;',
-    '  margin-right: auto !important;',
-    '  transform: none !important;',
-    '  translate: none !important;',
-    '}',
-    // Ensure prompt quick-jump timeline stays parked at the right edge, completely uncompressed
-    "html[data-atr-margins='spacious'] [data-slot='thread-timeline'] {",
-    '  position: absolute !important;',
-    '  right: 0.5rem !important;',
-    '  z-index: 40 !important;',
-    '}',
-    ]),
   ] : [], chrome ? [
     // Night is a TONE of the same material now: the tint itself turns neutral
     // as the light goes (see atrMaterial), so there is no separate opaque
@@ -3186,8 +2127,8 @@ const sheetCss = (date, gl = false, { backdrop = true, chrome = true, split = fa
     // Every card, the composer and the sidebar are the same tier now; the
     // night grey is carried by `--atr-tint` itself, so a material can never be
     // opaque on one surface and translucent on the next after dark.
-    // Sidebar cards are the exception: they are the Sidebar opacity slider's
-    // surface, so they read the card fill rather than the tint.
+    // Sidebar cards are the exception: they are the `card` slider's surface, so
+    // they read the card fill rather than the tint.
     // Page panes: a plugin route, the Bots roster, a preview. Their own ink
     // lands on the picture because the zone container is cleared, so the sheet
     // gives the zone's body a fill. This is a tier of its own rather than
@@ -3204,8 +2145,8 @@ const sheetCss = (date, gl = false, { backdrop = true, chrome = true, split = fa
     '  --atr-lift: inset 0 0 0 1px var(--atr-edge), inset 0 1px 0 rgba(var(--atr-hi), 0.045);',
     '  --atr-lift-high: inset 0 0 0 1px var(--atr-edge-strong), inset 0 1px 0 rgba(var(--atr-hi), 0.06);',
     // One shadow for anything that floats above the app: dialogs, menus,
-    // popovers, the drawer, the dock and the floating sidebar. It used to be
-    // five different recipes (14px/36px, 24px/60px, 30px/80px, ...).
+    // popovers. It used to be five different recipes (14px/36px, 24px/60px,
+    // 30px/80px, ...).
     '  --atr-lift-float: 0 0 0 1px var(--atr-edge-strong), 0 16px 40px rgba(0, 0, 0, 0.34), 0 2px 8px rgba(0, 0, 0, 0.18);',
     '  --atr-frost: blur(1.25rem) saturate(1.35);',
     // Radii live in polishCss's token block (`--atr-r-1..4`), which is always
@@ -3221,54 +2162,8 @@ const sheetCss = (date, gl = false, { backdrop = true, chrome = true, split = fa
     // swallow everything after it.
     ...materialVars(),
   ] : [], chrome ? [
-    ...classicOnly(sessionTabCss()),
     ...gruvboxTextCss(),
     ...polishCss(),
-    ...classicOnly([
-    // Sidebar cards, the composer and the switch pill share the material.
-    "[data-slot='sidebar-content'] > [data-slot='sidebar-group'],",
-    "[data-slot='sidebar-content'] > [data-sessions-mode],",
-    "[data-slot='sidebar-content'] > div:has(input),",
-    "[data-slot='sidebar-content'] > div:last-child {",
-    '  box-shadow: none !important;',
-    '}',
-    // One gutter and one row shape inside every sidebar card. The nav card used
-    // to be flush (padding 0, square rows) while the sessions card was inset,
-    // so two card languages sat in the same 250px column.
-    "[data-slot='sidebar-content'] > [data-slot='sidebar-group'],",
-    "[data-slot='sidebar-content'] > [data-sessions-mode],",
-    "[data-slot='sidebar-content'] > div:has(input),",
-    "[data-slot='sidebar-content'] > div:last-child {",
-    '  padding: 4px !important;',
-    '}',
-    "[data-slot='sidebar-content'] > [data-slot='sidebar-group'] [data-slot='sidebar-menu'] { gap: 1px !important; }",
-    "[data-slot='sidebar-content'] [data-slot='sidebar-group'] [data-slot='sidebar-menu-button'],",
-    "[data-slot='sidebar-content'] [data-sessions-mode] [data-slot='sidebar-menu-button'] {",
-    '  border-radius: var(--atr-r-2, 8px) !important;',
-    '}',
-    ":is([data-tour='sessions-sidebar'], [data-slot='sidebar-content'], [data-sessions-mode]) :is([data-slot='sidebar-menu-button'], button, a, [role='button']):hover {",
-    '  background-color: var(--atr-hover) !important;',
-    '}',
-    ":is([data-tour='sessions-sidebar'], [data-slot='sidebar-content'], [data-sessions-mode]) :is([data-slot='sidebar-menu-button'], button, a, [role='button'])[data-active='true'] {",
-    '  background-color: color-mix(in srgb, var(--atr-accent) 14%, transparent) !important;',
-    '}',
-    // The top nav rows (New session, Capabilities, Messaging, …) mark their
-    // active page with a class, not data-active, so they kept the app's grey
-    // fill. They take the same time-of-day accent as the session rows, and
-    // their icons pick it up on hover and when active.
-    "[data-slot='sidebar-menu-button']:has([data-tour^='sidebar-nav-'])[class*='bg-(--ui-control-active-background)'] {",
-    '  background-color: color-mix(in srgb, var(--atr-accent) 14%, transparent) !important;',
-    '  border-color: color-mix(in srgb, var(--atr-accent) 22%, transparent) !important;',
-    '  color: var(--atr-ink-0) !important;',
-    '}',
-    "[data-slot='sidebar-menu-button']:has([data-tour^='sidebar-nav-']) > svg,",
-    "[data-slot='sidebar-menu-button']:has([data-tour^='sidebar-nav-']) > i {",
-    '  transition: color 120ms ease;',
-    '}',
-    "[data-slot='sidebar-menu-button']:has([data-tour^='sidebar-nav-']):is(:hover, [class*='bg-(--ui-control-active-background)']) > :is(svg, i, [class*='codicon']) {",
-    '  color: var(--atr-ink-0) !important;',
-    '}',
-    ]),
     ":is([data-slot='composer-surface'], [class~='group/composer-surface'], .composer-fallback-surface) {",
     '  background: var(--atr-glass) !important;',
     '  box-shadow: var(--atr-lift) !important;',
@@ -3286,148 +2181,6 @@ const sheetCss = (date, gl = false, { backdrop = true, chrome = true, split = fa
     ":is(.composer-human-message, [class*='composer-human-message']):not(.composer-human-message-container) {",
     '  box-shadow: var(--atr-lift) !important;',
     '}',
-    ...classicOnly([
-    `${SWITCH_HOOK} > [role='tablist'],`,
-    `${SWITCH_HOOK} > [role='tablist']::after {`,
-    '  box-shadow: none;',
-    '}',
-    // ── The rest of the app ────────────────────────────────────────────────
-    // Pages in the workspace (Artifacts, Skills, Messaging…) are full-height
-    // sections painted with the chat token, which glass mode clears; with the
-    // body cleared for the picture they had no ground at all. They get the glass.
-    "section[class*='bg-(--ui-chat-surface-background)']:not([data-chat-surface]) {",
-    '  background: var(--atr-glass) !important;',
-    '  color: var(--atr-ink-1);',
-    '}',
-    // …and float like every other card: inset from the window, rounded, edged.
-    "section[class*='bg-(--ui-chat-surface-background)']:not([data-chat-surface]):not(section *) {",
-    '  margin: var(--atr-page-gap, 0.5rem) !important;',
-    '  height: calc(100% - 2 * var(--atr-page-gap, 0.5rem)) !important;',
-    '  max-height: calc(100% - 2 * var(--atr-page-gap, 0.5rem));',
-    '  border-radius: var(--atr-radius-lg) !important;',
-    '  overflow: hidden !important;',
-    '  box-shadow: var(--atr-lift) !important;',
-    '  box-sizing: border-box !important;',
-    '}',
-    "section[class*='bg-(--ui-chat-surface-background)']:not([data-chat-surface]) :is(footer, section)[class*='bg-(--ui-chat-surface-background)'] {",
-    '  background: transparent !important;',
-    '}',
-    // ── Panes that hold a page, not a conversation ─────────────────────────
-    // The zone container is cleared to transparent so the picture is the
-    // ground everywhere (see "Every pane paints a surface" above). That is
-    // right for the chat, whose ink the reply panels grade, and right for the
-    // sidebar, whose cards paint themselves. It is wrong for everything else:
-    // a plugin route (Security, Memory Wiki), the Bots roster, a preview of a
-    // file or a patch paints no ground at all, so its headings, rows and code
-    // sat straight on the wallpaper and disappeared over a light passage.
-    //
-    // The fill goes on the zone's BODY, not the zone: the body is the content
-    // area below the pane's tab strip, so the strip keeps its clear ground and
-    // the page becomes the same floating card the app's own pages get (inset,
-    // rounded, lifted).
-    //
-    // The material is its own token, `--atr-page-fill`, not `--atr-glass`.
-    // Glass is shared with the composer, the user bubbles and the app's own
-    // full-page views, so moving it would drag all of them along. This one
-    // belongs to Page opacity alone, and it starts at the same weight the
-    // app's pages wear so a plugin page and Artifacts look like one window.
-    //
-    // `data-atr-pagebody` is set by the sweep rather than written as a selector
-    // because the element is the host's own flex body: its classes and depth
-    // are internals, and a selector for them would also catch the keep-alive
-    // anchors, which are absolutely positioned children of the same box.
-    '[data-atr-pagebody] {',
-    '  background: var(--atr-page-fill) !important;',
-    '  border-radius: var(--atr-radius-lg) !important;',
-    '  box-shadow: var(--atr-lift) !important;',
-    '  box-sizing: border-box !important;',
-    '}',
-    // A zone at the top of the window carries its tabs in the titlebar band,
-    // and its body starts right at the band's lower edge, 2px under the
-    // active tab. The card and the tab ran together and the card read as
-    // reaching into the titlebar. The body is a flex child, so the margin
-    // takes height off the card rather than pushing it past the bottom.
-    // 0.625rem matches the right sidebar and the chat's first message.
-    '[data-window-top] [data-atr-pagebody] {',
-    '  margin-top: 0.625rem !important;',
-    '}',
-    // Where the window controls leave no room, the host drops a top zone's
-    // tabs to their own 28px row under the titlebar (the strip turns
-    // `absolute bottom-0`; Scheduled jobs beside the window buttons is the
-    // usual case). There the tab, not the card, is the top edge. The row is
-    // lowered 0.375rem so the tab's top lands on the same 0.625rem line as
-    // everything else, the tab is 24px so it fits the row, and the card drops
-    // by the same 0.375rem so it starts exactly where the tab ends and the
-    // two read as one piece. The sidebar's own switch strip is excluded.
-    "[data-window-top] [data-panel-header] [data-zone-tabstrip][class~='absolute']:not([data-atr-strip]) {",
-    '  bottom: -0.375rem;',
-    '  z-index: 1;',
-    '}',
-    "[data-window-top] [data-panel-header] [data-zone-tabstrip][class~='absolute']:not([data-atr-strip]) [role='tab'][data-tree-tab] {",
-    '  height: 24px !important;',
-    '  min-height: 24px !important;',
-    '}',
-    "[data-window-top]:has([data-panel-header] [data-zone-tabstrip][class~='absolute']:not([data-atr-strip])) [data-atr-pagebody] {",
-    '  margin-top: 0.375rem !important;',
-    '}',
-    // A zone minimized at the top of the window is a narrow rail the host pads
-    // down by exactly the titlebar height, so it started flush with the band.
-    // 0.375rem, not the cards' 0.625rem: with the same margin the rail's
-    // visible top landed lower than the cards beside it, so this one was
-    // matched by eye on Windows. The rail is `h-full`, so the
-    // height gives the gap back; otherwise the zone's overflow clip would cut
-    // off its bottom corners.
-    "[data-window-top] > :has(> [role='tablist'][aria-orientation='vertical']) {",
-    '  margin-top: 0.375rem !important;',
-    '  height: calc(100% - 0.375rem) !important;',
-    '}',
-    // Overlays (Settings, Command Center, Agents, Cron, Profiles…): a light
-    // scrim so the painting stays present, and one raised glass card on it.
-    '[data-overlay-surface] {',
-    '  background: rgba(3, 6, 14, 0.2) !important;',
-    '  backdrop-filter: none !important;',
-    '  -webkit-backdrop-filter: none !important;',
-    '}',
-    '[data-overlay-surface] [data-glass-raised] {',
-    '  --ui-chat-surface-background: transparent;',
-    '  --ui-sidebar-surface-background: var(--atr-well);',
-    '  background: var(--atr-glass-strong) !important;',
-    '  border-color: transparent !important;',
-    '  border-radius: var(--atr-radius-lg) !important;',
-    '  box-shadow: var(--atr-lift-float) !important;',
-    '  color: var(--atr-ink-1);',
-    '}',
-    '[data-overlay-surface] [data-glass-raised] aside {',
-    '  background: var(--atr-well) !important;',
-    '  box-shadow: inset -1px 0 0 var(--atr-edge);',
-    '}',
-    // The right sidebar (files, review, terminal host) matches the left column.
-    "aside[class*='bg-(--ui-sidebar-surface-background)'][class*='pt-(--titlebar-height)'] {",
-    // The host makes this a full-height slab whose padding covers the titlebar,
-    // so the glass ran up behind the window controls and met the window edges
-    // square. It becomes a card like the left column's instead: it starts under
-    // the titlebar band with the same 0.625rem gap as the preview card and the
-    // chat's first message, so the three tops line up. It keeps a 0.5rem gap
-    // to the window edge, runs to the bottom of its slot so it ends level with
-    // the preview pane beside it, and wears the cards' radius. The 0.375rem
-    // inside is the same gap the host leaves under the titlebar in the left
-    // sidebar.
-    '  box-sizing: border-box;',
-    '  margin-top: calc(var(--titlebar-height, 0px) + 0.625rem) !important;',
-    '  height: calc(100% - var(--titlebar-height, 0px) - 0.625rem) !important;',
-    '  width: calc(100% - 0.5rem) !important;',
-    '  padding-top: 0.375rem !important;',
-    '  border-radius: var(--atr-radius) !important;',
-    '  border: 1px solid var(--atr-edge) !important;',
-    '  background: var(--atr-glass) !important;',
-    '  box-shadow: none !important;',
-    '}',
-    // The gap goes on the window side: the right edge normally, the left when
-    // the user has flipped the panes (the host swaps border-l for border-r).
-    "aside[class*='bg-(--ui-sidebar-surface-background)'][class*='pt-(--titlebar-height)'][class~='border-r'] {",
-    '  margin-left: 0.5rem !important;',
-    '}',
-    ]),
     // Persistent frost off. Hermes ships backdrop-blur on the composer surface
     // and the status-stack cards (composerSurfaceGlass, 0.75rem) plus a few
     // Tailwind utilities. Every one of them re-samples and re-blurs its backdrop
@@ -3679,7 +2432,7 @@ const sheetCss = (date, gl = false, { backdrop = true, chrome = true, split = fa
     // Scrollbars everywhere: thin and tinted, never the platform grey slab.
     '* { scrollbar-color: rgba(var(--atr-hi), 0.14) transparent; scrollbar-width: thin; }',
     ...portalCss(),
-    ...SIDEBAR_CSS,
+    ...NARROW_OVERLAY_CSS,
     ...cornerCss(),
   ] : []].map(lines => withCorners(lines.join('\n')))
   // Two style elements by contract: `paintSheet` installs exactly the two
@@ -3708,7 +2461,7 @@ const sheetCss = (date, gl = false, { backdrop = true, chrome = true, split = fa
 
 // Interface motion is not part of the painted sheet: it must survive both the
 // Background switch and Hermes Atrium styling being off, so it lives in its own
-// always-on <style> (like the snippet sheet), never in sheetCss — that
+// <style>, never in sheetCss. It goes only in the classic layout. That other
 // sheet is rewritten whenever a look changes (which would restart keyframes)
 // and is removed when nothing of Atrium is on screen.
 //
@@ -3923,10 +2676,6 @@ const MOTION_CSS = [
   "[data-slot='sidebar-content'] input:focus-visible {",
   '  box-shadow: 0 0 0 3px color-mix(in srgb, var(--atr-accent, #9dc4e8) 14%, transparent) !important;',
   '}',
-  // SESSIONS | BOTS labels: colour only; the sliding pill is not touched.
-  `${SWITCH_HOOK} > [role='tablist'] > [data-slot='pane-tab'] {`,
-  '  transition: color var(--atr-t-2) var(--atr-ease);',
-  '}',
   // ── [motion:composer] ───────────────────────────────────────────────────
   // Composer, status bar and status dock (owner: motion-composer agent).
   ":is([data-slot='composer-root'], [data-slot='composer-surface'], form[data-slot='composer']) :is(button, [role='button']) {",
@@ -3978,12 +2727,13 @@ const MOTION_CSS = [
   '}',
 ].join('\n')
 
-const ensureMotionStyle = () => {
-  if (typeof document === 'undefined' || document.getElementById('atr-motion-style')) return
-  const el = document.createElement('style')
-  el.id = 'atr-motion-style'
-  el.textContent = MOTION_CSS
-  document.head.appendChild(el)
+// Writes one of the plugin's <style> elements; empty css removes it.
+const writeStyle = (id, css) => {
+  if (typeof document === 'undefined' || !document.head) return
+  const current = document.getElementById(id)
+  if (!css) { current?.remove(); return }
+  const el = current || document.head.appendChild(Object.assign(document.createElement('style'), { id }))
+  if (el.textContent !== css) el.textContent = css
 }
 
 
@@ -4160,6 +2910,15 @@ function SnippetCard({ attrs, onCopy }) {
   })
 }
 
+// ── Which layout is on ─────────────────────────────────────────────────────
+// Renders nothing and reports which layout the window has. Not withdrawn on
+// unmount: the layout does not change because the title bar went away.
+function ShellMark({ onShell }) {
+  const portal = usePortalShell()
+  useEffect(() => { onShell(portal) }, [portal])
+  return null
+}
+
 // ── Clock chip ─────────────────────────────────────────────────────────────
 // Inline styles again (same reason as the card), plus one accent dot: a chip
 // this quiet was invisible at the far end of the bar, and a lamp reads faster
@@ -4167,16 +2926,14 @@ function SnippetCard({ attrs, onCopy }) {
 
 function PhaseChip({ appearance, onSelect, onMode, onShell }) {
   const selected = useValue(appearance)
+  // Settings covers the title bar in the classic layout, and the switch between
+  // the layouts is in Settings, so the chip reports it as well.
+  const portal = usePortalShell()
+  useEffect(() => { onShell(portal) }, [portal])
   // The app's Light, Dark or System choice, resolved. It is told on mount and on
   // every change, and withdrawn on unmount.
   const mode = useTheme()?.resolvedMode
   useEffect(() => { onMode(mode); return () => onMode(null) }, [mode])
-  // Which shell the window renders (SHELL_PORTAL). The hook is absent on an
-  // older Hermes; whether it exists never changes while the app runs, so the
-  // hook order stays fixed. Not withdrawn on unmount: the shell does not change
-  // because the status bar was hidden.
-  const portal = typeof SDK.usePortalShell === 'function' ? SDK.usePortalShell() : null
-  useEffect(() => { onShell?.(portal) }, [portal])
   const choices = [...LOOK_IDS.map(id => [id, lookLabel(id)]), ['hermes', 'Hermes appearance']]
   return jsxs(Select, { value: selected, onValueChange: onSelect, children: [
     // 18px inside the status bar's 20px row (`h-5`). The control's default
@@ -4238,11 +2995,6 @@ const ATRIUM_ICON_CSS = [
   '}'
 ].join('\n')
 
-// Rows of the settings page that only act in the classic layout. Hermes 1.0
-// marks its shell on <html>, so a style rule hides them there (no script reads
-// the app's markup for it), where they would be knobs that change nothing.
-const SETTINGS_PAGE_CSS = ":root[data-shell='portal'] .atr-classic-only { display: none; }"
-
 const TRANSPARENT_HERMES_WINDOWS = new Set(['overlay', 'hud', 'quick', 'wake'])
 
 function isTransparentHermesWindow(search = typeof location !== 'undefined' ? location.search : '') {
@@ -4281,7 +3033,7 @@ export default {
       document.getElementById('atr-icon-style')?.remove()
       iconStyle = document.createElement('style')
       iconStyle.id = 'atr-icon-style'
-      iconStyle.textContent = ATRIUM_ICON_CSS + '\n' + SETTINGS_PAGE_CSS
+      iconStyle.textContent = ATRIUM_ICON_CSS
       document.head.appendChild(iconStyle)
     }
 
@@ -4304,28 +3056,27 @@ export default {
     // left is the look: the rail's tabs take the Atrium ink ramp instead of
     // the host's grey gutter, quiet when idle and full ink for the selected
     // tab, keyed on the app's own attributes.
-    if (typeof document !== 'undefined') {
-      const PANE_RAIL_CSS = [
-        "[data-slot='pane-tab'][data-vertical] {",
-        '  background: transparent !important;',
-        '  box-shadow: none !important;',
-        '  color: var(--atr-ink-3, var(--ui-text-tertiary)) !important;',
-        '  transition: color 120ms ease;',
-        '}',
-        "[data-slot='pane-tab'][data-vertical]:hover {",
-        '  color: var(--atr-ink-1, var(--ui-text-secondary)) !important;',
-        '}',
-        "[data-slot='pane-tab'][data-vertical]:is([aria-selected='true'], [data-active='true']) {",
-        '  color: var(--atr-ink-0, var(--ui-text-primary)) !important;',
-        '}'
-      ]
-      document.getElementById('atr-pane-rail')?.remove()
-      const railStyle = document.createElement('style')
-      railStyle.id = 'atr-pane-rail'
-      railStyle.textContent = PANE_RAIL_CSS.join('\n')
-      document.head.appendChild(railStyle)
-      ctx.onDispose?.(() => railStyle.remove())
-    }
+    const PANE_RAIL_CSS = [
+      "[data-slot='pane-tab'][data-vertical] {",
+      '  background: transparent !important;',
+      '  box-shadow: none !important;',
+      '  color: var(--atr-ink-3, var(--ui-text-tertiary)) !important;',
+      '  transition: color 120ms ease;',
+      '}',
+      "[data-slot='pane-tab'][data-vertical]:hover {",
+      '  color: var(--atr-ink-1, var(--ui-text-secondary)) !important;',
+      '}',
+      "[data-slot='pane-tab'][data-vertical]:is([aria-selected='true'], [data-active='true']) {",
+      '  color: var(--atr-ink-0, var(--ui-text-primary)) !important;',
+      '}'
+    ].join('\n')
+
+    // ── Which layout is on ──────────────────────────────────────────────────
+    // Atrium paints the redesigned layout only. ShellMark and the status chip
+    // (§7) report which one the window has. Until then nothing is painted.
+    // That also covers the popped-out Browser window, which is always classic
+    // and has no title bar to report from.
+    let redesigned = false
     const auto = atom(stored(STORE_KEYS.auto) !== false)
     // Picking another theme in Appearance must really switch to it:
     // while one is selected, Hermes Atrium draws no painting and asks for no theme. Picking
@@ -4382,7 +3133,6 @@ export default {
     // the render-scoped `let`s exist. The settings handlers and the refresh key
     // (which serialises panelSettings) do the repaint.
     try { panelUnsub = panelSettings.subscribe?.(() => syncPanel()) } catch {}
-    const margins = atom(stored(STORE_KEYS.margins) === true)
     const motion = atom(stored(STORE_KEYS.motion) !== false)
 
     const persist = () => {
@@ -4391,22 +3141,12 @@ export default {
       ctx.storage.set(STORE_KEYS.chrome, chromeOn.get())
       ctx.storage.set(STORE_KEYS.replyGround, replyGround.get())
       ctx.storage.set(STORE_KEYS.look, look.get())
-      ctx.storage.set(STORE_KEYS.margins, margins.get())
       ctx.storage.set(STORE_KEYS.motion, motion.get())
       ctx.storage.set(STORE_KEYS.readingFocus, focusSetting.get())
       ctx.storage.set(STORE_KEYS.panel, panelSettings.get())
     }
 
-    const applyMargins = on => {
-      if (typeof document === 'undefined' || !document.documentElement) return
-      if (!document.documentElement.dataset) document.documentElement.dataset = {}
-      if (on) {
-        document.documentElement.dataset.atrMargins = 'spacious'
-      } else {
-        delete document.documentElement.dataset.atrMargins
-      }
-    }
-    // The Motion switch: every duration in the always-on sheet (§5b) reads a
+    // The Motion switch: every duration in the motion sheet (§5) reads a
     // token, so one attribute zeroes the whole app's animation.
     const applyMotion = on => {
       if (typeof document === 'undefined' || !document.documentElement) return
@@ -4414,127 +3154,6 @@ export default {
       if (on) delete document.documentElement.dataset.atrMotion
       else document.documentElement.dataset.atrMotion = 'off'
     }
-    // ── Wordmark keeps its size in spacious mode ─────────────────────────────
-    // The HERMES AGENT wordmark sizes itself from its container (container
-    // units / percentage widths), so anything that narrows an ancestor in
-    // spacious mode shrinks it. Rather than chase every ancestor, measure the
-    // wordmark with spacious margins briefly lifted (same frame, never painted),
-    // then lock that exact size on it while spacious is on.
-    const WORDMARK_SEL = "[data-slot='aui_intro'] :is(.wordmark, [class*='wordmark'])"
-    let wordmarkKey = ''
-
-    const unpinWordmark = () => {
-      if (typeof document === 'undefined') return
-      wordmarkKey = ''
-      document.querySelectorAll?.('[data-atr-wordmark-pinned]').forEach(el => {
-        el.removeAttribute('data-atr-wordmark-pinned')
-        for (const p of ['width', 'max-width', 'min-width', 'height', 'font-size', 'letter-spacing', 'margin-inline', 'flex-shrink']) el.style.removeProperty(p)
-      })
-    }
-
-    const pinWordmark = () => {
-      if (typeof document === 'undefined' || typeof window === 'undefined' || !document.documentElement) return
-      // The margins check comes first: the wordmark query below uses a
-      // substring class match, which Blink cannot hash, and this runs on
-      // every scan (up to ~16x/s while the transcript streams).
-      if (!margins.get()) {
-        if (wordmarkKey) unpinWordmark()
-        return
-      }
-      const mark = document.querySelector?.(WORDMARK_SEL)
-      if (!mark) {
-        if (wordmarkKey) unpinWordmark()
-        return
-      }
-      const root = document.documentElement
-      // Re-measure only when the window size changes or a new wordmark mounts.
-      const key = `${window.innerWidth}x${window.innerHeight}`
-      if (wordmarkKey === key && mark.hasAttribute('data-atr-wordmark-pinned')) return
-
-      const targets = [mark, ...mark.querySelectorAll('svg, img')]
-      unpinWordmark()
-      delete root.dataset.atrMargins
-      const sizes = targets.map(el => {
-        const rect = el.getBoundingClientRect()
-        const cs = getComputedStyle(el)
-        return { width: rect.width, height: rect.height, fontSize: cs.fontSize, letterSpacing: cs.letterSpacing }
-      })
-      root.dataset.atrMargins = 'spacious'
-
-      targets.forEach((el, i) => {
-        const m = sizes[i]
-        if (!m.width) return
-        el.setAttribute('data-atr-wordmark-pinned', 'true')
-        el.style.setProperty('width', `${m.width}px`, 'important')
-        el.style.setProperty('min-width', `${m.width}px`, 'important')
-        el.style.setProperty('max-width', 'none', 'important')
-        el.style.setProperty('flex-shrink', '0', 'important')
-        if (el.tagName === 'svg' || el.tagName === 'IMG') {
-          el.style.setProperty('height', `${m.height}px`, 'important')
-        } else {
-          el.style.setProperty('font-size', m.fontSize, 'important')
-          el.style.setProperty('letter-spacing', m.letterSpacing, 'important')
-          // Centre it even when the column is narrower than the mark.
-          el.style.setProperty('margin-inline', `calc((100% - ${m.width}px) / 2)`, 'important')
-        }
-      })
-      wordmarkKey = key
-    }
-
-    // ── Chat column fits the composer exactly (spacious mode) ───────────────
-    // CSS alone gets within a few px: the thread scrolls in a viewport whose
-    // scrollbar eats its right edge, so a centred column sits half a scrollbar
-    // left of the composer (which is portaled elsewhere and centred on the
-    // full pane). Measure the composer's visible surface and pin the column to
-    // its exact left edge and width.
-    let colObs = null
-    let colWatched = []
-    let colKey = ''
-    const unfitColumn = () => {
-      colKey = ''
-      document.querySelectorAll?.('[data-atr-col-fit]').forEach(el => {
-        el.removeAttribute('data-atr-col-fit')
-        el.style.removeProperty('--atr-col-left')
-        el.style.removeProperty('--atr-col-w')
-      })
-    }
-    const fitColumn = () => {
-      if (typeof document === 'undefined') return
-      if (!margins.get()) {
-        if (colKey) unfitColumn()
-        return
-      }
-      const content = document.querySelector?.("[data-slot='aui_thread-content']")
-      const viewport = content?.closest?.("[data-slot='aui_thread-viewport']")
-      const surface = document.querySelector?.("[data-slot='composer-dock']:not([data-popped-out]) [data-slot='composer-surface']")
-      const intro = content?.querySelector?.("[data-slot='aui_intro'], .wordmark, [class*='wordmark']")
-      if (!content || !viewport || !surface || intro) {
-        if (colKey) unfitColumn()
-        return
-      }
-      const watch = [viewport, surface]
-      if (typeof ResizeObserver === 'function' && (colWatched[0] !== viewport || colWatched[1] !== surface)) {
-        colObs?.disconnect()
-        colObs = new ResizeObserver(() => fitColumn())
-        watch.forEach(el => colObs.observe(el))
-        colWatched = watch
-      }
-      const v = viewport.getBoundingClientRect()
-      const c = surface.getBoundingClientRect()
-      if (!c.width || !v.width) return
-      const left = Math.round((c.left - v.left - viewport.clientLeft) * 2) / 2
-      const width = Math.round(c.width * 2) / 2
-      if (left < 0 || left + width > viewport.clientWidth + 1) { if (colKey) unfitColumn(); return }
-      const key = `${left}|${width}`
-      if (key === colKey && content.hasAttribute('data-atr-col-fit')) return
-      if (colKey && !content.hasAttribute('data-atr-col-fit')) unfitColumn()
-      content.setAttribute('data-atr-col-fit', 'true')
-      content.style.setProperty('--atr-col-left', `${left}px`)
-      content.style.setProperty('--atr-col-w', `${width}px`)
-      colKey = key
-    }
-
-
     // A scroll gesture switches hover transitions off until it settles (see
     // [motion:history]). The transcript is excluded: it writes scrollTop every
     // frame while a reply streams, and treating that as a gesture would hold
@@ -4555,53 +3174,8 @@ export default {
       document.addEventListener?.('scroll', onAnyScroll, { capture: true, passive: true })
     }
 
-    let resizeRaf = 0
-    const onResize = () => {
-      if (resizeRaf) return
-      resizeRaf = requestAnimationFrame(() => {
-        resizeRaf = 0
-        wordmarkKey = ''
-        pinWordmark()
-        fitColumn()
-      })
-    }
-    if (typeof window !== 'undefined') window.addEventListener?.('resize', onResize)
-
-    const applyMarginsAndMark = on => {
-      applyMargins(on)
-      pinWordmark()
-      fitColumn()
-    }
-    applyMarginsAndMark(margins.get())
-
     applyMotion(motion.get())
 
-    // ── Re-scan hooks ────────────────────────────────────────────────────────
-    // The page marks are measured off surfaces the app mounts and unmounts, so
-    // their observers are scoped to those surfaces and re-attached here. A
-    // session switch or a route change is what can move them; the host's own
-    // focus state and the window's navigation events say when one happened.
-    const rescanHooks = []
-    const runRescanHooks = () => { for (const hook of rescanHooks) { try { hook() } catch {} } }
-    const onNavChange = () => runRescanHooks()
-    const rescanUnsubs = []
-    if (typeof window !== 'undefined') {
-      window.addEventListener?.('popstate', onNavChange)
-      window.addEventListener?.('hashchange', onNavChange)
-    }
-    if (typeof host !== 'undefined') {
-      for (const a of [host?.state?.focusedSessionId, host?.state?.activeSessionId]) {
-        const off = a?.subscribe?.(() => requestAnimationFrame(onNavChange))
-        if (typeof off === 'function') rescanUnsubs.push(off)
-      }
-    }
-    ctx.onDispose?.(() => {
-      if (typeof window !== 'undefined') {
-        window.removeEventListener?.('popstate', onNavChange)
-        window.removeEventListener?.('hashchange', onNavChange)
-      }
-      rescanUnsubs.forEach(off => { try { off() } catch {} })
-    })
     // The look is one still picture and one palette, so "now" is simply now;
     // there is no held moment, no sun position and no clock to follow.
     const nowAt = () => new Date()
@@ -4615,18 +3189,12 @@ export default {
     // so the same numbers work on the painting and on your own screenshot.
     const renderReplyGround = () => {
       if (typeof document === 'undefined' || !document.head) return
-      const writeStyle = (id, css) => {
-        const current = document.getElementById(id)
-        if (!css) { current?.remove(); return }
-        const el = current || document.head.appendChild(Object.assign(document.createElement('style'), { id }))
-        if (el.textContent !== css) el.textContent = css
-      }
       const panelsOn = Boolean(replyGround.get())
       const styled = !away && chromeOn.get()
       // The stage veil exists only where Atrium clears the stage, which is its
       // own styling over a picture; the panels exist only when switched on.
       const veilOn = styled && backdropOn.get()
-      if (!panelsOn && !veilOn) {
+      if (!redesigned || (!panelsOn && !veilOn)) {
         writeStyle('atr-reply-ground', '')
         writeStyle(STAGE_VEIL_ID, '')
         replyRefreshKey = ''
@@ -4655,10 +3223,8 @@ export default {
       const faint = hexRgb(SKIN.ink3)
       const inks = panelsOn ? [[faint, STAGE_FAINT_TARGET]] : [[ink, STAGE_BODY_TARGET], [faint, STAGE_FAINT_TARGET]]
       const veil = veilOn ? stageVeil(inks, tint, stageGround(ink, cells)) : 0
-      // The panel is solved against the column's mean, as it always was.
-      const panel = panelsOn ? replyMaterial(ink, tint, [replyMean(cells)], lift) : null
-      // The redesign's panel. Its stage carries the veil, so the panel is
-      // solved against the veiled stage it really sits on. In dark it is the
+      // Over the picture the stage carries the veil, so the panel is solved
+      // against the veiled stage it really sits on. In dark it is the
       // lightest of your messages' tint, the card tint and the ground on which
       // the quiet tier (timestamps, captions) still clears AA: over a bright
       // picture the ground (near-black on Watzmann) stood out from a grey stage
@@ -4668,18 +3234,19 @@ export default {
       // In light it is the look's own ground and only ever lightens: free to
       // choose, it darkened toward a muddy khaki to stand apart from the pale
       // stage. Paper on frosted glass, with the hairline drawing the edge.
+      // With no veil the panel is solved against the column's plain mean.
       const pale = isPaleSkin()
       const quiet = hexRgb(SKIN.quiet)
       const darkTint = [SKIN.bubbleTint, SKIN.cardTint].map(hexRgb).find(t => replyContrast(quiet, t) >= REPLY_TARGET) || tint
-      const portalPanel = panelsOn && veilOn
+      const panel = veilOn
         ? replyMaterial(ink, pale ? hexRgb(SKIN.ground) : darkTint, [replyMean(cells.map(c => replyComposite(c, tint, veil)))], lift, pale ? [255, 255, 255] : null)
-        : null
-      writeStyle('atr-reply-ground', panel ? replyGroundCss(panel, portalPanel) : '')
+        : replyMaterial(ink, tint, [replyMean(cells)], lift)
+      writeStyle('atr-reply-ground', panelsOn ? replyGroundCss(panel) : '')
       writeStyle(STAGE_VEIL_ID, veilOn ? stageVeilCss(tint, veil) : '')
     }
 
     const repaint = () => {
-      if (away) { clearSheet(); renderReplyGround(); return }
+      if (away || !redesigned) { clearSheet(); renderReplyGround(); return }
       const backdrop = backdropOn.get()
       const chrome = chromeOn.get()
       if (!backdrop && !chrome) { clearSheet(); renderReplyGround(); return }
@@ -4697,10 +3264,9 @@ export default {
     // on a clock: a still picture cannot drift.
     const apply = () => {
       repaint()
-      if (away) return
+      if (away || !redesigned) return
       requestTheme(THEME_NAME)
     }
-    apply()
 
     // ── themes: one stable host entry ──────────────────────────────────────
     // Hermes Atrium publishes a single theme name and re-registers it with the
@@ -4727,19 +3293,26 @@ export default {
     let liveFor = null
 
     // One stable host theme. Picking any other Hermes theme parks Atrium.
+    // Only leaving Atrium's own theme counts. The app repaints the theme it has
+    // whenever a plugin registers something, and before Atrium has asked for its
+    // own, that read as a pick and parked a fresh install for good.
     let themeObs = null
+    let oursOn = typeof document !== 'undefined' && isOurTheme(document.documentElement.dataset.hermesTheme || '')
     if (typeof MutationObserver === 'function' && typeof document !== 'undefined') {
       const onTheme = () => {
         const picked = document.documentElement.dataset.hermesTheme || ''
         if (!picked) return
         if (!isOurTheme(picked)) {
           ctx.storage.set('hermesTheme', picked)
+          if (!oursOn && !away) return
+          oursOn = false
           if (!away) { away = true; ctx.storage.set('away', true); clearSheet() }
           appearance.set('hermes')
           replyRefreshKey = ''
           renderReplyGround()
           return
         }
+        oursOn = true
         if (themeBase(picked) === THEME_NAME) {
           if (away) { wake(); appearance.set(look.get()) ; apply() }
         }
@@ -4753,7 +3326,6 @@ export default {
 
     // ── snippet cards: the medium for "small boxes I can copy" ──
     ensureSnippetStyle()
-    ensureMotionStyle()
     ctx.register({
       id: 'snippet',
       area: DIRECTIVE_AREA,
@@ -4765,6 +3337,14 @@ export default {
             onCopy: text => void navigator.clipboard?.writeText(text)
           })
       }
+    })
+
+    // The redesign keeps title bar slots mounted on every page, in Simple and
+    // Advanced mode alike; the status bar it can fold away.
+    ctx.register({
+      id: 'shell-mark',
+      area: 'titleBar.center',
+      render: () => jsx(ShellMark, { onShell: portal => reportShell(portal) })
     })
 
     // ── one quiet status-bar readout, so the mode is never a mystery ──
@@ -4878,6 +3458,7 @@ export default {
       // Only knobs the skin still has. A retired one (`chrome`, the old Chat pane
       // opacity) would otherwise ride along in the record and be written back.
       for (const key of Object.keys(out)) if (key !== 'light' && !(key in SKIN_DEFAULTS)) delete out[key]
+      if (hasRetiredEdit(raw)) out.edited = true
       // Gruvbox's surfaces move from the old green to gruvbox's own greys, one
       // key at a time, so a surface someone chose is left alone.
       if (which === 'gruvbox' && raw && typeof raw === 'object') {
@@ -4983,16 +3564,18 @@ export default {
       reportedMode = mode === 'light' || mode === 'dark' ? mode : null
       if (reportedMode) syncMode()
     }
-    // The shell, from the same chip. A change rebuilds the sheet without the
-    // other shell's rules (SHELL_PORTAL).
+    // The layout, from ShellMark or the chip. Classic pauses Atrium: what it painted goes,
+    // the theme and the snippet cards stay, and nothing is stored. The motion
+    // sheet goes in last, so its transitions win over the look's.
     function reportShell(portal) {
-      const next = portal === true || portal === false ? portal : null
-      if (next === SHELL_PORTAL) return
-      SHELL_PORTAL = next
-      repaint()
+      const next = portal === true
+      if (next === redesigned) return
+      redesigned = next
+      writeStyle('atr-pane-rail', next ? PANE_RAIL_CSS : '')
+      apply()
+      writeStyle('atr-motion-style', next ? MOTION_CSS : '')
     }
     registerLive()
-    repaint()
     // A reply panel is not solved while the window is hidden, so a plugin loaded
     // or a mode switched behind another window had none until something else
     // repainted. The solver is keyed, so this costs nothing when nothing moved.
@@ -5028,7 +3611,8 @@ export default {
       ensurePictureStyle()
       persist()
       registerLive()
-      apply()
+      repaint()
+      requestTheme(THEME_NAME) // your own pick, so it counts while paused too
       // A file for this look may have changed while another was on screen: the
       // poll only follows the visible one. Re-read it now, quietly, so the first
       // paint is the file's values and not a stale record.
@@ -5182,13 +3766,15 @@ export default {
       // record, for the same reason: this is the other half of the same upgrade.
       // A real picture (the one under the look's own picture key) still wins,
       // because a slot someone put their own photograph in is not untouched.
-      const untouched = isShippedDefaults(data, which)
+      // The file never holds `edited`, so the record answers for it.
+      const edited = hasRetiredEdit(data) || hasRetiredEdit(LOOK_SKINS[which])
+      const untouched = !edited && isShippedDefaults(data, which)
       const keepPicture = STORED_PICTURE[which] ? { image: LOOK_SKINS[which].image || skin.get().image } : {}
       const preset = presetSkin(which)
       const light = { ...preset.light, ...modeValues(data.light) }
       const next = untouched
         ? { ...preset, ...keepPicture, light }
-        : { ...preset, ...(patch.image ? {} : { image: LOOK_SKINS[which].image || skin.get().image }), ...patch, light }
+        : { ...preset, ...(patch.image ? {} : { image: LOOK_SKINS[which].image || skin.get().image }), ...patch, light, ...(edited ? { edited } : {}) }
       if (!switchTo || look.get() !== which) {
         // Startup, or a look that is not on screen: seed the record and leave
         // what is painted alone. A look that IS on screen at startup still gets
@@ -5448,7 +4034,7 @@ export default {
     // no session yet. A page such as Capabilities keeps the last chat's focus,
     // so it frosts as it always did. The marks are the plugin's own attributes
     // on <html>, which the sheet reads.
-    if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') try {
+    if (typeof document !== 'undefined') try {
       const root = document.documentElement
       let pageDead = false
       const focusAtom = typeof host !== 'undefined' ? host?.state?.focusedSessionId : null
@@ -5511,8 +4097,6 @@ export default {
         const focused = focusAtom?.get ? focusAtom.get() : undefined
         const stored = storedAtom?.get ? storedAtom.get() : null
         const draft = Boolean(focusAtom?.get) && !focused && !stored
-        // An empty session is not a fresh draft: the intro is not shown, so
-        // the draft layout must not apply. It only loses the chat mark.
         const empty = Boolean(focused) && emptySessions.has(focused)
         const wasChat = root.dataset.atrChat === '1'
         const chat = !draft && !empty
@@ -5520,11 +4104,6 @@ export default {
           if (root.dataset.atrChat !== '1') root.dataset.atrChat = '1'
         } else {
           delete root.dataset.atrChat
-        }
-        if (draft) {
-          if (root.dataset.atrDraft !== '1') root.dataset.atrDraft = '1'
-        } else {
-          delete root.dataset.atrDraft
         }
         // The chat layer only paints in a conversation, so the panel tone it
         // was solved against changes with the mark.
@@ -5535,152 +4114,11 @@ export default {
       const storedUnsub = storedAtom?.subscribe?.(syncChatMark)
       syncChatMark()
 
-      let pageQueued = false
-      // The sheet matched 13 things with :has(). Scrolling mounts rows, and each
-      // mount made Blink re-evaluate those over a large subtree (40ms per row
-      // insert). The plugin marks the handful of elements once; the CSS matches
-      // an attribute instead.
-      // The sidebar's strip is the one whose tablist holds the Sessions tab. The
-      // surface colour is not enough to find it: every zone header (the
-      // workspace tabs, Files, Terminal) is painted with the sidebar surface,
-      // and marking them all hid their Restore buttons and took the workspace
-      // tabs out of their own look.
-      const markStrips = () => {
-        const want = new Map()
-        document.querySelectorAll("[role='tablist']").forEach(tl => {
-          const p = tl.parentElement
-          if (!p || !tl.querySelector(":scope > [data-tree-tab='sessions']")) return
-          // Sessions | Bots, and Bots' own Scheduled jobs when it is open: the
-          // switch carries two or three halts. More falls back to plain tabs.
-          const n = [...tl.children].filter(c => c.getAttribute('data-slot') === 'pane-tab').length
-          want.set(p, n === 2 || n === 3 ? String(n) : '')
-        })
-        document.querySelectorAll('[data-atr-strip]').forEach(el => {
-          if (!want.has(el)) { el.removeAttribute('data-atr-strip'); el.removeAttribute('data-atr-switch') }
-        })
-        want.forEach((n, el) => {
-          if (!el.hasAttribute('data-atr-strip')) el.setAttribute('data-atr-strip', '')
-          if (n && el.getAttribute('data-atr-switch') !== n) el.setAttribute('data-atr-switch', n)
-          else if (!n && el.hasAttribute('data-atr-switch')) el.removeAttribute('data-atr-switch')
-        })
-      }
-
-      // one-time marks, so nothing has to be discovered by :has() again
-      const flag = (el, name, on) => { if (!el) return; if (on) { if (!el.hasAttribute(name)) el.setAttribute(name, '') } else if (el.hasAttribute(name)) el.removeAttribute(name) }
-      const sweep = (name, found) => {
-        document.querySelectorAll('[' + name + ']').forEach(el => { if (!found.has(el)) el.removeAttribute(name) })
-        found.forEach(el => flag(el, name, true))
-      }
-
-      // A zone that paints nothing of its own. The chat grades its text with
-      // the reply panels, the sessions column paints its cards and the terminal
-      // paints xterm's canvas; every other pane (a plugin route, the Bots
-      // roster, a file preview) draws no ground at all, so its headings, rows
-      // and code sat straight on the wallpaper. Those get the page material,
-      // on the zone's body box so the tab strip above it stays clear.
-      //
-      // The clearing half is not optional. A zone's body box outlives its
-      // contents: it is the same element when you tab from Security back to the
-      // chat. Marking only the page case left the fill behind on every body a
-      // page had ever used, so after one visit the chat wore a card too. Keep
-      // the set of bodies this pass marked and clear everything else.
-      const markPageZones = () => {
-        const marked = new Set()
-        document.querySelectorAll('[data-tree-group]').forEach(zone => {
-          const page = marksPageGround(zone)
-          flag(zone, 'data-atr-page', page)
-          if (!page) return
-          const body = pageBodyOf(zone)
-          if (body) { flag(body, 'data-atr-pagebody', true); marked.add(body) }
-        })
-        document.querySelectorAll('[data-atr-pagebody]').forEach(el => { if (!marked.has(el)) el.removeAttribute('data-atr-pagebody') })
-      }
-
-      const markHas = () => {
-        markPageZones()
-        const grid = document.querySelector("[class*='grid-cols-[13rem_minmax(0,1fr)]']")
-        flag(document.documentElement, 'data-atr-settings', !!grid)
-        const boxes = new Set()
-        if (grid) for (let p = grid.parentElement, d = 0; p && d < 2; p = p.parentElement, d++) if (p.matches('div.rounded-xl')) boxes.add(p)
-        sweep('data-atr-setbox', boxes)
-      }
-      const schedulePage = () => {
-        if (pageQueued) return
-        pageQueued = true
-        requestAnimationFrame(() => { pageQueued = false; if (pageDead) return; markStrips(); markHas() })
-      }
-      const pageObs = new MutationObserver(schedulePage)
-      // What these marks measure. The tab strips, the sidebar rows and the
-      // settings grid were the original three, and they missed the case that
-      // mattered: a zone's body box is a SIBLING of its `[data-panel-header]`,
-      // not a descendant, so swapping the body's contents (a plugin page out,
-      // the chat in on New session) mutated nothing being watched. The mark
-      // then stayed on the zone until some unrelated sweep happened to run,
-      // which is why the fill sometimes lingered for one try and cleared on
-      // the next.
-      //
-      // Watching the body is cheap in the way that matters: it is one node per
-      // zone, and it is NOT the transcript's subtree, so streaming a reply
-      // still costs nothing here (the body's own children are the pane hosts,
-      // which do not change per token). The transcript keeps its separate
-      // rescan hook on a session switch.
-      const PAGE_TARGETS = [
-        '[data-panel-header]',
-        '[data-zone-body]',
-        "[data-slot='sidebar-content']",
-        "[class*='grid-cols-[13rem_minmax(0,1fr)]']"
-      ]
-      // How many zones the observer set currently covers. Declared before the
-      // attach function because that function writes it; a `let` below its own
-      // writer is a TDZ trap for the next edit.
-      let attachedZones = -1
-      const attachPageObs = () => {
-        const targets = PAGE_TARGETS.flatMap(sel => [...document.querySelectorAll(sel)])
-        pageObs.disconnect()
-        // none mounted yet: watch nothing, and let the next re-scan attach
-        for (const target of targets) {
-          pageObs.observe(target, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-selected', 'data-state', 'hidden'] })
-        }
-        attachedZones = document.querySelectorAll('[data-zone-body]').length
-      }
-      // Opening a preview SPLITS a new zone into the tree, and nothing above
-      // re-attaches the observer for it: the split's children are a level the
-      // page observer never saw. A zone that is never observed is a zone whose
-      // mark can only change on an unrelated sweep, which is the same class of
-      // staleness as the body swap (and the same "press it again" symptom).
-      //
-      // So watch the tree's own structure and re-attach when the ZONE COUNT
-      // changes. The count is what matters: a split/merge/resize fires this
-      // often, and re-attaching on all of them would put the whole set of
-      // targets back together many times a second while a sash is dragged.
-      const structureObs = new MutationObserver(() => {
-        if (pageDead) return
-        if (document.querySelectorAll('[data-zone-body]').length === attachedZones) return
-        attachPageObs()
-        schedulePage()
-      })
-      const attachStructureObs = () => {
-        structureObs.disconnect()
-        const tree = document.querySelector('[data-tree-split]')?.parentElement || document.querySelector('[data-tree-group]')?.parentElement
-        if (tree) structureObs.observe(tree, { childList: true, subtree: true })
-      }
-      attachPageObs()
-      attachStructureObs()
-      rescanHooks.push(() => { attachPageObs(); attachStructureObs(); schedulePage() })
-      window.addEventListener('resize', schedulePage)
-      markStrips()
-      markHas()
       ctx.onDispose?.(() => {
         pageDead = true
         try { focusUnsub?.() } catch {}
         try { storedUnsub?.() } catch {}
-        document.querySelectorAll('[data-atr-strip]').forEach(el => { el.removeAttribute('data-atr-strip'); el.removeAttribute('data-atr-switch') })
-        for (const a of ['data-atr-settings', 'data-atr-setbox', 'data-atr-page', 'data-atr-pagebody']) document.querySelectorAll('[' + a + ']').forEach(el => el.removeAttribute(a))
-        pageObs.disconnect()
-        structureObs.disconnect()
-        window.removeEventListener('resize', schedulePage)
         delete root.dataset.atrChat
-        delete root.dataset.atrDraft
       })
     } catch (err) {
       console.error('[hermes-atrium] page state failed: ' + (err && err.stack || err))
@@ -5696,7 +4134,7 @@ export default {
     // with the control so the dependency reads at a glance.
     const SkinRow = (label, control, opts = {}) =>
       jsxs('div', {
-        className: 'flex items-center justify-between gap-3 py-1' + (opts.className ? ` ${opts.className}` : ''),
+        className: 'flex items-center justify-between gap-3 py-1',
         style: opts.indent ? { paddingInlineStart: '1.25rem' } : undefined,
         children: [
           jsxs('span', {
@@ -5903,7 +4341,6 @@ export default {
       const cfg = skinValues(useValue(skin), useValue(uiMode))
       return jsxs('div', { className: 'flex flex-col gap-0.5', children: [
         ModeNote('Opacities'),
-        SkinSlider(cfg, 'sidebar', { className: 'atr-classic-only', note: 'The column behind the sidebar\u2019s cards. Shared by light and dark.' }),
         ...['card', 'bubble', 'page', 'rail'].map(key => SkinSlider(cfg, key))
       ] })
     }
@@ -5951,13 +4388,13 @@ export default {
       title: 'Hermes Atrium',
       icon: 'atrium',
       render: function HermesAtriumSettings() {
+        const paused = !usePortalShell()
         useValue(appearanceAssets)
         const activeSkin = useValue(skin)
         const selectedLook = useValue(appearance)
         const isBackdrop = useValue(backdropOn)
         const isChrome = useValue(chromeOn)
         const isReplyGround = useValue(replyGround)
-        const isMargins = useValue(margins)
         const isMotion = useValue(motion)
         const focusNow = useValue(focusSetting)
         const lookNow = useValue(look)
@@ -5994,7 +4431,7 @@ export default {
                     + 'photo of your own: the sidebar, cards and composer turn into tinted glass, and every reply '
                     + 'sits on a panel that keeps the text easy to read.'
                 }),
-                jsx('p', { className: 'mt-2 text-[0.75rem] text-(--ui-text-tertiary)', children: `Now: ${status}` })
+                paused ? null : jsx('p', { className: 'mt-2 text-[0.75rem] text-(--ui-text-tertiary)', children: `Now: ${status}` })
               ]
             })
           ]
@@ -6016,12 +4453,12 @@ export default {
               ]
             }, item.id))
           }),
-          selectedLook === 'hermes' ? jsx('p', { className: 'text-sm text-muted-foreground', children: 'Hermes appearance is active. Choose a look above to resume Hermes Atrium styling.' }) : null,
-          selectedLook !== 'hermes' ? jsx(ToggleRow, {
+          !paused && selectedLook === 'hermes' ? jsx('p', { className: 'text-sm text-muted-foreground', children: 'Hermes appearance is active. Choose a look above to resume Hermes Atrium styling.' }) : null,
+          !paused && selectedLook !== 'hermes' ? jsx(ToggleRow, {
             checked: isBackdrop, label: 'Background', description: 'Show the painting or picture behind the app. Off keeps the colours and Hermes Atrium styling.',
             onChange: on => { backdropOn.set(on); persist(); repaint() }
           }) : null,
-          selectedLook !== 'hermes' ? jsx(ToggleRow, {
+          !paused && selectedLook !== 'hermes' ? jsx(ToggleRow, {
             checked: isChrome,
             description: 'Atrium’s glass panels, cards, colours and type. Off keeps Hermes’s own look and only the picture you chose.',
             label: 'Hermes Atrium styling',
@@ -6032,6 +4469,14 @@ export default {
             }
           }) : null
         ])
+
+        if (paused) {
+          return jsxs('div', { children: [
+            header,
+            jsx('p', { role: 'note', className: 'mb-4 text-sm text-foreground', children: 'Atrium is paused, because it needs the redesigned interface. Turn it on under Settings, Appearance, Redesigned interface, and your picture and settings come back as you left them. Until then a look only sets the theme colours.' }),
+            lookSection
+          ] })
+        }
 
         // The same editor for every look, because every look is the same
         // thing: a saved skin. Every control below edits whichever look is
@@ -6086,17 +4531,6 @@ export default {
           selectedLook !== 'hermes' ? SkinRow('Reading focus',
             jsx('div', { className: 'flex gap-1', role: 'group', 'aria-label': 'Reading focus', children: READING_FOCUS_LEVELS.map(focusButton) }),
             { note: FOCUS_NOTES[focusNow] || FOCUS_NOTES[READING_FOCUS_DEFAULT] }) : null,
-          // Classic layout only: Hermes 1.0 has its own Reading width in Appearance.
-          jsx('div', { className: 'atr-classic-only', children: jsx(ToggleRow, {
-            checked: isMargins,
-            description: 'A narrower reading column with wide margins, lined up with the message box.',
-            label: 'Spacious margins',
-            onChange: on => {
-              margins.set(on)
-              persist()
-              applyMarginsAndMark(on)
-            }
-          }) }),
           jsx(ToggleRow, {
             checked: isMotion,
             description: 'Short fades and slides on menus, the history list, the composer, and message actions. Off makes every interaction instant. Also follows your system’s reduced-motion setting.',
@@ -6119,9 +4553,7 @@ export default {
       themeObs?.disconnect()
       clearInterval(configTimer)
       iconStyle?.remove()
-      if (typeof document !== 'undefined') { document.getElementById('atr-snippet-style')?.remove(); document.getElementById('atr-motion-style')?.remove() }
-      colObs?.disconnect()
-      if (typeof document !== 'undefined') unfitColumn()
+      if (typeof document !== 'undefined') { document.getElementById('atr-snippet-style')?.remove(); document.getElementById('atr-motion-style')?.remove(); document.getElementById('atr-pane-rail')?.remove() }
       clearSheet()
       try { panelUnsub?.() } catch {}
       document.getElementById('atr-reply-ground')?.remove()
@@ -6129,12 +4561,9 @@ export default {
       document.getElementById(REPLY_PROBE_ID)?.remove()
       pictureReady = () => {}
       focusPictureReady = () => {}
-      unpinWordmark()
-      if (typeof window !== 'undefined') window.removeEventListener?.('resize', onResize)
       if (typeof document !== 'undefined' && document.documentElement) {
         document.documentElement.style.removeProperty('--atr-sun')
         if (document.documentElement.dataset) {
-          delete document.documentElement.dataset.atrMargins
           delete document.documentElement.dataset.atrMotion
         }
         document.removeEventListener?.('scroll', onAnyScroll, { capture: true })

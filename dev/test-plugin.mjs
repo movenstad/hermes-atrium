@@ -16,7 +16,10 @@
 //     theme file, and does not leak into another slot;
 //   - Reset returns a slot to its own preset, and an upload under the picture
 //     key is cleared rather than winning on the next read;
-//   - an install from the previous build adopts the presets but keeps real edits.
+//   - an install from the previous build adopts the presets but keeps real edits;
+//   - the classic layout pauses the plugin without storing anything, and the
+//     redesigned one brings the same look back;
+//   - the source neither searches nor observes the app's page.
 import { chromium } from 'playwright-core'
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -61,10 +64,10 @@ const el = (tag) => (props) => {
 export const Button = el('button'), ToggleRow = el('div'), Codicon = el('span'), ListRow = el('div'),
   SegmentedControl = el('div'), Select = el('div'), SelectContent = el('div'), SelectItem = el('div'),
   SelectTrigger = el('div'), SelectValue = el('span')
-export const requestTheme = () => {}, setAccentOverride = () => {}
+export const requestTheme = name => { (window.__themeRequests ||= []).push(name) }, setAccentOverride = () => {}
 // The app's theme hook: undefined until a test says which mode the app is in.
 export const useTheme = () => ({ resolvedMode: window.__resolvedMode })
-// Which layout the app draws: undefined, as on a host without the hook, until a test says.
+// Which layout the app draws. open() sets it.
 export const usePortalShell = () => window.__portal
 `
 
@@ -125,8 +128,11 @@ html, body { margin: 0; height: 100%; }
 <script type="module">
 import plugin from '/plugin.js'
 const PREFIX = 'hermes.plugin.hermes-atrium.'
-const files = new Map()
+// A test can leave theme files on this fake disk for the next load.
+const files = new Map(JSON.parse(sessionStorage.getItem('files') || '[]'))
 window.__bridge = { calls: [], files }
+// The theme the app painted at boot, before any plugin loaded.
+if (sessionStorage.getItem('bootTheme')) document.documentElement.dataset.hermesTheme = sessionStorage.getItem('bootTheme')
 window.hermesDesktop = {
   desktopPluginsRoot: async () => '/fake/home/.hermes/desktop-plugins',
   readDir: async (dir) => {
@@ -199,9 +205,19 @@ async function main() {
   const logs = []
   view.on('console', m => logs.push(`[${m.type()}] ${m.text()}`))
   view.on('pageerror', e => logs.push(`[pageerror] ${e.message}`))
-  const open = async (url = '/index.html') => {
-    await view.goto(`${origin}${url}?v=${Date.now()}`)
+  // What the app does with its layout: marks the page and mounts the title bar
+  // slot, whose entry reports the layout to the plugin.
+  const appShell = portal => view.evaluate(on => {
+    if (on) document.documentElement.dataset.shell = 'portal'
+    else delete document.documentElement.dataset.shell
+    window.__portal = on
+    window.__contribs.find(c => c.area === 'titleBar.center').render()
+  }, portal)
+  // The redesigned layout unless a test asks for none, a window that never reports.
+  const open = async ({ report = true } = {}) => {
+    await view.goto(`${origin}/index.html?v=${Date.now()}`)
     await view.waitForFunction(() => window.__registered === true, null, { timeout: 20000 }).catch(() => {})
+    if (report) await appShell(true)
     await view.waitForTimeout(1200)
   }
   const setLook = look => view.evaluate(l => localStorage.setItem('hermes.plugin.hermes-atrium.look', JSON.stringify(l)), look)
@@ -585,7 +601,7 @@ async function main() {
   check('an empty-chat contribution is registered', (await emptyMark()) === 1)
   check('an empty session is not sharp at once', (await chatMark()) === '1')
   await view.waitForTimeout(700)
-  check('an empty session keeps the picture sharp', (await chatMark()) === '' && !(await view.evaluate(() => 'atrDraft' in document.documentElement.dataset)))
+  check('an empty session keeps the picture sharp', (await chatMark()) === '')
   await view.evaluate(() => window.__effects.forEach(off => off()))
   check('the first message brings the chat layer back', (await chatMark()) === '1')
   await emptyMark()
@@ -711,12 +727,9 @@ async function main() {
   // A side panel opened on a narrow window belongs to the app: the pointer
   // leaving it must not close it. It still masks the chat behind it.
   await view.setViewportSize({ width: 600, height: 800 })
-  for (const [layout, portal] of [['classic', false], ['redesigned', true]]) {
+  {
     await open()
-    await view.evaluate(on => {
-      if (on) document.documentElement.dataset.shell = 'portal'
-      window.__portal = on
-      window.__contribs.find(c => c.area === 'statusBar.right').render()
+    await view.evaluate(() => {
       window.__paneEvents = []
       window.addEventListener('hermes:pane-toggle-reveal', e => window.__paneEvents.push(e.detail))
       const host = document.createElement('style')
@@ -726,7 +739,7 @@ async function main() {
       panel.className = 'narrow-panel'
       panel.dataset.narrowOverlay = 'sessions'
       document.body.appendChild(panel)
-    }, portal)
+    })
     await view.mouse.move(100, 400)
     await view.mouse.move(500, 400, { steps: 5 })
     await view.waitForTimeout(500)
@@ -734,8 +747,8 @@ async function main() {
       events: window.__paneEvents,
       ground: getComputedStyle(document.querySelector('[data-narrow-overlay]')).backgroundColor
     }))
-    check(`${layout}: a narrow side panel stays open when the pointer leaves it`, panel.events.length === 0, JSON.stringify(panel.events))
-    check(`${layout}: a narrow side panel keeps a solid ground`, /^rgb\(/.test(panel.ground), panel.ground)
+    check('a narrow side panel stays open when the pointer leaves it', panel.events.length === 0, JSON.stringify(panel.events))
+    check('a narrow side panel keeps a solid ground', /^rgb\(/.test(panel.ground), panel.ground)
   }
   await view.setViewportSize(WINDOW)
 
@@ -761,9 +774,6 @@ async function main() {
     await open()
     const painted = await view.evaluate(css => {
       const root = document.documentElement
-      root.dataset.shell = 'portal'
-      window.__portal = true
-      window.__contribs.find(c => c.area === 'statusBar.right').render()
       const style = document.createElement('style')
       style.textContent = css
       document.head.prepend(style)
@@ -791,6 +801,120 @@ async function main() {
       check(`Hermes ${host}: Window Glass (${area}) keeps Atrium's panels`, !lost.length, lost.map(k => `${k}: ${painted[area][k] || 'nothing'}`).join(' | '))
     }
   }
+
+  // ── the classic layout pauses Atrium ─────────────────────────────────────
+  const painted = () => view.evaluate(() => Object.fromEntries([...document.querySelectorAll('style[id^=atr-]')].map(s => [s.id, s.textContent])))
+  const stored = () => view.evaluate(() => JSON.stringify(Object.entries(localStorage).sort()))
+  const themeAsks = () => view.evaluate(() => (window.__themeRequests || []).length)
+  const KEPT = 'atr-icon-style atr-snippet-style'
+  const ids = sheets => Object.keys(sheets).sort().join(' ')
+  await view.evaluate(() => {
+    localStorage.clear()
+    localStorage.setItem('hermes.plugin.hermes-atrium.look', JSON.stringify('custom2'))
+    localStorage.setItem('hermes.plugin.hermes-atrium.margins', 'true')
+  })
+  await open({ report: false })
+  check('nothing is painted before the layout is known', ids(await painted()) === KEPT && (await themeAsks()) === 0, ids(await painted()))
+  check('the retired margins key is removed', (await readRecord('margins')) === null)
+  await appShell(true)
+  await view.waitForTimeout(400)
+  const before = await painted()
+  check('the redesigned layout is painted once it reports', Object.keys(before).length === 8 && (await themeAsks()) > 0, ids(before))
+  const asksBefore = await themeAsks()
+  const storedBefore = await stored()
+  await appShell(false)
+  await view.waitForTimeout(400)
+  check('the classic layout keeps only the card and icon styles', ids(await painted()) === KEPT, ids(await painted()))
+  check('pausing stores nothing and asks for no theme', (await stored()) === storedBefore && (await themeAsks()) === asksBefore)
+  await appMode('light')
+  await appMode('dark')
+  check('a mode switch paints nothing while paused', ids(await painted()) === KEPT, ids(await painted()))
+  await view.evaluate(() => window.__mountSettings())
+  const pausedPage = await view.evaluate(() => {
+    const root = document.getElementById('atrium-settings')
+    return { note: root.querySelector('[role=note]')?.textContent || '', tiles: root.querySelectorAll('[aria-label="Hermes Atrium looks"] button').length,
+      others: root.querySelectorAll('input').length + root.querySelectorAll('button').length, switches: root.querySelectorAll('[label]').length }
+  })
+  check('the paused settings page says why and keeps only the gallery',
+    pausedPage.note.includes('Settings, Appearance, Redesigned interface') && pausedPage.tiles === 4 && pausedPage.others === 4 && pausedPage.switches === 0, JSON.stringify(pausedPage))
+  await view.evaluate(() => document.querySelector('#atrium-settings [aria-label="Custom 3"]').click())
+  await view.waitForTimeout(300)
+  check('a look picked while paused sets the theme and paints nothing', ids(await painted()) === KEPT && (await themeAsks()) === asksBefore + 1
+    && await view.evaluate(() => window.__contribs.filter(c => c.area === 'themes').at(-1).data.darkColors.background === 'rgba(13, 17, 23, 0.88)'))
+  await view.evaluate(() => document.querySelector('#atrium-settings [aria-label="Custom 2"]').click())
+  await appShell(true)
+  await view.waitForTimeout(400)
+  const after = await painted()
+  check('the redesigned layout brings the same look back without a reload', Object.keys(before).every(id => after[id] === before[id]) && ids(after) === ids(before),
+    Object.keys(before).filter(id => after[id] !== before[id]).join(' '))
+
+  // Settings covers the title bar in the classic layout, so nothing reports from
+  // there while the switch is flipped. The status bar stays, and its chip does.
+  await view.evaluate(() => { window.__portal = false; window.__contribs.find(c => c.area === 'statusBar.right').render() })
+  await view.waitForTimeout(300)
+  check('switching to classic from Settings pauses at once', ids(await painted()) === KEPT, ids(await painted()))
+
+  // Hermes repaints its own theme whenever a plugin registers something. Until
+  // Atrium's theme has been on, that is not the user picking another one.
+  const hermesPaints = async name => {
+    await view.evaluate(n => { document.documentElement.dataset.hermesTheme = n }, name)
+    await view.waitForTimeout(200)
+  }
+  for (const [when, classic] of [['before the first report', false], ['in the classic layout', true]]) {
+    await view.evaluate(() => { localStorage.clear(); sessionStorage.setItem('bootTheme', 'nous') })
+    await open({ report: false })
+    if (classic) await appShell(false)
+    await hermesPaints('nous')
+    await hermesPaints('nous')
+    await appShell(true)
+    await view.waitForTimeout(400)
+    check(`a fresh install starts after Hermes repaints its theme ${when}`,
+      (await themeAsks()) > 0 && 'atr-chrome-base' in await painted() && (await readRecord('away')) !== true, `asks ${await themeAsks()}, away ${await readRecord('away')}`)
+  }
+  await hermesPaints('hermes-atrium')
+  await appShell(false)
+  await hermesPaints('ember')
+  await appShell(true)
+  await view.waitForTimeout(300)
+  check('another theme picked while paused still parks Atrium', (await readRecord('away')) === true && !('atr-chrome-base' in await painted()))
+  await view.evaluate(() => { localStorage.clear(); sessionStorage.clear() })
+
+  // The Sidebar column knob is retired. A slot where it was the only edit is
+  // still the user's: neither its record nor its theme file, both of which lose
+  // the key when they are written, may be taken for untouched on a later start.
+  const sidebarOnly = { ...prevDefault, sidebar: 0.5 }
+  const themeFile = '/fake/home/.hermes/hermes-atrium-theme-2.json'
+  await view.evaluate(([record, file]) => {
+    localStorage.setItem('hermes.plugin.hermes-atrium.skin2', JSON.stringify(record))
+    sessionStorage.setItem('files', JSON.stringify([[file, JSON.stringify(record)]]))
+  }, [sidebarOnly, themeFile])
+  logs.length = 0
+  await open()
+  const oldFile = await readRecord('skin2')
+  check('an old theme file with the retired key loads without a warning', oldFile?.ground === '#16261e' && !logs.some(l => /^\[(warning|error)\] \[hermes-atrium\]/.test(l)), logs.filter(l => l.includes('[hermes-atrium]')).join(' | '))
+  check('the retired sidebar value is dropped from the record', oldFile && !('sidebar' in oldFile), JSON.stringify(oldFile))
+  await view.evaluate(([record, file]) => {
+    const { sidebar, ...rest } = record
+    sessionStorage.setItem('files', JSON.stringify([[file, JSON.stringify(rest)]]))
+  }, [sidebarOnly, themeFile])
+  await open()
+  check('a look whose only edit was the sidebar column stays yours', (await readRecord('skin2'))?.ground === '#16261e', (await readRecord('skin2'))?.ground)
+  await view.evaluate(() => sessionStorage.clear())
+  await open()
+  check('it stays yours without a theme file too', (await readRecord('skin2'))?.ground === '#16261e', (await readRecord('skin2'))?.ground)
+
+  // The catalog refuses code that searches or observes the app's page. Optional
+  // calls are read as plain ones, so a disguised form counts the same. Two uses
+  // are allowed: the scroll listener's check for the chat, and the theme
+  // observer (#22 replaces it).
+  const source = (await fs.readFile(path.join(dir, 'plugin.js'), 'utf8')).replace(/^\s*\/\/.*$/gm, '').replace(/\?\.(?=[(\[])/g, '').replaceAll('?.', '.')
+  const reads = source.split('\n').filter(l => /querySelector|getElementsBy|elements?FromPoint|createTreeWalker|\.evaluate\(|\.closest\(|\.matches\(|parentElement|activeElement|\.children\b|\bnew \w*Observer|\.observe\(/.test(l)).map(l => l.trim())
+  const allowed = [
+    "if (target.nodeType === 1 && target.closest('[data-chat-surface]')) return",
+    'themeObs = new MutationObserver(onTheme)',
+    "themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-hermes-theme'] })"
+  ]
+  check('the source neither searches nor observes the app\'s page', reads.join('\n') === allowed.join('\n'), reads.filter(l => !allowed.includes(l)).join(' | ').slice(0, 300))
 
   // Screenshots from clean storage, for a human eye. The page is http and the
   // sheet names file:// urls, so those are pointed at the server for the shot

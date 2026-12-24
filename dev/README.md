@@ -61,7 +61,10 @@ gives code blocks their own ground, the gallery names and previews the right
 look, a knob move persists the marker and the palette to the record and the
 theme file without leaking into another slot, Reset returns a slot to its own
 preset and clears an uploaded picture key, and an install from the previous
-build adopts the presets while keeping real edits.
+build adopts the presets while keeping real edits. It runs in the redesigned
+layout, and checks that the classic one pauses the plugin and that switching back
+restores the look. It also reads the source for code that searches or observes
+the app's page.
 
 The stubs matter. The SDK ones must return real DOM nodes: a stub returning
 `null` or a plain object renders an empty tree, and every control assertion then
