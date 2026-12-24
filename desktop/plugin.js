@@ -39,16 +39,11 @@
  *   §8  PLUGIN REGISTRATION (register: settings, theme, timers)
  */
 
-import { atom, Button, Codicon, host, requestTheme, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, ToggleRow, usePortalShell, useTheme, useValue } from '@hermes/plugin-sdk'
+import { atom, Button, CHAT_EMPTY_AREA, Codicon, host, requestTheme, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SIDEBAR_NAV_AREA, STATUSBAR_AREAS, THEMES_AREA, TITLEBAR_AREAS, ToggleRow, TRANSCRIPT_DIRECTIVE_AREA, usePortalShell, useTheme, useValue } from '@hermes/plugin-sdk'
 import { useEffect } from 'react'
 import { jsx, jsxs } from 'react/jsx-runtime'
 
 // ══ §1 SETUP, SKIN, PAINTING & MATERIALS ═══════════════════════════════════
-
-const THEMES_AREA = 'themes'
-const DIRECTIVE_AREA = 'transcript.directives'
-// Mounted by Hermes while a session's transcript is empty (see the chat mark in §8).
-const CHAT_EMPTY_AREA = 'chat.empty'
 
 // Stored key strings are permanent: users have data under them. Each look has
 // its own record, so every look keeps an independent picture and palette.
@@ -2868,14 +2863,6 @@ function SnippetCard({ attrs, onCopy }) {
 
   const body = [title, value, note, source].filter(Boolean).join(' — ')
 
-  const copy = event => {
-    onCopy(body)
-    // a check for a beat, without React state
-    const btn = event.currentTarget
-    btn.setAttribute('data-done', '')
-    setTimeout(() => btn.removeAttribute('data-done'), 1200)
-  }
-
   return jsxs('div', {
     className: 'atr-snip',
     'data-tone': accent ? 'accent' : 'plain',
@@ -2890,7 +2877,7 @@ function SnippetCard({ attrs, onCopy }) {
               jsx('button', {
                 'aria-label': 'Copy',
                 className: 'atr-snip-act',
-                onClick: copy,
+                onClick: event => onCopy(body, event.currentTarget),
                 title: 'Copy',
                 type: 'button',
                 children: [
@@ -3018,28 +3005,45 @@ export default {
     // Keep this list in step with TRANSPARENT_WINDOWS in Hermes's main.tsx.
     if (isTransparentHermesWindow()) return
 
+    // A plugin is a guest: leave the host as we found it when it unloads. Hermes
+    // takes back what came through ctx, this takes back the rest. It is registered
+    // before the first style goes in, so a load that throws partway is cleaned up
+    // too, which is why it may only name what exists by this line. Work that was
+    // waiting on a file or the clipboard checks atrDisposed: ctx no longer cleans
+    // up what is taken out after a stop.
+    let atrDisposed = false
+    ctx.onDispose(() => {
+      atrDisposed = true
+      clearSheet()
+      for (const id of ['atr-icon-style', 'atr-snippet-style', 'atr-motion-style', 'atr-pane-rail', 'atr-reply-ground', STAGE_VEIL_ID, REPLY_PROBE_ID]) document.getElementById(id)?.remove()
+      pictureReady = () => {}
+      focusPictureReady = () => {}
+      const root = document.documentElement
+      root.style.removeProperty('--atr-sun')
+      for (const name of ['data-atr-motion', 'data-atr-chat', 'data-atr-scrolling']) root.removeAttribute(name)
+    })
+
     const stored = key => ctx.storage.get(key, undefined)
 
     // Give back the space earlier builds took (see RETIRED_KEYS). The old ids
     // are outside ctx.storage's scope, so their keys are removed by full name.
-    for (const key of RETIRED_KEYS) { try { ctx.storage.remove?.(key) } catch {} }
+    for (const key of RETIRED_KEYS) { try { ctx.storage.remove(key) } catch {} }
     try {
       const area = typeof window !== 'undefined' ? window.localStorage : null
       if (area) for (const id of LEGACY_STORE_IDS) for (const key of LEGACY_STORE_KEYS) area.removeItem(`hermes.plugin.${id}.${key}`)
     } catch { /* storage unavailable: nothing to give back */ }
 
     // the rail glyph (see "The Atrium mark")
-    let iconStyle = null
     if (typeof document !== 'undefined' && document.head) {
       document.getElementById('atr-icon-style')?.remove()
-      iconStyle = document.createElement('style')
+      const iconStyle = document.createElement('style')
       iconStyle.id = 'atr-icon-style'
       iconStyle.textContent = ATRIUM_ICON_CSS
       document.head.appendChild(iconStyle)
     }
 
-    // Our own leftovers from an instance that died before registering its
-    // disposer: a stale canvas or starfield is a full-screen layer at z-index
+    // Leftovers from an older build that died before registering its disposer: a
+    // stale canvas or starfield is a full-screen layer at z-index
     // -1, so it would sit on top of the sheet.
     for (const staleId of ['atr-gl-sky', 'atr-gl-sky-style', 'atr-aurora-stars', ...SHEET_IDS]) {
       let stale = document.getElementById(staleId)
@@ -3125,12 +3129,11 @@ export default {
     // dials, so choosing another level gives the dials back as you left them.
     const syncPanel = () => { panel = { ...panelSettings.get(), ...(focusLevel().solid ? { solid: 1, max: 1 } : {}) } }
     syncPanel()
-    let panelUnsub = null
     // Keep the local `panel` copy in step without touching render state from the
     // callback: the subscription may fire synchronously at registration, before
     // the render-scoped `let`s exist. The settings handlers and the refresh key
     // (which serialises panelSettings) do the repaint.
-    try { panelUnsub = panelSettings.subscribe?.(() => syncPanel()) } catch {}
+    ctx.onDispose(panelSettings.subscribe(() => syncPanel()))
     const motion = atom(stored(STORE_KEYS.motion) !== false)
 
     const persist = () => {
@@ -3156,28 +3159,22 @@ export default {
     // [motion:history]). The transcript is excluded: it writes scrollTop every
     // frame while a reply streams, and treating that as a gesture would hold
     // the flag for the whole turn.
-    let scrollIdleTimer = 0
+    let stopScrollWait = () => {}
     const onAnyScroll = event => {
       const target = event?.target
-      if (target?.nodeType === 1 && target.closest?.('[data-chat-surface]')) return
+      if (target?.nodeType === 1 && target.closest('[data-chat-surface]')) return
       const root = document.documentElement
       if (root && !root.hasAttribute('data-atr-scrolling')) root.setAttribute('data-atr-scrolling', '')
-      if (scrollIdleTimer) clearTimeout(scrollIdleTimer)
-      scrollIdleTimer = setTimeout(() => {
-        scrollIdleTimer = 0
-        document.documentElement?.removeAttribute?.('data-atr-scrolling')
-      }, 150)
+      stopScrollWait()
+      stopScrollWait = ctx.setTimeout(() => root.removeAttribute('data-atr-scrolling'), 150)
     }
-    if (typeof document !== 'undefined') {
-      document.addEventListener?.('scroll', onAnyScroll, { capture: true, passive: true })
-    }
+    ctx.addEventListener(document, 'scroll', onAnyScroll, { capture: true, passive: true })
 
     applyMotion(motion.get())
 
     // The look is one still picture and one palette, so "now" is simply now;
     // there is no held moment, no sun position and no clock to follow.
     const nowAt = () => new Date()
-    let atrDisposed = false
     let replyRefreshKey = ''
     let replyPictureVersion = 0
 
@@ -3300,16 +3297,19 @@ export default {
 
     // ── snippet cards: the medium for "small boxes I can copy" ──
     ensureSnippetStyle()
+    const copySnippet = async (text, button) => {
+      if (!(await ctx.os.writeClipboard(text)) || atrDisposed) return
+      // a check for a beat, without React state
+      button.setAttribute('data-done', '')
+      ctx.setTimeout(() => button.removeAttribute('data-done'), 1200)
+    }
     ctx.register({
       id: 'snippet',
-      area: DIRECTIVE_AREA,
+      area: TRANSCRIPT_DIRECTIVE_AREA,
       data: {
         name: 'snippet',
         render: ({ attrs }) =>
-          jsx(SnippetCard, {
-            attrs,
-            onCopy: text => void navigator.clipboard?.writeText(text)
-          })
+          jsx(SnippetCard, { attrs, onCopy: copySnippet })
       }
     })
 
@@ -3317,27 +3317,24 @@ export default {
     // Advanced mode alike; the status bar it can fold away.
     ctx.register({
       id: 'shell-mark',
-      area: 'titleBar.center',
+      area: TITLEBAR_AREAS.center,
       render: () => jsx(ShellMark, { onTheme: reportTheme, onShell: reportShell })
     })
 
     // ── one quiet status-bar readout, so the mode is never a mystery ──
     ctx.register({
       id: 'phase-chip',
-      area: 'statusBar.right',
+      area: STATUSBAR_AREAS.right,
       order: 96,
       render: () => jsx(PhaseChip, { appearance, onSelect: selectAppearance, onTheme: reportTheme, onShell: reportShell })
     })
 
     // ── a row in the app's left menu, straight to the settings page ──
     // The settings page is otherwise four steps deep (Market, search, card,
-    // gear). The path is the one `pluginSettingsHref('hermes-atrium')` builds;
-    // it is written out because importing a name an older SDK lacks fails the
-    // whole module, and the area is named as a string for the same reason. A
-    // host without the area never mounts the row.
+    // gear). The path is the one `pluginSettingsHref('hermes-atrium')` builds.
     ctx.register({
       id: 'nav',
-      area: 'sidebar.nav',
+      area: SIDEBAR_NAV_AREA,
       order: 90,
       data: { codicon: 'atrium', label: 'Atrium', path: '/settings?tab=plugins&plugin=hermes-atrium' }
     })
@@ -3565,7 +3562,7 @@ export default {
     // sheet goes in last, so its transitions win over the look's.
     function reportShell(portal) {
       const next = portal === true
-      if (next === redesigned) return
+      if (atrDisposed || next === redesigned) return
       redesigned = next
       writeStyle('atr-pane-rail', next ? PANE_RAIL_CSS : '')
       repaint()
@@ -3577,8 +3574,7 @@ export default {
     // or a mode switched behind another window had none until something else
     // repainted. The solver is keyed, so this costs nothing when nothing moved.
     const onShown = () => { if (!document.hidden) renderReplyGround() }
-    document.addEventListener('visibilitychange', onShown)
-    ctx.onDispose?.(() => document.removeEventListener('visibilitychange', onShown))
+    ctx.addEventListener(document, 'visibilitychange', onShown)
     const selectAppearance = next => {
       if (next !== 'hermes' && !LOOK_IDS.includes(next)) return
       if (next === 'hermes') {
@@ -3711,19 +3707,24 @@ export default {
     // started while it was in flight, and if a write is still in flight at all.
     const FILE_WRITES = {}   // which -> { started, pending }
     const fileWrites = which => (FILE_WRITES[which] ||= { started: 0, pending: 0 })
-    const writeConfig = (which, sk) => {
+    // Answers false when the save failed, once that is known.
+    const writeConfig = async (which, sk) => {
       const path = CONFIG_PATHS[which]
       const state = fileWrites(which)
       state.started += 1
-      if (!path || !desk?.writeTextFile) return
+      if (!path || !desk?.writeTextFile) return false
       const text = configText(sk)
-      if (text === LAST_CONFIG_TEXT[which]) return
+      if (text === LAST_CONFIG_TEXT[which]) return true
       LAST_CONFIG_TEXT[which] = text
       state.pending += 1
-      desk.writeTextFile(path, text).then(
-        () => { state.pending -= 1 },
-        () => { state.pending -= 1 }
-      )
+      try {
+        await desk.writeTextFile(path, text)
+        return true
+      } catch {
+        return false
+      } finally {
+        state.pending -= 1
+      }
     }
     // One look's file. `switchTo` is false at startup, where the records
     // are seeded quietly and the screen is left alone.
@@ -3734,11 +3735,12 @@ export default {
     // made while the app was closed is in hand too.
     const readConfigOne = async (which, switchTo) => {
       const path = CONFIG_PATHS[which]
-      if (!path || !desk?.readFileText) return
+      if (!path) return
       const state = fileWrites(which)
       const writesAtStart = state.started
       let res = null
       try { res = await desk.readFileText(path) } catch { return }
+      if (atrDisposed) return
       // A knob moved, or a write is still landing, while this read was in flight:
       // the text is older than what the app already has.
       if (state.started !== writesAtStart || state.pending > 0) return
@@ -3807,7 +3809,7 @@ export default {
     const assetsDirOf = p => String(p || '').replace(/[\\/][^\\/]*$/, '')
 
     const resolvePluginFiles = async () => {
-      if (!desk?.desktopPluginsRoot || !desk?.readDir) {
+      if (!desk?.desktopPluginsRoot) {
         console.warn('[hermes-atrium] no desktop file bridge; the painting stays unloaded')
         return
       }
@@ -3856,6 +3858,7 @@ export default {
         }
         break
       }
+      if (atrDisposed) return
       if (found) {
         const url = fileUrl(found)
         const was = PAINTING_URL
@@ -3929,10 +3932,10 @@ export default {
     // coming back here anyway). Only the look on screen is polled; an untouched
     // file costs one read and no repaint.
     let configTicks = 0
-    const configTimer = setInterval(() => {
+    ctx.setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return
       configTicks += 1
-      if (configTicks % 15 !== 0 && !document.hasFocus?.()) return
+      if (configTicks % 15 !== 0 && !document.hasFocus()) return
       pollConfig()
     }, 2000)
     // Reveal the file for a look, creating it from what that look holds now if
@@ -3944,8 +3947,14 @@ export default {
       if (!path) return
       let exists = false
       try { const r = await desk.readFileText(path); exists = Boolean(r && r.ok !== false) } catch {}
-      if (!exists) { LAST_CONFIG_TEXT[which] = null; writeConfig(which, skinOf(which)); await new Promise(r => setTimeout(r, 200)) }
-      desk.revealPath?.(path)
+      if (atrDisposed) return
+      if (!exists) {
+        LAST_CONFIG_TEXT[which] = null
+        const saved = await writeConfig(which, skinOf(which))
+        if (atrDisposed) return
+        if (!saved) { console.warn(`[hermes-atrium] ${SKIN_STORES[which].file} could not be saved, so its folder was not opened`); return }
+      }
+      ctx.os.revealPath(path)
     }
     const readAsDataUrl = file => new Promise(resolve => {
       const reader = new FileReader()
@@ -4015,7 +4024,7 @@ export default {
       // looks share one store.
       const budget = pictureBudget(look.get())
       const fitted = raw.length > budget ? await shrinkDataUrl(raw, budget) : raw
-      pushSkin({ image: fitted })
+      if (!atrDisposed) pushSkin({ image: fitted })
     }
 
 
@@ -4028,13 +4037,12 @@ export default {
     // on <html>, which the sheet reads.
     if (typeof document !== 'undefined') try {
       const root = document.documentElement
-      let pageDead = false
-      const focusAtom = typeof host !== 'undefined' ? host?.state?.focusedSessionId : null
+      const focusAtom = host.state.focusedSessionId
       // Switching to another chat clears the runtime id while the session
       // resumes (a few hundred ms), but the stored id is already the new chat's.
       // Without it the switch reads as a fresh draft and the sharp picture
-      // flashes through. A host without the atom behaves as before.
-      const storedAtom = typeof host !== 'undefined' ? host?.state?.focusedStoredSessionId : null
+      // flashes through.
+      const storedAtom = host.state.focusedStoredSessionId
       // A session with nothing in it yet (a new session tab, opened while
       // another chat is open) has an id, so focus alone calls it a chat. Hermes
       // says when a transcript is empty through the `chat.empty` area: it mounts
@@ -4051,17 +4059,17 @@ export default {
       const EMPTY_SETTLE_MS = 150
       const emptyMounts = new Map()
       const emptySessions = new Set()
-      const emptyTimers = new Map()
+      const emptyTimers = new Map() // session id -> cancels its wait
       let syncChatMark = () => {}
       const noteEmpty = (sessionId, delta) => {
-        if (!sessionId || pageDead) return
+        if (!sessionId || atrDisposed) return
         const count = (emptyMounts.get(sessionId) || 0) + delta
-        clearTimeout(emptyTimers.get(sessionId))
+        emptyTimers.get(sessionId)?.()
         emptyTimers.delete(sessionId)
         if (count > 0) {
           emptyMounts.set(sessionId, count)
           if (!emptySessions.has(sessionId)) {
-            emptyTimers.set(sessionId, setTimeout(() => {
+            emptyTimers.set(sessionId, ctx.setTimeout(() => {
               emptyTimers.delete(sessionId)
               if (!emptyMounts.has(sessionId)) return
               emptySessions.add(sessionId)
@@ -4080,15 +4088,11 @@ export default {
         }, [sessionId])
         return null
       }
-      // An older host has no such area: the registration is simply never
-      // mounted, and an empty session tab counts as a chat as before.
       ctx.register({ id: 'hermes-atrium.empty-mark', area: CHAT_EMPTY_AREA, data: { render: ({ sessionId }) => jsx(EmptyMark, { sessionId }) } })
       syncChatMark = () => {
-        if (pageDead) return
-        // without the focus state (an older host) every view counts as a chat
-        const focused = focusAtom?.get ? focusAtom.get() : undefined
-        const stored = storedAtom?.get ? storedAtom.get() : null
-        const draft = Boolean(focusAtom?.get) && !focused && !stored
+        if (atrDisposed) return
+        const focused = focusAtom.get()
+        const draft = !focused && !storedAtom.get()
         const empty = Boolean(focused) && emptySessions.has(focused)
         const wasChat = root.dataset.atrChat === '1'
         const chat = !draft && !empty
@@ -4101,17 +4105,9 @@ export default {
         // was solved against changes with the mark.
         if (wasChat !== chat) renderReplyGround()
       }
-      ctx.onDispose?.(() => { for (const t of emptyTimers.values()) clearTimeout(t); emptyTimers.clear() })
-      const focusUnsub = focusAtom?.subscribe?.(syncChatMark)
-      const storedUnsub = storedAtom?.subscribe?.(syncChatMark)
+      ctx.onDispose(focusAtom.subscribe(syncChatMark))
+      ctx.onDispose(storedAtom.subscribe(syncChatMark))
       syncChatMark()
-
-      ctx.onDispose?.(() => {
-        pageDead = true
-        try { focusUnsub?.() } catch {}
-        try { storedUnsub?.() } catch {}
-        delete root.dataset.atrChat
-      })
     } catch (err) {
       console.error('[hermes-atrium] page state failed: ' + (err && err.stack || err))
     }
@@ -4222,7 +4218,7 @@ export default {
       resetArmed.set(which)
       resetArmTimer = setTimeout(disarmReset, 4000)
     }
-    ctx.onDispose?.(() => clearTimeout(resetArmTimer))
+    ctx.onDispose(() => clearTimeout(resetArmTimer))
 
     // What the path box says when it refuses a value. Kept in an atom so the
     // message survives the re-render the refusal itself does not cause.
@@ -4375,7 +4371,7 @@ export default {
         : jsxs('div', { children: [heading(title), grid(keys)] }, title))] })
     }
 
-    ctx.registerSettingsPage?.({
+    ctx.registerSettingsPage({
       id: 'hermes-atrium',
       title: 'Hermes Atrium',
       icon: 'atrium',
@@ -4538,31 +4534,5 @@ export default {
         return jsxs('div', { children: [header, lookSection, pictureSection, opacitySection, colourSection, replySection, layoutSection].filter(Boolean) })
       }
     })
-
-    // A plugin is a guest: leave the host as we found it when it unloads.
-    ctx.onDispose?.(() => {
-      atrDisposed = true
-      clearInterval(configTimer)
-      iconStyle?.remove()
-      if (typeof document !== 'undefined') { document.getElementById('atr-snippet-style')?.remove(); document.getElementById('atr-motion-style')?.remove(); document.getElementById('atr-pane-rail')?.remove() }
-      clearSheet()
-      try { panelUnsub?.() } catch {}
-      document.getElementById('atr-reply-ground')?.remove()
-      document.getElementById(STAGE_VEIL_ID)?.remove()
-      document.getElementById(REPLY_PROBE_ID)?.remove()
-      pictureReady = () => {}
-      focusPictureReady = () => {}
-      if (typeof document !== 'undefined' && document.documentElement) {
-        document.documentElement.style.removeProperty('--atr-sun')
-        if (document.documentElement.dataset) {
-          delete document.documentElement.dataset.atrMotion
-        }
-        document.removeEventListener?.('scroll', onAnyScroll, { capture: true })
-        if (scrollIdleTimer) clearTimeout(scrollIdleTimer)
-        scrollIdleTimer = 0
-        document.documentElement?.removeAttribute?.('data-atr-scrolling')
-      }
-    })
-
   }
 }
