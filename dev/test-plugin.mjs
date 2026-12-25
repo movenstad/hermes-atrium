@@ -1022,8 +1022,8 @@ async function main() {
   // Every control, the page it is on and what it stores: `record.key` for a value
   // of the look, the key alone for a setting of its own.
   const CONTROLS = {
-    looks: { Background: 'sky', 'Hermes Atrium styling': 'chrome', 'App animations': 'motion' },
-    picture: { 'Picture path': 'skin2.image', Contain: 'skin2.fit', 'Horizontal position': 'skin2.posX', 'Vertical position': 'skin2.posY', 'Picture wash': 'skin2.scrim' },
+    looks: { Background: 'sky', 'Hermes Atrium styling': 'chrome', 'App animations': 'motion',
+      'Picture path': 'skin2.image', Contain: 'skin2.fit', 'Horizontal position': 'skin2.posX', 'Vertical position': 'skin2.posY', 'Picture wash': 'skin2.scrim' },
     colours: {
       'Sessions panel and cards': 'skin2.card', 'Your messages': 'skin2.bubble', Pages: 'skin2.page', 'Menu rail': 'skin2.rail',
       Ground: 'skin2.ground', Shade: 'skin2.deeper', Card: 'skin2.cardTint', 'Your messages (colour)': 'skin2.bubbleTint', Edges: 'skin2.edge', Accent: 'skin2.accent',
@@ -1090,7 +1090,7 @@ async function main() {
   await appMode('light')
   const wrongSet = []
   for (const [name, key] of [['Picture wash', 'skin2.scrim'], ...Object.entries(CONTROLS.colours)]) {
-    const got = await work(name === 'Picture wash' ? 'picture' : 'colours', name)
+    const got = await work(name === 'Picture wash' ? 'looks' : 'colours', name)
     if (got.changed?.join() !== key.replace('skin2.', 'skin2.light.')) wrongSet.push(name + ' -> ' + got.changed)
   }
   check('in light mode every colour and opacity goes to the light set only', !wrongSet.length, wrongSet.join(' | '))
@@ -1102,7 +1102,7 @@ async function main() {
   check('Reset panel returns the dials to the shipped values', dialsMoved.solid === 1 && dialsMoved.pad === 1.6
     && JSON.stringify(await readRecord('panel')) === JSON.stringify({ solid: 0.85, max: 0.97, tone: 0.55, edge: 1.35, pad: 0.7 }), JSON.stringify(await readRecord('panel')))
   // A refused address is told on the page, and is gone when the page is.
-  const refusal = () => view.evaluate(() => { window.__effects = []; window.__mountSettings('picture'); return document.querySelector('#atrium-settings [role=alert]')?.textContent || '' })
+  const refusal = () => view.evaluate(() => { window.__effects = []; window.__mountSettings('looks'); return document.querySelector('#atrium-settings [role=alert]')?.textContent || '' })
   await refusal()
   await view.evaluate(() => {
     const box = document.querySelector('#atrium-settings input[aria-label="Picture path"]')
@@ -1129,8 +1129,8 @@ async function main() {
   }, [from, label])
   const base = '/settings?tab=plugins&plugin=hermes-atrium'
   for (const [from, label, want] of [
-    ['looks', 'Picture', `Looks -> ${base}&ppage=picture`], ['picture', 'Colours & opacity', `Picture -> ${base}&ppage=colours`],
-    ['colours', 'Conversation', `Colours & opacity -> ${base}&ppage=conversation`], ['conversation', 'Looks', `Conversation -> ${base}`]
+    ['looks', 'Colours & opacity', `Look & picture -> ${base}&ppage=colours`],
+    ['colours', 'Conversation', `Colours & opacity -> ${base}&ppage=conversation`], ['conversation', 'Look & picture', `Conversation -> ${base}`]
   ]) {
     const got = await route(from, label)
     check(`the ${from} page leads to ${label}`, got === want, got)
@@ -1143,19 +1143,19 @@ async function main() {
     await new Promise(resolve => setTimeout(resolve, 20))
     return document.activeElement.getAttribute('aria-label') || document.activeElement.tagName
   }, page)
-  await route('looks', 'Picture')
-  check('the keyboard stays at the switcher after a page switch', (await focused('picture')) === 'Hermes Atrium settings pages')
-  check('and a page opened any other way takes no focus', (await focused('picture')) === 'BODY')
-  check('the addresses name pages that are registered', await view.evaluate(() => window.__settings.children.map(c => c.id).join()) === 'picture,colours,conversation')
+  await route('looks', 'Colours & opacity')
+  check('the keyboard stays at the switcher after a page switch', (await focused('colours')) === 'Hermes Atrium settings pages')
+  check('and a page opened any other way takes no focus', (await focused('colours')) === 'BODY')
+  check('the addresses name pages that are registered', await view.evaluate(() => window.__settings.children.map(c => c.id).join()) === 'colours,conversation')
 
   // Each page says what it edits.
   const pageState = page => view.evaluate(page => {
     window.__mountSettings(page)
     const root = document.querySelector('#atrium-settings [data-page]')
-    return { note: root.querySelector('[role=note]')?.textContent || '', inputs: root.querySelectorAll('input').length,
+    return { note: root.querySelector('[role=note]')?.textContent || '', inputs: root.querySelectorAll('input').length, titles: [...root.querySelectorAll('section > div:first-child')].map(n => n.textContent),
       switches: [...root.querySelectorAll('[role=switch]')].map(n => n.getAttribute('aria-label')).join(), focus: Boolean(root.querySelector('[aria-label="Reading focus"]')), looks: root.querySelectorAll('[aria-label="Hermes Atrium looks"] button').length }
   }, page)
-  check('the picture page names the look', (await pageState('picture')).note === 'You are editing Custom 2.')
+  check('the first page names the look whose picture it edits', (await pageState('looks')).titles.includes('Picture for Custom 2'))
   check('the colours page names the look and the mode', (await pageState('colours')).note.startsWith('You are editing Custom 2 in dark mode.'))
   const chatPage = await pageState('conversation')
   check('the conversation page names the look and says its settings are shared', chatPage.note === 'The selected look is Custom 2. These settings apply to every look.' && chatPage.focus, JSON.stringify(chatPage))
@@ -1163,14 +1163,12 @@ async function main() {
   // stays. Everything else there would do nothing.
   await view.evaluate(() => { window.__contribs.find(c => c.area === 'statusBar.right').render(); window.__select('hermes') })
   await view.waitForTimeout(300)
-  for (const page of ['picture', 'colours']) {
-    const got = await pageState(page)
-    check(`under Hermes's appearance the ${page} page only explains`, got.note.startsWith('Hermes appearance is active') && !got.inputs && !got.switches, JSON.stringify(got))
-  }
+  const coloursAway = await pageState('colours')
+  check("under Hermes's appearance the colours page only explains", coloursAway.note.startsWith('Hermes appearance is active') && !coloursAway.inputs && !coloursAway.switches, JSON.stringify(coloursAway))
   const chatAway = await pageState('conversation')
   check('and the conversation page keeps Reply panels', chatAway.note.includes('Reply panels work here too') && chatAway.switches === 'Reply panels' && !chatAway.focus, JSON.stringify(chatAway))
   const looksAway = await pageState('looks')
-  check('and the first page offers the looks', looksAway.looks === 4 && looksAway.switches === 'App animations', JSON.stringify(looksAway))
+  check('and the first page offers the looks, without the picture', looksAway.looks === 4 && looksAway.switches === 'App animations' && !looksAway.inputs, JSON.stringify(looksAway))
   check('the status bar entry says Hermes once', await view.evaluate(() => Boolean(window.__contribs.find(c => c.area === 'statusBar.right').render().querySelector?.('[aria-label="Hermes Atrium appearance"]'))))
 
   // ── the classic layout pauses Atrium ─────────────────────────────────────
@@ -1208,7 +1206,7 @@ async function main() {
       tiles: root.querySelectorAll('[data-page=looks] [aria-label="Hermes Atrium looks"] button').length, controls: root.querySelectorAll('input, button, summary').length }
   })
   check('every settings page says why Atrium is paused, and only the gallery is left',
-    pausedPage.notes.length === 4 && pausedPage.notes.every(n => n.includes('Settings, Appearance, Redesigned interface')) && pausedPage.tiles === 4 && pausedPage.controls === 4, JSON.stringify(pausedPage))
+    pausedPage.notes.length === 3 && pausedPage.notes.every(n => n.includes('Settings, Appearance, Redesigned interface')) && pausedPage.tiles === 4 && pausedPage.controls === 4, JSON.stringify(pausedPage))
   await view.evaluate(() => document.querySelector('#atrium-settings [aria-label="Custom 3"]').click())
   await view.waitForTimeout(300)
   check('a look picked while paused sets the theme and paints nothing', ids(await painted()) === KEPT && (await themeAsks()) === asksBefore + 1

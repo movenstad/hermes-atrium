@@ -4457,7 +4457,7 @@ export default {
     // The redesign draws no settings menu, so nothing in Hermes leads to a
     // plugin's sub-pages: every page carries the way to the others. The classic
     // layout lists them itself, and Atrium is paused there.
-    const PAGES = [{ id: 'looks', label: 'Looks' }, { id: 'picture', label: 'Picture' }, { id: 'colours', label: 'Colours & opacity' }, { id: 'conversation', label: 'Conversation' }]
+    const PAGES = [{ id: 'looks', label: 'Look & picture' }, { id: 'colours', label: 'Colours & opacity' }, { id: 'conversation', label: 'Conversation' }]
     // Hermes draws the next page anew, and the pressed button goes with the old
     // one. The new switcher takes the focus, so the keyboard stays where it was.
     let switchedTo = ''
@@ -4478,7 +4478,7 @@ export default {
     const PausedNote = () => jsx('p', { role: 'note', className: 'mb-4 text-sm text-foreground', children: PAUSED })
     // A sub-page says which look is selected before its controls. While Hermes's
     // own appearance is on it explains instead, and `hermes` is what still works.
-    const SubPage = ({ page, line, children, hermesLine = 'Hermes appearance is active, so these settings have no effect. Choose a look under Looks to use them.', hermes = null }) => {
+    const SubPage = ({ page, line, children, hermesLine = 'Hermes appearance is active, so these settings have no effect. Choose a look under Look & picture to use them.', hermes = null }) => {
       const paused = !usePortalShell()
       const away = useValue(appearance) === 'hermes'
       const name = lookLabel(useValue(look))
@@ -4490,7 +4490,6 @@ export default {
       ] })
     }
 
-    const PicturePage = () => jsx(SubPage, { page: 'picture', line: name => `You are editing ${name}.`, children: jsx(SkinPicture, {}) })
     const ColoursPage = () => {
       const mode = useValue(uiMode)
       return jsx(SubPage, {
@@ -4506,7 +4505,7 @@ export default {
     const ConversationPage = () => jsx(SubPage, {
       page: 'conversation',
       line: name => `The selected look is ${name}. These settings apply to every look.`,
-      hermesLine: 'Hermes appearance is active, so Reading focus has no effect. Choose a look under Looks to use it. Reply panels work here too.',
+      hermesLine: 'Hermes appearance is active, so Reading focus has no effect. Choose a look under Look & picture to use it. Reply panels work here too.',
       hermes: jsx(ReplyPanels, {}),
       children: jsxs(Fragment, { children: [jsx(ReadingFocus, {}), jsx(ReplyPanels, {})] })
     })
@@ -4560,7 +4559,7 @@ export default {
         ]
       })
 
-      const gallery = section('paintcan', 'Appearance', [
+      const gallery = section('paintcan', 'Looks', [
         jsx('div', {
           role: 'group', 'aria-label': 'Hermes Atrium looks',
           style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.75rem', margin: '1rem 0' },
@@ -4580,30 +4579,42 @@ export default {
       ])
       if (paused) return jsxs('div', { children: [header, PausedNote(), gallery] })
 
-      const rows = [
-        away ? null : jsx(ToggleRow, {
-          checked: isBackdrop, label: 'Background', description: 'Show the painting or picture behind the app. Off keeps the colours and Hermes Atrium styling.',
-          onChange: on => { backdropOn.set(on); persist(); repaint() }
-        }),
-        away ? null : jsx(ToggleRow, {
-          checked: isChrome,
-          description: 'Atrium’s glass panels, cards, colours and type. Off keeps Hermes’s own look and only the picture you chose.',
-          label: 'Hermes Atrium styling',
-          onChange: on => { chromeOn.set(on); persist(); repaint() }
-        }),
-        jsx(ToggleRow, {
-          checked: isMotion,
-          description: 'Short fades and slides on menus, the history list, the composer, and message actions. Off makes every interaction instant. Also follows your system’s reduced-motion setting.',
-          label: 'App animations',
-          onChange: on => { motion.set(on); persist(); applyMotion(on) }
-        }),
-        // Every look has a theme file of its own.
-        away ? null : Row('Theme file', jsx(Button, { type: 'button', size: 'sm', variant: 'outline', onClick: () => { openConfig(lookNow) }, children: 'Show file' }),
-          { note: `Every colour, opacity and picture setting of ${lookLabel(lookNow)} in one file you can edit: ${SKIN_STORES[lookNow].file}` }),
-        away ? null : Row('Reset look', jsx(Button, { type: 'button', size: 'sm', variant: 'outline', onClick: () => resetAsk.set({ which: lookNow, open: true }), children: 'Reset…' }),
-          { note: `Return ${lookLabel(lookNow)} to the picture, colours and opacities it started with, in light and dark. The other looks are untouched.` })
-      ]
-      return jsxs('div', { children: [PageSwitch('looks'), header, gallery, ...rows, jsx(ResetDialog, {})] })
+      // What the look shows, then how it is drawn, then the look as a whole. Under
+      // Hermes's own appearance only the animations still do something.
+      return jsxs('div', { children: [
+        PageSwitch('looks'),
+        header,
+        gallery,
+        away ? null : section('file-media', `Picture for ${lookLabel(lookNow)}`, [
+          jsx(ToggleRow, {
+            checked: isBackdrop, label: 'Background', description: 'Show the painting or picture behind the app. Off keeps the colours and Hermes Atrium styling.',
+            onChange: on => { backdropOn.set(on); persist(); repaint() }
+          }),
+          jsx(SkinPicture, {})
+        ]),
+        section('layout', 'Styling and motion', [
+          away ? null : jsx(ToggleRow, {
+            checked: isChrome,
+            description: 'Atrium’s glass panels, cards, colours and type. Off keeps Hermes’s own look and only the picture you chose.',
+            label: 'Hermes Atrium styling',
+            onChange: on => { chromeOn.set(on); persist(); repaint() }
+          }),
+          jsx(ToggleRow, {
+            checked: isMotion,
+            description: 'Short fades and slides on menus, the history list, the composer, and message actions. Off makes every interaction instant. Also follows your system’s reduced-motion setting.',
+            label: 'App animations',
+            onChange: on => { motion.set(on); persist(); applyMotion(on) }
+          })
+        ]),
+        away ? null : section('file', 'Theme file and reset', [
+          // Every look has a theme file of its own.
+          Row('Theme file', jsx(Button, { type: 'button', size: 'sm', variant: 'outline', onClick: () => { openConfig(lookNow) }, children: 'Show file' }),
+            { note: `Every colour, opacity and picture setting of ${lookLabel(lookNow)} in one file you can edit: ${SKIN_STORES[lookNow].file}` }),
+          Row('Reset look', jsx(Button, { type: 'button', size: 'sm', variant: 'outline', onClick: () => resetAsk.set({ which: lookNow, open: true }), children: 'Reset…' }),
+            { note: `Return ${lookLabel(lookNow)} to the picture, colours and opacities it started with, in light and dark. The other looks are untouched.` })
+        ]),
+        jsx(ResetDialog, {})
+      ] })
     }
 
     ctx.registerSettingsPage({
@@ -4612,7 +4623,6 @@ export default {
       icon: 'atrium',
       render: LooksPage,
       children: [
-        { id: 'picture', title: 'Picture', render: PicturePage },
         { id: 'colours', title: 'Colours & opacity', render: ColoursPage },
         { id: 'conversation', title: 'Conversation', render: ConversationPage }
       ]

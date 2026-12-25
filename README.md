@@ -88,13 +88,12 @@ yes when the installer asks).
 The settings edit whichever look is selected. The other looks keep their own
 values. To open them, press Ctrl+K (⌘K on a Mac), type `atrium` and choose
 **Open Atrium settings**. You can also find Hermes Atrium in **Hermes Market**,
-open its card and press the gear. The settings are four pages, with a switcher at
-the top of each one.
+open its card and press the gear. The settings are three pages, with a switcher
+at the top of each one.
 
 | Page | What is in it |
 | --- | --- |
-| Looks | The four looks, the **Background**, **Hermes Atrium styling** and **App animations** switches, **Theme file** and **Reset look**. |
-| Picture | **Choose image…**, the picture's path, fit, position and **Picture wash**, which darkens the whole picture (or pales it in light mode). To soften the picture behind a conversation, use Reading focus. |
+| Look & picture | The four looks. Below them the selected look's picture: the **Background** switch, **Choose image…**, the picture's path, fit, position and **Picture wash**, which darkens the whole picture (or pales it in light mode). To soften the picture behind a conversation, use Reading focus. Then the **Hermes Atrium styling** and **App animations** switches, **Theme file** and **Reset look**. |
 | Colours & opacity | How much of the picture the sessions panel and cards, your messages, pages and the menu rail let through. Menu rail is the column of destinations, drawn as a rounded card like the frame beside it; the status bar shares its backing. Below that the palette: surfaces (**Ground**, **Shade**, **Card**, **Your messages**, **Edges**) and text and accent. The four steps below Text (**Secondary text**, **Meta text**, **Labels**, **Faintest text**) are folded under **Text shades**. Hover a swatch to see what it paints. |
 | Conversation | **Reading focus** and **Reply panels**, with the panel's five dials under **Tune panel**. These apply to every look. For a narrower chat column, use Hermes's own **Reading width** under Settings, Appearance. It replaces Atrium's earlier **Spacious margins** switch. |
 
@@ -107,8 +106,9 @@ applies it on Enter or when you leave the box. Web addresses are refused.
 colours, opacities and picture, in light and dark mode. **Cancel** changes
 nothing.
 
-With Hermes's own appearance selected, Picture and Colours & opacity only explain
-that they have no effect. Reply panels still work, so Conversation keeps them.
+With Hermes's own appearance selected, Look & picture shows only the looks and
+**App animations**, and Colours & opacity explains that it has no effect. Reply
+panels still work, so Conversation keeps them.
 
 ### The classic layout
 
@@ -176,12 +176,12 @@ Use **Choose image…** or type a path in the picture box. A path to a file on
 disk has no size limit and is the better choice for a large photograph.
 
 A picture you choose with **Choose image…** is copied to Atrium's own data
-folder, one for each look (see
-[What it touches on your computer](#what-it-touches-on-your-computer)). A file
-of up to about 3 MB is kept as it is, and a larger one is made smaller to fit.
-If it cannot be saved, the Picture page says so, and the picture shows only
-until Hermes closes. Pictures from an earlier version of Atrium, which kept them
-in the app's local storage, are moved to the folder when this one starts.
+folder, one for each look (see [What it touches on your
+computer](#what-it-touches-on-your-computer)). A file of up to about 3 MB is
+kept as it is, and a larger one is made smaller to fit. If it cannot be saved,
+the Look & picture page says so, and the picture shows only until Hermes closes.
+Pictures from an earlier version of Atrium, which kept them in the app's local
+storage, are moved to the folder when this one starts.
 
 **Reset look** moves the uploaded picture to the system's trash, and so does
 choosing another picture instead. To get it back, open the file from
@@ -198,12 +198,12 @@ Each look has an editable file in your Hermes home folder:
 | Custom 2 | `~/.hermes/hermes-atrium-theme-2.json` |
 | Custom 3 | `~/.hermes/hermes-atrium-theme-3.json` |
 
-**Theme file --> Show file** on the Looks page opens the one for the selected
-look, creating it from the look's current values if needed. Every key is
-optional; anything left out keeps its default. Edit it in any editor and the app
-follows within a couple of seconds. Moving a knob in Settings writes it back. A
-Windows path such as `C:\Users\me\Pictures\x.jpg` can be pasted into `image`
-with its single backslashes.
+**Theme file --> Show file** on the Look & picture page opens the one for the
+selected look, creating it from the look's current values if needed. Every key
+is optional; anything left out keeps its default. Edit it in any editor and the
+app follows within a couple of seconds. Moving a knob in Settings writes it
+back. A Windows path such as `C:\Users\me\Pictures\x.jpg` can be pasted into
+`image` with its single backslashes.
 
 The keys at the top of a file are the dark mode colours and opacities. The
 `light` block holds the same keys for light mode. A file from an earlier version
