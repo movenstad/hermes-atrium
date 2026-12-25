@@ -3415,9 +3415,10 @@ export default {
     const uploadOf = which => stored(UPLOADS_KEY)?.[which]
     const markUpload = (which, file) => ctx.storage.set(UPLOADS_KEY, { ...stored(UPLOADS_KEY), [which]: file })
     // An older Atrium knows no uploads. While it runs, it names the look's own
-    // preset picture in the theme file, and writes the shipped painting's path
-    // under Gruvbox's key at every start. Neither is a choice someone made.
-    const isPresetPicture = (which, image) => image === presetSkin(which).image || (which === 'gruvbox' && String(image).endsWith(`/assets/${PAINTING_FILE}`))
+    // preset picture in the theme file, and writes the shipped painting under
+    // Gruvbox's key at every start, by its path or its short name. Neither is a
+    // choice someone made.
+    const isPresetPicture = (which, image) => image === presetSkin(which).image || (which === 'gruvbox' && `/${image}`.endsWith(`/assets/${PAINTING_FILE}`))
     // The shipped painting. Older builds wrote it into theme files by its path,
     // under this name or the one it had before, backwater.jpg.
     const isShippedPainting = image => /(?:^|[\\/]desktop-plugins[\\/][^\\/]+[\\/])assets[\\/](?:charles-william-wyllie-the-)?backwater\.jpg$/i.test(image)
@@ -3788,11 +3789,14 @@ export default {
     const pathToUrl = v => {
       const t = String(v || '').trim()
       if (!t || /^(file|https?|data|blob):/i.test(t)) return t
-      const abs = t.startsWith('~/') ? homeDir + t.slice(1) : t
+      const abs = /^~[\\/]/.test(t) ? homeDir + t.slice(1) : t
       return /^(?:[A-Za-z]:[\\/]|\/)/.test(abs) ? fileUrl(abs) : t
     }
     const urlToPath = v => {
       const t = String(v || '')
+      // The shipped painting is held as its resolved file URL, a long install path
+      // nobody chose. It reads as the marker every other shipped picture uses.
+      if (t === PAINTING_URL) return `assets/${PAINTING_FILE}`
       if (t.startsWith('data:')) return UPLOADED
       if (!t.startsWith('file://')) return t
       // `file:///C:/x` decodes to `/C:/x`; a Windows path has no leading slash.
@@ -3844,6 +3848,9 @@ export default {
         state.pending -= 1
       }
     }
+    // A Windows path pasted into the file has single backslashes, which JSON reads
+    // as escapes: `\U` breaks the whole file, and `\n` quietly becomes a new line.
+    const plainSlashes = text => text.replace(/("image"\s*:\s*")((?:[a-z]:|~)\\(?![\\/])[^"\n]*)/gi, (_, key, path) => key + path.replace(/\\/g, '/'))
     // One look's file. `switchTo` is false at startup, where the records
     // are seeded quietly and the screen is left alone.
     //
@@ -3867,7 +3874,7 @@ export default {
       if (text === null || text === LAST_CONFIG_TEXT[which]) return
       LAST_CONFIG_TEXT[which] = text
       let data
-      try { data = JSON.parse(text) } catch (error) { console.warn(`[hermes-atrium] ${SKIN_STORES[which].file} is not valid JSON:`, String(error)); return }
+      try { data = JSON.parse(plainSlashes(text)) } catch (error) { console.warn(`[hermes-atrium] ${SKIN_STORES[which].file} is not valid JSON:`, String(error)); return }
       if (!data || typeof data !== 'object') return
       const chosen = which in SEEN_IMAGE && SEEN_IMAGE[which] !== (data.image ?? '')
       SEEN_IMAGE[which] = data.image ?? ''
@@ -3943,7 +3950,8 @@ export default {
       const root = await desk.desktopPluginsRoot()
       // The bridge reports the native separator, so build paths with it.
       const sep = root.includes('\\') ? '\\' : '/'
-      homeDir = root.replace(/[\\/]\.hermes[\\/]desktop-plugins[\\/]?$/, '')
+      // Hermes lives in ~/.hermes, or in AppData\Local\hermes on Windows.
+      homeDir = root.replace(/[\\/](?:\.hermes|AppData[\\/]Local[\\/]hermes)[\\/]desktop-plugins[\\/]?$/i, '')
       // Each look's file sits beside the plugin directory, named for the look:
       // the first Custom preset's file keeps its published name.
       for (const which of LOOK_IDS) {
@@ -4330,17 +4338,13 @@ export default {
     // What the path box says when it refuses a value. Kept in an atom so the
     // message survives the re-render the refusal itself does not cause.
     const pictureRefusal = atom('')
-    // What the box shows for a picture. The shipped painting is held as its
-    // resolved file URL, which is a long install path nobody chose; it reads as
-    // the marker every other shipped picture uses. The commit compares against
-    // this same text, so leaving the box untouched never rewrites the record.
-    const shownPath = image => (image === PAINTING_URL ? `assets/${PAINTING_FILE}` : urlToPath(image))
     // The box commits on Enter or when focus leaves it, never per keystroke: a
     // half-typed path is not a picture, and every commit rewrites the look's
-    // record and its theme file.
+    // record and its theme file. It compares against the text the box shows, so
+    // leaving the box untouched never rewrites the record.
     const commitPicturePath = raw => {
       const t = String(raw || '').trim()
-      if (!t || t === UPLOADED || t === shownPath(skin.get().image)) { pictureRefusal.set(''); return }
+      if (!t || t === UPLOADED || t === urlToPath(skin.get().image)) { pictureRefusal.set(''); return }
       if (remotePicture(t)) {
         pictureRefusal.set('Web addresses are not used: Hermes Atrium makes no network requests. Use a picture on this computer.')
         return
@@ -4362,7 +4366,7 @@ export default {
       const uploadNote = useValue(uploadNotes)[useValue(look)]
       const armed = useValue(resetArmed) === useValue(look)
       const uploaded = isUpload(cfg.image)
-      const shown = uploaded ? '' : shownPath(cfg.image)
+      const shown = uploaded ? '' : urlToPath(cfg.image)
       const fit = cfg.fit === 'contain' ? 'contain' : 'cover'
       const fitButton = (value, label) => jsx(Button, {
         size: 'sm', variant: fit === value ? 'secondary' : 'outline',
