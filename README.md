@@ -178,7 +178,7 @@ until Hermes closes. Pictures from an earlier version of Atrium, which kept them
 in the app's local storage, are moved to the folder when this one starts.
 
 **Reset look** moves the uploaded picture to the system's trash, and so does
-choosing a path or a shipped picture instead. To get it back, open the file from
+choosing another picture instead. To get it back, open the file from
 the trash in a text editor and paste all of its text into the picture box.
 
 ## Theme files
@@ -225,11 +225,12 @@ the full list of what Atrium does outside drawing the window.
   the plugin, `plugin-files/data/hermes-atrium/` in Hermes's app data
   (`%APPDATA%\Hermes` on Windows, `~/Library/Application Support/Hermes` on
   macOS, `~/.config/Hermes` on Linux, and `HermesLight` instead of `Hermes` for
-  Hermes Light). The files are named after the looks: `gruvbox.txt`,
-  `custom.txt`, `custom2.txt` and `custom3.txt`. Atrium reads them when it starts
-  and moves one to the system's trash when its look no longer uses it. Hermes
-  leaves the folder in place when you uninstall Atrium, so delete it yourself if
-  you want the pictures gone.
+  Hermes Light). There is one file for each look, named `gruvbox.txt`,
+  `custom.txt`, `custom2.txt` or `custom3.txt`. A new upload is written beside the
+  old one first, so the name can also end in `-b.txt`. Atrium reads the files when
+  it starts and moves one to the system's trash when its look no longer uses it.
+  Hermes leaves the folder in place when you uninstall Atrium, so delete it
+  yourself if you want the pictures gone.
 - **The app's local storage**: your settings, the four looks, the path of a
   picture you chose by path, and which looks use an uploaded one, all under this
   plugin's own keys. At every start Atrium also deletes the keys that no version

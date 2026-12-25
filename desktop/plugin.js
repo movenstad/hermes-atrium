@@ -63,9 +63,9 @@ const STORE_KEYS = { auto: 'auto', sky: 'sky', chrome: 'chrome', replyGround: 'r
 const RETIRED_KEYS = ['pins', 'collapseWork', 'statusDock', 'statusDockOpen', 'statusPin', 'shelf', 'library', 'libraryOpen', 'home', 'homeCard', 'recents', 'liveStarts', 'turnTimes', 'glassBackdrop', 'gruvboxTint', 'tint', 'margins']
 const LEGACY_STORE_IDS = ['atrium']
 const LEGACY_STORE_KEYS = [...Object.values(STORE_KEYS), ...RETIRED_KEYS, 'away', 'hermesTheme']
-// Which looks use an uploaded picture. The pictures themselves are files in the
-// plugin's data folder (§8). Not in STORE_KEYS, whose names are also removed
-// under the old id: that build never wrote this one.
+// Which looks use an uploaded picture, and the file each one is in. The files are
+// in the plugin's data folder (§8). Not in STORE_KEYS, whose names are also
+// removed under the old id: that build never wrote this one.
 const UPLOADS_KEY = 'uploads'
 
 // ── Gruvbox ──────────────────────────────────────────────────────────────────
@@ -3412,8 +3412,12 @@ export default {
     // The upload last sent to each look's file, or read from it. A slider drag
     // must not send it again, whether or not that worked.
     const SENT_UPLOAD = {}
-    const usesUpload = which => [].concat(stored(UPLOADS_KEY)).includes(which)
-    const markUpload = (which, on) => ctx.storage.set(UPLOADS_KEY, LOOK_IDS.filter(id => (id === which ? on : usesUpload(id))))
+    const uploadOf = which => stored(UPLOADS_KEY)?.[which]
+    const markUpload = (which, file) => ctx.storage.set(UPLOADS_KEY, { ...stored(UPLOADS_KEY), [which]: file })
+    // An older Atrium knows no uploads. While it runs, it names the look's own
+    // preset picture in the theme file, and writes the shipped painting's path
+    // under Gruvbox's key at every start. Neither is a choice someone made.
+    const isPresetPicture = (which, image) => image === presetSkin(which).image || (which === 'gruvbox' && String(image).endsWith(`/assets/${PAINTING_FILE}`))
     const SKIN_STORES = {
       // Gruvbox has a file too, so every look can be edited and shared the same
       // way. It is new, so it takes a new name; the Custom files keep theirs.
@@ -3456,16 +3460,11 @@ export default {
         }
       }
       const picture = stored(keys.image)
+      if (typeof picture === 'string' && picture.length > 32) STORED_PICTURE[which] = picture
       // Someone who went back to an older Atrium for a while may have chosen
-      // another picture there, and that one wins. The shipped painting's path is
-      // no choice: that build writes it for Gruvbox at every start.
-      const chosenSince = (picture && !String(picture).endsWith(`/assets/${PAINTING_FILE}`)) || out.image !== preset.image
-      if (usesUpload(which) && !chosenSince) {
-        out.image = UPLOADED
-      } else if (typeof picture === 'string' && picture.length > 32) {
-        out.image = picture
-        STORED_PICTURE[which] = picture
-      }
+      // another picture there, and that one wins.
+      if (uploadOf(which) && isPresetPicture(which, picture || out.image) && isPresetPicture(which, out.image)) out.image = UPLOADED
+      else if (STORED_PICTURE[which]) out.image = picture
       // The record is healed here; the picture is not. Whether the value under
       // the picture key is this plugin's own default or a picture the user
       // chose cannot be known until the assets folder resolves, so the decision
@@ -3492,12 +3491,12 @@ export default {
       const record = { ...next }
       if (isUpload(next.image)) {
         // Until its file is written, the record keeps naming the picture it had.
-        record.image = usesUpload(which) ? undefined : stored(keys.object)?.image
+        record.image = uploadOf(which) ? undefined : stored(keys.object)?.image
         ctx.storage.set(keys.object, record)
         if (isPictureData(next.image) && SENT_UPLOAD[which] !== next.image) saveUpload(which, next.image)
         return
       }
-      if (SENT_UPLOAD[which] || usesUpload(which)) removeUpload(which)
+      if (SENT_UPLOAD[which] || uploadOf(which)) removeUpload(which)
       // A preset picture is a marker, not a value: `assets/johan-christian-dahl-stalheim.jpg` is
       // resolved at paint time, so it costs twenty bytes and belongs in the
       // record beside the other knobs, where a restart reads it back without a
@@ -3631,6 +3630,10 @@ export default {
       readConfigOne(next, true)
     }
 
+    // Counts the pictures chosen on each look, so a slow upload can tell that it is
+    // no longer the last one.
+    const PICTURE_TURN = {}
+    const nextPicture = which => (PICTURE_TURN[which] = (PICTURE_TURN[which] || 0) + 1)
     // A look's record in memory, and on screen if that look is.
     const holdSkin = (which, next) => {
       LOOK_SKINS[which] = next
@@ -3643,6 +3646,7 @@ export default {
       const next = { ...record }
       const pictureMoved = next.image !== skinOf(which).image
       for (const key of Object.keys(next)) if (next[key] === undefined) next[key] = SKIN_DEFAULTS[key]
+      if (pictureMoved) nextPicture(which)
       holdSkin(which, next)
       writeLookSkin(which, next)
       // Each look owns its own file, so editing one must not rewrite what
@@ -3670,9 +3674,10 @@ export default {
     const resetSkin = () => {
       const which = look.get()
       const next = presetSkin(which)
-      LOOK_SKINS[which] = next
-      skin.set(next)
-      setSkin(next)
+      nextPicture(which)
+      holdSkin(which, next)
+      // Always, so a file that would not go to the trash goes with the next Reset.
+      removeUpload(which)
       writeLookSkin(which, next)
       writeConfig(which, next)
       ensurePictureStyle()
@@ -3681,22 +3686,28 @@ export default {
     // ── uploaded pictures: one file per look ─────────────────────────────────
     // An upload is kept in the data folder Hermes gives the plugin, as the text of
     // its data URL, because ctx.files writes nothing but text. It used to live in
-    // the store Hermes shares (see RETIRED_KEYS). One job runs at a time, so a
-    // save, a removal and the next upload of a look land in the order they were
-    // asked for. A picture can change while its job waits, and Atrium can stop.
-    const uploadFile = which => `${which}.txt`
+    // the store Hermes shares (see RETIRED_KEYS). A new one goes to the name the
+    // look is not using, so the picture it had is whole until the new one is known
+    // to be. One job runs at a time, so a save, a removal and the next upload of a
+    // look land in the order they were asked for. A picture can change while its
+    // job waits, and Atrium can stop.
+    const uploadFiles = which => [`${which}.txt`, `${which}-b.txt`]
     const uploadNotes = atom({})   // look id -> what its picture settings say
     const noteUpload = (which, text) => uploadNotes.set({ ...uploadNotes.get(), [which]: text })
     let uploadJobs = Promise.resolve()
     const uploadJob = job => {
       uploadJobs = uploadJobs.then(() => (atrDisposed ? null : job())).catch(error => console.warn('[hermes-atrium] uploaded picture:', String(error)))
     }
+    const trashUpload = async (which, file) => {
+      const gone = await ctx.files.trash('data', file)
+      if (!gone.ok && gone.error !== 'not-found') console.warn(`[hermes-atrium] a picture ${lookLabel(which)} no longer uses could not be moved to the trash, so ${file} is still in the data folder:`, gone.message)
+    }
     const saveUpload = (which, image) => {
       SENT_UPLOAD[which] = image
       const wanted = () => !atrDisposed && LOOK_SKINS[which].image === image
       uploadJob(async () => {
         if (!wanted()) return
-        const file = uploadFile(which), key = SKIN_STORES[which].image
+        const old = uploadOf(which), file = uploadFiles(which).find(name => name !== old), key = SKIN_STORES[which].image
         const written = await ctx.files.writeText('data', file, image)
         if (!wanted()) return
         const read = written.ok ? await ctx.files.readText('data', file) : written
@@ -3706,11 +3717,12 @@ export default {
           // The old value goes first: the store can be so full of pictures that
           // the mark does not fit beside them.
           ctx.storage.set(key, '')
-          markUpload(which, true)
-          if (usesUpload(which)) {
+          markUpload(which, file)
+          if (uploadOf(which) === file) {
             delete STORED_PICTURE[which]
             writeLookSkin(which, LOOK_SKINS[which])
-            return noteUpload(which, '')
+            noteUpload(which, '')
+            return old && trashUpload(which, old)
           }
           ctx.storage.set(key, before ?? '')
         }
@@ -3718,19 +3730,20 @@ export default {
         // One from an older Atrium is still in the app's store, so nothing is lost
         // and the next start tries again.
         if (before !== image) noteUpload(which, 'This picture could not be saved. It shows until Hermes closes, and then the look has its previous picture again. Choose it once more to try again, or type the path of the file instead.')
+        await trashUpload(which, file)
       })
     }
     const readUpload = which => uploadJob(async () => {
       if (LOOK_SKINS[which].image !== UPLOADED) return
-      const read = await ctx.files.readText('data', uploadFile(which))
+      const read = await ctx.files.readText('data', uploadOf(which))
       if (atrDisposed || LOOK_SKINS[which].image !== UPLOADED) return
-      if (!read.ok && read.error !== 'not-found') {
+      const found = read.ok && isPictureData(read.text)
+      if (!found && read.error !== 'not-found') {
         // The file is there. Falling back to the preset would make the next moved
         // slider store that as the choice, and throw the file away.
-        console.warn(`[hermes-atrium] ${lookLabel(which)}'s picture could not be read from the data folder:`, read.message)
+        console.warn(`[hermes-atrium] ${lookLabel(which)}'s picture could not be read from the data folder:`, read.message || 'the file holds no picture')
         return noteUpload(which, 'Your uploaded picture could not be read. Atrium tries again the next time Hermes starts.')
       }
-      const found = read.ok && isPictureData(read.text)
       if (found) SENT_UPLOAD[which] = read.text
       holdSkin(which, { ...LOOK_SKINS[which], image: found ? read.text : presetSkin(which).image })
       appearanceAssets.set(appearanceAssets.get() + 1)
@@ -3738,12 +3751,9 @@ export default {
     })
     const removeUpload = which => {
       delete SENT_UPLOAD[which]
-      markUpload(which, false)
+      markUpload(which, undefined)
       noteUpload(which, '')
-      uploadJob(async () => {
-        const gone = await ctx.files.trash('data', uploadFile(which))
-        if (!gone.ok && gone.error !== 'not-found') console.warn(`[hermes-atrium] ${lookLabel(which)}'s old picture could not be moved to the trash, so ${uploadFile(which)} is still in the data folder:`, gone.message)
-      })
+      uploadJob(async () => { for (const file of uploadFiles(which)) await trashUpload(which, file) })
     }
     // The look on screen first. A whole picture here is one an older Atrium left
     // in the app's store: it is painted from there and moved.
@@ -3780,7 +3790,7 @@ export default {
     }
     const urlToPath = v => {
       const t = String(v || '')
-      if (t.startsWith('data:')) return 'uploaded'
+      if (t.startsWith('data:')) return UPLOADED
       if (!t.startsWith('file://')) return t
       // `file:///C:/x` decodes to `/C:/x`; a Windows path has no leading slash.
       const abs = decodeURI(t.slice(7)).replace(/^\/(?=[A-Za-z]:\/)/, '')
@@ -3855,6 +3865,8 @@ export default {
       for (const key of Object.keys(SKIN_DEFAULTS)) if (data[key] !== undefined && data[key] !== null && data[key] !== '') patch[key] = data[key]
       if (patch.image === UPLOADED || remotePicture(patch.image)) delete patch.image
       else if (patch.image) patch.image = currentMarker(which, pathToUrl(patch.image))
+      // An edit made while Hermes runs is a choice, also of the preset picture.
+      if (!switchTo && uploadOf(which) && isPresetPicture(which, patch.image)) delete patch.image
       // A file that still spells out nothing but the shipped Gruvbox defaults is
       // an untouched file the previous build wrote, not an instruction to paint
       // Gruvbox in a slot that is now a designed preset. Same rule as the stored
@@ -4083,8 +4095,7 @@ export default {
         }
         if (!img.naturalWidth) return resolve(dataUrl)
         let width = max, q = quality, out = encode(width, q)
-        // Halve the long edge and step the quality down: four rounds takes any
-        // realistic photograph under a couple of megabytes.
+        // Step the width and the quality down in turn until it fits.
         for (let i = 0; i < 8 && out.length > PICTURE_MAX; i += 1) {
           if (i % 2 === 1) q = Math.max(0.62, q - 0.08)
           else width = Math.max(640, Math.round(width * 0.72))
@@ -4095,17 +4106,16 @@ export default {
       img.onerror = () => resolve(dataUrl)
       img.src = dataUrl
     })
-    // The upload belongs to the look it was chosen on, and the last one chosen
-    // there wins: a large picture takes a second or two to fit.
-    const uploadTurn = {}
+    // The upload belongs to the look it was chosen on. A large picture takes a
+    // second or two to fit, and a picture chosen there meanwhile wins.
     const useImageFile = async file => {
       if (!file) return
       const which = look.get()
-      const turn = uploadTurn[which] = (uploadTurn[which] || 0) + 1
+      const turn = nextPicture(which)
       const raw = await readAsDataUrl(file)
       if (!raw) return
       const image = raw.length > PICTURE_MAX ? await shrinkDataUrl(raw) : raw
-      if (atrDisposed || turn !== uploadTurn[which]) return
+      if (atrDisposed || turn !== PICTURE_TURN[which]) return
       delete SENT_UPLOAD[which]   // choosing the same picture again is another try
       commitSkin({ ...skinOf(which), image }, which)
       appearanceAssets.set(appearanceAssets.get() + 1)

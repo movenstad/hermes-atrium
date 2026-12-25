@@ -121,8 +121,10 @@ Each of these has already caused a silent failure here.
    behind. So:
    - A picture never goes in there. An upload is a file in the plugin's data
      folder, one per look, written with `ctx.files`, which takes only text, up
-     to 4 MiB a file. The store holds no more than which looks use one
+     to 4 MiB a file. The store holds no more than which file each look uses
      (`UPLOADS_KEY`), and that is written after the file has been read back.
+   - Never write over the file a look is using. A new upload goes to the look's
+     other file name, and the old file goes to the trash once the new one is good.
    - `ctx.files` answers `not-found` for a missing file and other errors for one
      it cannot read. Only the first may fall back to the preset picture: the next
      save would store the preset as the choice and trash a file that is fine.

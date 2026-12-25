@@ -14,8 +14,9 @@
 //   - the gallery names and previews the right look;
 //   - a knob move persists the marker plus the palette, to the record and to the
 //     theme file, and does not leak into another slot;
-//   - Reset returns a slot to its own preset, and an upload under the picture
-//     key is cleared rather than winning on the next read;
+//   - Reset returns a slot to its own preset, and moves its upload to the trash;
+//   - an upload is never lost: not by a failed save, a move from local storage, a
+//     file that cannot be read, or a while on an older Atrium;
 //   - an install from the previous build adopts the presets but keeps real edits;
 //   - the classic layout pauses the plugin without storing anything, and the
 //     redesigned one brings the same look back;
@@ -1306,7 +1307,10 @@ async function main() {
   const alerts = async () => { await settings(); return view.evaluate(() => [...document.querySelectorAll('#atrium-settings [role=alert]')].map(n => n.textContent).join(' | ')) }
   const until = async (what, ms = 8000) => { for (let t = 0; t < ms; t += 50) { if (await what()) return true; await view.waitForTimeout(50) } return false }
   const largest = () => view.evaluate(() => Math.max(...Object.values(localStorage).map(v => v.length)))
-  const saved = name => until(async () => folder.files.has(`data/${name}.txt`) && (await readRecord('uploads'))?.includes(name))
+  // The picture in the file a look's mark names.
+  const uploadOf = async (name = 'custom2') => folder.files.get('data/' + (await readRecord('uploads'))?.[name])
+  const saved = name => until(async () => Boolean(await uploadOf(name)))
+  const MARK = { uploads: { custom2: 'custom2.txt' } }
   const STALHEIM = '/assets/johan-christian-dahl-stalheim.jpg'
   const brief = text => String(text).slice(0, 40)
   const FILE = 'data/custom2.txt'
@@ -1361,12 +1365,19 @@ async function main() {
   folder.calls.length = 0
   await open()
   check('at a start the look on screen is read first', folder.calls[0] === 'readText ' + FILE && folder.calls.includes('readText data/custom3.txt'), folder.calls.join(' | '))
+  await settings()
+  await pickLook('Custom 3')
+  folder.calls.length = 0
+  await open()
+  check('whichever look that is', folder.calls[0] === 'readText data/custom3.txt' && folder.calls.includes('readText ' + FILE), folder.calls.join(' | '))
+  await settings()
+  await pickLook('Custom 2')
 
   // Removing it: Reset, a shipped picture or a path.
   await settings()
   await resetLook()
   check('Reset moves the file to the trash and brings the preset back',
-    await until(() => folder.trashed.get(FILE) === red) && !folder.files.has(FILE) && (await shownPicture()).endsWith(STALHEIM) && !(await readRecord('uploads')).includes('custom2'), brief(await shownPicture()))
+    await until(() => folder.trashed.get(FILE) === red) && !folder.files.has(FILE) && (await shownPicture()).endsWith(STALHEIM) && !(await readRecord('uploads')).custom2, brief(await shownPicture()))
   await open()
   check('it stays gone after a restart, and the other look keeps its own', (await shownPicture()).endsWith(STALHEIM) && folder.files.get('data/custom3.txt') === blue)
   // The way back from the trash that the README gives.
@@ -1392,7 +1403,8 @@ async function main() {
   await choose(large)
   check('an upload larger than the old limit is kept as it is', large.length > 1_250_000 && large.length <= 4_000_000 && await saved('custom2') && folder.files.get(FILE) === large, String(large.length))
   await choose(tooLarge)
-  check('one over the new limit is fitted', tooLarge.length > 4_000_000 && await until(() => folder.files.get(FILE)?.startsWith('data:image/jpeg')) && folder.files.get(FILE).length <= 4_000_000 && folder.files.get(FILE).length > 1_250_000, `${tooLarge.length} to ${folder.files.get(FILE)?.length}`)
+  check('one over the new limit is fitted', tooLarge.length > 4_000_000 && await until(async () => (await uploadOf())?.startsWith('data:image/jpeg')) && (await uploadOf())?.length <= 4_000_000 && (await uploadOf())?.length > 1_250_000, `${tooLarge.length} to ${(await uploadOf())?.length}`)
+  check('a new upload leaves one file, with the one before it in the trash', await until(() => folder.files.size === 1) && folder.trashed.get(FILE) === large, [...folder.files.keys()].join(' '))
 
   // The look it was chosen on, whatever is on screen when it is ready.
   await fresh()
@@ -1404,41 +1416,69 @@ async function main() {
   await settings()
   await pickLook('Custom 2')
   check('and it shows on that look', (await shownPicture()).startsWith('data:image/jpeg'), brief(await shownPicture()))
-  // Both in one go, so the large one is still being fitted when the second is in.
-  await settings()
-  await view.evaluate(async urls => {
-    const input = document.querySelector('#atrium-settings input[type=file]')
-    const files = await Promise.all(urls.map(async url => new File([await (await fetch(url)).blob()], 'photo.png', { type: 'image/png' })))
-    for (const file of files) {
-      const list = new DataTransfer()
-      list.items.add(file)
-      input.files = list.files
-      input.dispatchEvent(new Event('change', { bubbles: true }))
-    }
-  }, [tooLarge, green])
-  await view.waitForTimeout(3000)
-  check('of two uploads the one chosen last stays', (await shownPicture()) === green && folder.files.get(FILE) === green, brief(await shownPicture()))
+  // All in one go, so the large one is still being fitted when the next choice
+  // is made.
+  const chooseLargeThen = async (next, arg) => {
+    await settings()
+    await view.evaluate(async ([urls, next, arg]) => {
+      const input = document.querySelector('#atrium-settings input[type=file]')
+      const files = await Promise.all(urls.map(async url => new File([await (await fetch(url)).blob()], 'photo.png', { type: 'image/png' })))
+      const send = file => {
+        const list = new DataTransfer()
+        list.items.add(file)
+        input.files = list.files
+        input.dispatchEvent(new Event('change', { bubbles: true }))
+      }
+      send(files[0])
+      if (next === 'upload') send(files[1])
+      if (next === 'path') {
+        const box = document.querySelector('#atrium-settings input[aria-label="Picture path"]')
+        box.value = arg
+        box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+      }
+      if (next === 'reset') {
+        const button = [...document.querySelectorAll('#atrium-settings button')].find(x => x.textContent.trim() === 'Reset look')
+        button.click()
+        button.click()
+      }
+      if (next === 'slider') {
+        const r = document.querySelector(`#atrium-settings input[type=range][aria-label="${arg}"]`)
+        r.value = '0.9'
+        r.dispatchEvent(new Event('change', { bubbles: true }))
+      }
+    }, [[tooLarge, green], next, arg])
+    await view.waitForTimeout(3000)
+  }
+  await chooseLargeThen('upload')
+  check('of two uploads the one chosen last stays', (await shownPicture()) === green && (await uploadOf()) === green, brief(await shownPicture()))
+  await chooseLargeThen('path', '/fake/home/Pictures/mine.jpg')
+  check('a path chosen while an upload is being fitted stays', (await shownPicture()).endsWith('/Pictures/mine.jpg') && !folder.files.size, brief(await shownPicture()))
+  await chooseLargeThen('reset')
+  check('and so does a Reset', (await shownPicture()).endsWith(STALHEIM) && !folder.files.size, brief(await shownPicture()))
+  await chooseLargeThen('slider', 'Sessions panel and cards')
+  check('but a moved slider does not cancel the upload', (await shownPicture()).startsWith('data:image/jpeg') && Number((await readRecord('skin2'))?.card) === 0.9, brief(await shownPicture()))
 
   // A picture that cannot be saved is said so, and what was there stays.
   await fresh()
   await open()
   await choose(red)
   await saved('custom2')
-  for (const fail of ['writeText', 'short', 'readText']) {
+  const failSave = async fail => {
     folder.fail = fail
     await choose(blue)
-    await view.waitForTimeout(400)
-    const said = await alerts()
-    check(`a failed save (${fail}) is told in the settings, with the picture on screen`, /could not be saved/.test(said) && (await shownPicture()) === blue, said || 'no message')
+    const told = await until(async () => /could not be saved/.test(await alerts()))
     folder.fail = ''
-    if (fail === 'writeText') {
-      check('the earlier file stays as it was', folder.files.get(FILE) === red)
-      await open()
-      check('and is back after a restart', (await shownPicture()) === red && !(await alerts()), brief(await shownPicture()))
-    }
+    return told
   }
+  for (const fail of ['writeText', 'short', 'readText']) {
+    check(`a failed save (${fail}) is told in the settings, with the picture on screen`, await failSave(fail) && (await shownPicture()) === blue, await alerts() || 'no message')
+    check(`the earlier file stays as it was, alone (${fail})`, await until(() => folder.files.size === 1) && (await uploadOf()) === red, [...folder.files].map(([k, v]) => `${k} ${v.length}`).join(' '))
+    await open()
+    check(`and is back after a restart (${fail})`, (await shownPicture()) === red && !(await alerts()), brief(await shownPicture()))
+  }
+  await failSave('writeText')
   await choose(blue)
-  check('choosing the same picture again saves it and clears the message', await until(async () => folder.files.get(FILE) === blue && !(await alerts())), await alerts())
+  check('choosing the same picture again saves it and clears the message', await until(async () => (await uploadOf()) === blue && !(await alerts())), await alerts())
   for (const [what, seed, ends] of [
     ['a path', { skinImage2: 'file:///fake/home/Pictures/mine-and-long-enough.jpg' }, 'mine-and-long-enough.jpg'],
     ['another shipped picture', { skin2: { card: 0.9, image: 'assets/johan-christian-dahl-the-watzmann.jpg' } }, 'the-watzmann.jpg']
@@ -1453,10 +1493,10 @@ async function main() {
   }
 
   // A file that cannot be read is not a file that is gone.
-  await fresh({ uploads: ['custom2'] })
+  await fresh(MARK)
   await open()
   check('a missing file gives the preset picture', (await shownPicture()).endsWith(STALHEIM), brief(await shownPicture()))
-  await fresh({ uploads: ['custom2'] })
+  await fresh(MARK)
   folder.files.set(FILE, red)
   folder.fail = 'readText'
   await open()
@@ -1465,15 +1505,20 @@ async function main() {
   await view.waitForTimeout(300)
   folder.fail = ''
   await open()
-  check('and it is kept for the next start', folder.files.get(FILE) === red && !folder.trashed.size && (await shownPicture()) === red, brief(await shownPicture()))
+  check('and it is kept for the next start', folder.files.size === 1 && folder.files.get(FILE) === red && !folder.trashed.size && (await shownPicture()) === red, brief(await shownPicture()))
+
+  await fresh(MARK)
+  folder.files.set(FILE, 'not a picture')
+  await open()
+  check('nor is a file that holds something else thrown away', /could not be read/.test(await alerts()) && folder.files.has(FILE) && !folder.trashed.size, await alerts())
 
   // Moving what an older Atrium kept in local storage.
   const old = { skinImage2: red, skinImage3: blue }
-  await fresh(old)
+  await fresh({ ...old, ...MARK })
   folder.files.set(FILE, green)
   await open()
   check('pictures in local storage are moved to the folder, also over an older file',
-    await saved('custom3') && folder.files.get(FILE) === red && folder.files.get('data/custom3.txt') === blue && !(await readRecord('skinImage2')) && !(await readRecord('skinImage3')) && (await largest()) < 2000)
+    await until(async () => (await uploadOf()) === red && (await uploadOf('custom3')) === blue && folder.files.size === 2) && folder.trashed.get(FILE) === green && !(await readRecord('skinImage2')) && !(await readRecord('skinImage3')) && (await largest()) < 2000)
   check('the same picture shows, before and after', (await shownPicture()) === red && (await view.evaluate(() => window.__asked)).join() === red)
   await open()
   check('and after the next start', (await shownPicture()) === red && !(await alerts()))
@@ -1503,51 +1548,94 @@ async function main() {
   // the folder alone, writes a whole record for every look with a theme file,
   // and puts the shipped painting's path under Gruvbox's picture key.
   const painting = 'file:///fake/home/.hermes/desktop-plugins/hermes-atrium/assets/charles-william-wyllie-the-backwater.jpg'
-  for (const [look, name, seed] of [['custom2', 'skin2', {}], ['gruvbox', 'gruvboxSkin', { gruvboxSkinImage: painting }]]) {
-    await fresh({ look, uploads: [look], [name]: { card: 0.9, ...(look === 'custom2' ? { image: 'assets/johan-christian-dahl-stalheim.jpg' } : {}) }, ...seed })
+  // Once a slider is moved there, the look's theme file names its own preset's
+  // picture, because that build knows of no other.
+  const leaveThemeFile = (name, data) => view.evaluate(([file, text]) => sessionStorage.setItem('files', JSON.stringify([[file, text]])), [`/fake/home/.hermes/${name}`, JSON.stringify(data)])
+  const stalheim = 'assets/johan-christian-dahl-stalheim.jpg'
+  for (const [look, name, seed, file, named] of [
+    ['custom2', 'skin2', { skin2: { card: 0.9, image: stalheim } }, 'hermes-atrium-theme-2.json', stalheim],
+    ['gruvbox', 'gruvboxSkin', { gruvboxSkin: { card: 0.9 }, gruvboxSkinImage: painting }, 'hermes-atrium-theme-gruvbox.json', painting.replace('file:///fake/home', '~')]
+  ]) for (const slider of [false, true]) {
+    await fresh({ look, uploads: { [look]: `${look}.txt` }, ...seed })
     folder.files.set(`data/${look}.txt`, red)
+    if (slider) await leaveThemeFile(file, { image: named, card: 0.8 })
     await open()
-    check(`the file is used again after a while on an older Atrium (${look})`, (await shownPicture()) === red, brief(await shownPicture()))
+    check(`the file is used again after a while on an older Atrium (${look}${slider ? ', slider moved there' : ''})`,
+      (await shownPicture()) === red && !folder.trashed.size && Number((await readRecord(name))?.card ?? 0.9) === (slider ? 0.8 : 0.9), `${brief(await shownPicture())} ${(await readRecord(name))?.card}`)
+    await open()
+    check('and at the start after that', (await shownPicture()) === red && !folder.trashed.size, brief(await shownPicture()))
   }
+  // Gruvbox still has that path under its key. It must not come back later.
+  await typePath('assets/johan-christian-dahl-the-watzmann.jpg')
+  await view.evaluate(() => sessionStorage.setItem('files', '[]'))
+  await open()
+  check('a picture chosen after that stays', (await shownPicture()).endsWith('the-watzmann.jpg'), brief(await shownPicture()))
   for (const [what, seed, ends] of [
     ['path', { skinImage2: 'file:///fake/home/Pictures/mine-and-long-enough.jpg' }, 'mine-and-long-enough.jpg'],
-    ['shipped picture', { skin2: { card: 0.9, image: 'assets/johan-christian-dahl-the-watzmann.jpg' } }, 'the-watzmann.jpg']
+    ['shipped picture', { skin2: { card: 0.9, image: 'assets/johan-christian-dahl-the-watzmann.jpg' } }, 'the-watzmann.jpg'],
+    ["path to Gruvbox's painting", { skin2: { card: 0.9 }, skinImage2: painting }, 'the-backwater.jpg']
   ]) {
-    await fresh({ uploads: ['custom2'], ...seed })
+    await fresh({ ...MARK, ...seed })
     folder.files.set(FILE, red)
     await open()
     check(`but a ${what} chosen there wins`, (await shownPicture()).endsWith(ends), brief(await shownPicture()))
   }
+  await resetLook()
+  await view.evaluate(() => sessionStorage.setItem('files', '[]'))
+  await open()
+  check('and Reset after that brings the preset back for good', (await shownPicture()).endsWith(STALHEIM), brief(await shownPicture()))
 
   // The theme file: "uploaded" keeps the upload, a path replaces it.
-  const themeOf2 = image => view.evaluate(([file, text]) => sessionStorage.setItem('files', JSON.stringify([[file, text]])), ['/fake/home/.hermes/hermes-atrium-theme-2.json', JSON.stringify({ image, card: 0.9 })])
-  await fresh({ uploads: ['custom2'] })
+  const themeOf2 = image => leaveThemeFile('hermes-atrium-theme-2.json', { image, card: 0.9 })
+  await fresh(MARK)
   folder.files.set(FILE, red)
   await themeOf2('uploaded')
   await open()
   check('a theme file that says "uploaded" keeps the upload', (await shownPicture()) === red && folder.files.get(FILE) === red && Number((await readRecord('skin2'))?.card) === 0.9)
   // One an earlier build wrote and nobody edited takes the new preset's colours.
-  await view.evaluate(([file, text]) => sessionStorage.setItem('files', JSON.stringify([[file, text]])), ['/fake/home/.hermes/hermes-atrium-theme-2.json', JSON.stringify({ ...prevDefault, image: 'uploaded' })])
+  await leaveThemeFile('hermes-atrium-theme-2.json', { ...prevDefault, image: 'uploaded' })
   await open()
   check('an untouched theme file from an earlier build keeps it too', (await shownPicture()) === red && folder.files.get(FILE) === red && !folder.trashed.size, brief(await shownPicture()))
   await themeOf2('/fake/home/Pictures/mine.jpg')
   await open()
   check('one that names a path replaces it', (await shownPicture()).endsWith('mine.jpg') && folder.trashed.get(FILE) === red)
 
-  // Reset while the file is still being written.
+  // Naming the look's own preset while Hermes runs is a choice of yours.
+  await fresh(MARK)
+  folder.files.set(FILE, red)
+  await open()
+  await view.evaluate(image => window.__bridge.files.set('/fake/home/.hermes/hermes-atrium-theme-2.json', JSON.stringify({ image, card: 0.9 })), stalheim)
+  check('and so does one edited to name the preset picture', await until(async () => (await shownPicture()).endsWith(STALHEIM)) && await until(() => folder.trashed.get(FILE) === red), brief(await shownPicture()))
+
+  // A file that could not be moved to the trash goes with the next Reset.
   await fresh()
   await open()
-  folder.hold = new Promise(done => { release = done })
   await choose(red)
-  await until(() => folder.calls.includes('writeText ' + FILE))
+  await saved('custom2')
+  folder.fail = 'trash'
   await resetLook()
-  release()
-  folder.hold = null
-  check('Reset during a slow save leaves no file', await until(() => folder.trashed.has(FILE)) && !folder.files.size && !(await readRecord('uploads'))?.length && (await shownPicture()).endsWith(STALHEIM))
+  await until(() => folder.calls.some(c => c.startsWith('trash')))
+  folder.fail = ''
+  await open()
+  await resetLook()
+  check('Reset tries again to move a file to the trash', await until(() => folder.trashed.get(FILE) === red) && !folder.files.size)
+
+  // Another choice while the file is still being written.
+  for (const [what, act, ends] of [['Reset', resetLook, STALHEIM], ['a path', () => typePath('/fake/home/Pictures/mine.jpg'), '/Pictures/mine.jpg']]) {
+    await fresh()
+    await open()
+    folder.hold = new Promise(done => { release = done })
+    await choose(red)
+    await until(() => folder.calls.includes('writeText ' + FILE))
+    await act()
+    release()
+    folder.hold = null
+    check(`${what} during a slow save leaves no file`, await until(() => folder.trashed.has(FILE)) && !folder.files.size && !(await readRecord('uploads'))?.custom2 && (await shownPicture()).endsWith(ends))
+  }
 
   // A stop in any of the waits: nothing is painted, stored or started after it.
   for (const [when, prepare, waitFor] of [
-    ['a read', async () => { await fresh({ uploads: ['custom2'] }); folder.files.set(FILE, red) }, 'readText ' + FILE],
+    ['a read', async () => { await fresh(MARK); folder.files.set(FILE, red) }, 'readText ' + FILE],
     ['a move', () => fresh(old), 'writeText ' + FILE]
   ]) {
     await prepare()
