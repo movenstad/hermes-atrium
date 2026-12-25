@@ -195,7 +195,8 @@ Each look has an editable file in your Hermes home folder:
 **Theme file** in Settings opens the one for the selected look, creating it
 from the look's current values if needed. Every key is optional; anything left
 out keeps its default. Edit it in any editor and the app follows within a couple
-of seconds. Moving a knob in Settings writes it back.
+of seconds. Moving a knob in Settings writes it back. A Windows path can be
+pasted into `image` as it is, with single backslashes.
 
 The keys at the top of a file are the dark mode colours and opacities. The
 `light` block holds the same keys for light mode. A file from an earlier version

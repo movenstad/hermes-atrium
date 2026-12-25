@@ -167,7 +167,7 @@ window.__resolvedMode = 'dark'
 // A test can make one bridge call slow.
 const disk = async name => { if (sessionStorage.getItem('slow') === name) await new Promise(r => startTimeout(r, 400)) }
 window.hermesDesktop = {
-  desktopPluginsRoot: async () => '/fake/home/.hermes/desktop-plugins',
+  desktopPluginsRoot: async () => sessionStorage.getItem('root') || '/fake/home/.hermes/desktop-plugins',
   readDir: async (dir) => {
     window.__bridge.calls.push(['readDir', dir])
     await disk('readDir')
@@ -1709,6 +1709,63 @@ async function main() {
   await leaveThemeFile(THEME.custom2, { image: '/fake/home/Pictures/assets/backwater.jpg' })
   await open()
   check('a picture of yours in a folder named assets is used', await shows('custom2', '/Pictures/assets/backwater.jpg'), await state('custom2'))
+
+  // The painting is written by its short name, as the settings show it. The full
+  // path goes stale when the folder moves, and names the user in a shared file.
+  const shortPainting = 'assets/charles-william-wyllie-the-backwater.jpg'
+  const bridgeFile = path => view.evaluate(file => { const text = window.__bridge.files.get(file); return text ? JSON.parse(text) : null }, path)
+  await fresh({ look: 'gruvbox' })
+  await open()
+  await resetLook()
+  const gruvboxFile = await bridgeFile(`/fake/home/.hermes/${THEME.gruvbox}`)
+  check("Gruvbox's theme file names its picture by the short name", gruvboxFile?.image === shortPainting, String(gruvboxFile?.image))
+  // An older Atrium reads that name into its record and writes it back, and does
+  // not know of an upload made since.
+  for (const [what, seed, file] of [['file', {}, { image: shortPainting, card: 0.9 }], ['record', { gruvboxSkin: { image: shortPainting, card: 0.9 } }, null]]) {
+    await fresh({ look: 'gruvbox', uploads: { gruvbox: 'gruvbox.txt' }, ...seed })
+    folder.files.set('data/gruvbox.txt', red)
+    if (file) await leaveThemeFile(THEME.gruvbox, file)
+    await open()
+    check(`the short name in an older ${what} keeps the upload`, (await shownPicture()) === red && !folder.trashed.size, await state('gruvbox'))
+  }
+
+  // Windows. The path is put in the file as text, the way it is pasted.
+  const winHome = String.raw`C:\Users\me`, winRoot = winHome + String.raw`\AppData\Local\hermes\desktop-plugins`
+  const winFile = root => root.replace('desktop-plugins', THEME.gruvbox)
+  const onWindows = async (image, { root = winRoot, live = false } = {}) => {
+    const text = `{\n  "image": "${image}",\n  "card": 0.9\n}`
+    await fresh({ look: 'gruvbox' })
+    await view.evaluate(([root, files]) => { sessionStorage.setItem('root', root); sessionStorage.setItem('files', JSON.stringify(files)) }, [root, live ? [] : [[winFile(root), text]]])
+    await open()
+    if (live) await view.evaluate(([file, text]) => window.__bridge.files.set(file, text), [winFile(root), text])
+    if (live) await until(async () => (await readRecord('gruvboxSkin'))?.card === 0.9)
+    return shownPicture()
+  }
+  const winPicture = 'file:///C:/Users/me/Pictures/new/bar.png'
+  for (const image of [
+    String.raw`C:\Users\me\Pictures\new\bar.png`, String.raw`C:\\Users\\me\\Pictures\\new\\bar.png`, 'C:/Users/me/Pictures/new/bar.png',
+    '~/Pictures/new/bar.png', String.raw`~\Pictures\new\bar.png`, String.raw`~\\Pictures\\new\\bar.png`
+  ]) {
+    const got = await onWindows(image)
+    check(`a Windows path in the theme file works (${image})`, got === winPicture, got)
+  }
+  const pastedLive = await onWindows(String.raw`C:\Users\me\Pictures\new\bar.png`, { live: true })
+  check('and while Hermes runs', pastedLive === winPicture, pastedLive)
+  // Every backslash here starts a valid escape, so the file reads without an error.
+  const escapes = await onWindows(String.raw`D:\new\bar.png`)
+  check('a pasted path is not read as escapes', escapes === 'file:///D:/new/bar.png', JSON.stringify(escapes))
+  const unicode = await onWindows(String.raw`C:/Pictures/bl\u00e5.png`)
+  check('an escape in a path with forward slashes still counts', decodeURI(unicode) === 'file:///C:/Pictures/blå.png', unicode)
+  const dotHermes = await onWindows('~/Pictures/new/bar.png', { root: winHome + String.raw`\.hermes\desktop-plugins` })
+  check('~ works with a .hermes folder on Windows', dotHermes === winPicture, dotHermes)
+  const elsewhere = await onWindows('~/Pictures/new/bar.png', { root: String.raw`D:\hermes\desktop-plugins` })
+  check('~ is left as typed when the home folder is not known', elsewhere === '~/Pictures/new/bar.png', elsewhere)
+  await onWindows('C:/Users/me/Pictures/new/bar.png')
+  await settings()
+  await typePath(String.raw`~\Pictures\typed.png`)
+  const winWritten = await bridgeFile(winFile(winRoot))
+  check('the picture box takes ~ on Windows, and the file gets it back short', (await shownPicture()) === 'file:///C:/Users/me/Pictures/typed.png' && winWritten?.image === '~/Pictures/typed.png', `${await shownPicture()} ${winWritten?.image}`)
+  await view.evaluate(() => sessionStorage.removeItem('root'))
 
   // A file that could not be moved to the trash goes with the next Reset.
   await fresh()
