@@ -86,9 +86,9 @@ yes when the installer asks).
 ## Settings
 
 The settings page edits whichever look is selected. The other looks keep their
-own values. To open it, press **Atrium** in the app's left menu, below the
-other destinations. You can also find Hermes Atrium in **Hermes Market**, open
-its card and press the gear.
+own values. To open it, press Ctrl+K (⌘K on a Mac), type `atrium` and choose
+**Open Atrium settings**. You can also find Hermes Atrium in **Hermes Market**,
+open its card and press the gear.
 
 | Section | What is in it |
 | --- | --- |
@@ -109,7 +109,7 @@ applies it on Enter or when you leave the box. Web addresses are refused.
 Hermes can still be switched back to its classic layout. Atrium pauses there: no
 picture, no glass, no reply panels and no animations of its own. The theme
 colours of your look and the copyable cards in replies stay, and so do the look
-picker in the status bar and the **Atrium** row in the left menu. The settings
+picker in the status bar and the **Open Atrium settings** command. The settings
 page shows only the looks. Turn **Redesigned interface** back on under Settings,
 Appearance, and everything returns as you left it, without a restart. The
 popped-out Browser window always uses the classic layout, so Atrium paints

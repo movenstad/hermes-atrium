@@ -23,6 +23,7 @@
 //   - Atrium follows the theme and the mode from the SDK's theme hook: a preview
 //     changes nothing, a pick pauses it, and an accent set in chat stays until a
 //     look or a colour changes;
+//   - the command palette opens the settings, and the left menu has no row;
 //   - stopping the plugin, a load that fails partway and a reload leave no timer,
 //     listener, style or attribute behind;
 //   - the copy check and the Theme file button follow what really happened;
@@ -49,9 +50,11 @@ export const atom = (init) => {
 }
 export const useValue = (a) => a.get()
 // A focused session, so the chat mark follows host state as it does in the app.
-export const host = { state: { focusedSessionId: atom('run-1'), focusedStoredSessionId: atom(null) } }
+export const host = { state: { focusedSessionId: atom('run-1'), focusedStoredSessionId: atom(null) }, navigate: path => { window.__route = path } }
+// Builds the address the way Hermes 1.0.0 does (contrib/settings-pages.ts).
+export const pluginSettingsHref = plugin => '/settings?' + new URLSearchParams({ tab: 'plugins', plugin })
 // The area names, as Hermes 1.0.0 exports them.
-export const CHAT_EMPTY_AREA = 'chat.empty', SIDEBAR_NAV_AREA = 'sidebar.nav', THEMES_AREA = 'themes', TRANSCRIPT_DIRECTIVE_AREA = 'transcript.directives'
+export const CHAT_EMPTY_AREA = 'chat.empty', PALETTE_AREA = 'palette', SIDEBAR_NAV_AREA = 'sidebar.nav', THEMES_AREA = 'themes', TRANSCRIPT_DIRECTIVE_AREA = 'transcript.directives'
 export const STATUSBAR_AREAS = { left: 'statusBar.left', right: 'statusBar.right' }
 export const TITLEBAR_AREAS = { center: 'titleBar.center', left: 'titleBar.left', right: 'titleBar.right' }
 const el = (tag) => (props) => {
@@ -350,6 +353,16 @@ async function main() {
 
   check('plugin registers', await view.evaluate(() => window.__registered === true))
   check('settings page contributed', await view.evaluate(() => !!window.__settings))
+  // Runs every palette entry the way the palette does, and says where it led.
+  const runCommands = () => view.evaluate(() => window.__contribs.filter(c => c.area === 'palette').map(c => {
+    window.__route = ''
+    c.data.run()
+    return `${c.data.label} -> ${window.__route}`
+  }).join(' | '))
+  const OPENS_SETTINGS = 'Open Atrium settings -> /settings?tab=plugins&plugin=hermes-atrium'
+  const commands = await runCommands()
+  check('one palette command opens the settings page', commands === OPENS_SETTINGS, commands)
+  check('nothing is registered in the left menu', await view.evaluate(() => !window.__contribs.some(c => c.area === 'sidebar.nav')))
   check('painting resolved', logs.some(l => l.includes('[hermes-atrium] painting:')), logs.find(l => l.includes('painting:')) || 'no line')
   check('no page errors', !logs.some(l => l.startsWith('[pageerror]')), logs.filter(l => l.startsWith('[pageerror]')).join(' | '))
   const sheet = await view.evaluate(() => [
@@ -938,6 +951,7 @@ async function main() {
   await appShell(false)
   await view.waitForTimeout(400)
   check('the classic layout keeps only the card and icon styles', ids(await painted()) === KEPT, ids(await painted()))
+  check('the classic layout keeps the palette command', (await runCommands()) === OPENS_SETTINGS)
   check('pausing stores nothing and asks for no theme', (await stored()) === storedBefore && (await themeAsks()) === asksBefore)
   await appMode('light')
   await appMode('dark')
