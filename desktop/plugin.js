@@ -3418,6 +3418,9 @@ export default {
     // preset picture in the theme file, and writes the shipped painting's path
     // under Gruvbox's key at every start. Neither is a choice someone made.
     const isPresetPicture = (which, image) => image === presetSkin(which).image || (which === 'gruvbox' && String(image).endsWith(`/assets/${PAINTING_FILE}`))
+    // The shipped painting. Older builds wrote it into theme files by its path,
+    // under this name or the one it had before, backwater.jpg.
+    const isShippedPainting = image => /(?:^|[\\/]desktop-plugins[\\/][^\\/]+[\\/])assets[\\/](?:charles-william-wyllie-the-)?backwater\.jpg$/i.test(image)
     const SKIN_STORES = {
       // Gruvbox has a file too, so every look can be edited and shared the same
       // way. It is new, so it takes a new name; the Custom files keep theirs.
@@ -3810,6 +3813,9 @@ export default {
     // What was last read or written, per file. A poll compares the text it gets
     // against this, so an untouched file costs one read and no repaint.
     const LAST_CONFIG_TEXT = {}
+    // The picture each file was last seen to name, '' for none. Only a change from
+    // it is a choice: an older Atrium may have written what is there at first.
+    const SEEN_IMAGE = {}
     // Every knob move rewrites the look's file, and the poll reads that same
     // file. The two race in both directions: a read can start before a knob
     // moves, or return while the write it wrote is still landing and so hand
@@ -3830,6 +3836,7 @@ export default {
       state.pending += 1
       try {
         await desk.writeTextFile(path, text)
+        SEEN_IMAGE[which] = urlToPath(sk.image)
         return true
       } catch {
         return false
@@ -3856,31 +3863,38 @@ export default {
       // the text is older than what the app already has.
       if (state.started !== writesAtStart || state.pending > 0) return
       const text = res && res.ok !== false && typeof res.text === 'string' ? res.text : null
+      if (text === null) SEEN_IMAGE[which] ??= ''
       if (text === null || text === LAST_CONFIG_TEXT[which]) return
       LAST_CONFIG_TEXT[which] = text
       let data
       try { data = JSON.parse(text) } catch (error) { console.warn(`[hermes-atrium] ${SKIN_STORES[which].file} is not valid JSON:`, String(error)); return }
       if (!data || typeof data !== 'object') return
+      const chosen = which in SEEN_IMAGE && SEEN_IMAGE[which] !== (data.image ?? '')
+      SEEN_IMAGE[which] = data.image ?? ''
       const patch = {}
       for (const key of Object.keys(SKIN_DEFAULTS)) if (data[key] !== undefined && data[key] !== null && data[key] !== '') patch[key] = data[key]
       if (patch.image === UPLOADED || remotePicture(patch.image)) delete patch.image
       else if (patch.image) patch.image = currentMarker(which, pathToUrl(patch.image))
-      // An edit made while Hermes runs is a choice, also of the preset picture.
-      if (!switchTo && uploadOf(which) && isPresetPicture(which, patch.image)) delete patch.image
+      // An older Atrium names the preset picture beside an upload it knows nothing of.
+      if (!chosen && uploadOf(which) && isPresetPicture(which, patch.image)) delete patch.image
       // A file that still spells out nothing but the shipped Gruvbox defaults is
       // an untouched file the previous build wrote, not an instruction to paint
       // Gruvbox in a slot that is now a designed preset. Same rule as the stored
       // record, for the same reason: this is the other half of the same upgrade.
-      // A real picture (a path or an upload) still wins, because a slot someone
-      // put their own photograph in is not untouched.
+      // A picture still wins: the one the file names, unless an older Atrium could
+      // have written it there, and else the one the look has (a path or an upload).
+      // Changing the file back to the preset's picture gives the preset's. On a
+      // Custom look the shipped painting is never taken for a choice.
       // The file never holds `edited`, so the record answers for it.
       const edited = hasRetiredEdit(data) || hasRetiredEdit(LOOK_SKINS[which])
       const untouched = !edited && isShippedDefaults(data, which)
       const keepPicture = STORED_PICTURE[which] || isUpload(LOOK_SKINS[which].image) ? { image: LOOK_SKINS[which].image || skin.get().image } : {}
+      const own = isPresetPicture(which, patch.image) || (which === 'gruvbox' && isShippedPainting(patch.image))
+      const picture = own && chosen ? {} : patch.image && !own && !isShippedPainting(patch.image) ? { image: patch.image } : keepPicture
       const preset = presetSkin(which)
       const light = { ...preset.light, ...modeValues(data.light) }
       const next = untouched
-        ? { ...preset, ...keepPicture, light }
+        ? { ...preset, ...picture, light }
         : { ...preset, ...(patch.image ? {} : { image: LOOK_SKINS[which].image || skin.get().image }), ...patch, light, ...(edited ? { edited } : {}) }
       if (!switchTo || look.get() !== which) {
         // Startup, or a look that is not on screen: seed the record and leave
