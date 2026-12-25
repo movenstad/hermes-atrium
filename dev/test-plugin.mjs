@@ -1607,6 +1607,63 @@ async function main() {
   await view.evaluate(image => window.__bridge.files.set('/fake/home/.hermes/hermes-atrium-theme-2.json', JSON.stringify({ image, card: 0.9 })), stalheim)
   check('and so does one edited to name the preset picture', await until(async () => (await shownPicture()).endsWith(STALHEIM)) && await until(() => folder.trashed.get(FILE) === red), brief(await shownPicture()))
 
+  // A picture is the only thing edited in the file. Everything else in it is what
+  // the look came with, or is left out, so the file as a whole looks untouched.
+  const THEME = { gruvbox: 'hermes-atrium-theme-gruvbox.json', custom2: 'hermes-atrium-theme-2.json' }
+  const RECORD = { gruvbox: ['gruvboxSkin', '#282828'], custom2: ['skin2', '#2f2b22'] }
+  const mine = '/fake/home/Pictures/mine.jpg', watzmann = 'assets/johan-christian-dahl-the-watzmann.jpg'
+  const editFile = (look, data) => view.evaluate(([file, text]) => window.__bridge.files.set(file, text), [`/fake/home/.hermes/${THEME[look]}`, JSON.stringify(data)])
+  const shows = async (look, image) => (await shownPicture()).endsWith(image) && (await readRecord(RECORD[look][0]))?.ground === RECORD[look][1]
+  const state = async look => `${brief((await shownPicture()).split('/').pop())} ${(await readRecord(RECORD[look][0]))?.ground}`
+  for (const [look, keys, image] of [['gruvbox', 'every key', mine], ['gruvbox', 'no other key', mine], ['gruvbox', 'no other key', watzmann], ['custom2', 'every key', mine], ['custom2', 'no other key', mine]]) {
+    const name = `${look}, ${keys}, ${image.split('/').pop()}`
+    await fresh({ look })
+    await open()
+    await resetLook()   // writes the look's whole file
+    const whole = await view.evaluate(file => JSON.parse(window.__bridge.files.get(file)), `/fake/home/.hermes/${THEME[look]}`)
+    const edited = keys === 'every key' ? { ...whole, image } : { image }
+    await editFile(look, edited)
+    check(`a picture named in the theme file is used while Hermes runs (${name})`, await until(() => shows(look, image)), await state(look))
+    await fresh({ look })
+    await leaveThemeFile(THEME[look], edited)
+    await open()
+    check('and at a start', await shows(look, image), await state(look))
+    await open()
+    check('and at the start after that', await shows(look, image), await state(look))
+  }
+  // Back to the picture the look came with, which is a choice while Hermes runs.
+  for (const [look, image] of [['gruvbox', painting.replace('file:///fake/home', '~')], ['gruvbox', 'assets/charles-william-wyllie-the-backwater.jpg'], ['custom2', stalheim]]) {
+    await fresh({ look })
+    await leaveThemeFile(THEME[look], { image: mine })
+    await open()
+    await editFile(look, { image })
+    check(`the look's own picture named in the file comes back (${look}, ${image})`, await until(() => shows(look, image.split('/').pop())), await state(look))
+  }
+  await fresh(MARK)
+  folder.files.set(FILE, red)
+  await leaveThemeFile(THEME.custom2, { image: mine })
+  await open()
+  check('a picture that is the only key replaces an upload', await shows('custom2', mine) && await until(() => folder.trashed.get(FILE) === red), await state('custom2'))
+  // What an older Atrium wrote by itself is no choice, and neither is an address.
+  const oldPainting = painting.replace('file:///fake/home', '~')
+  for (const image of [oldPainting, oldPainting.replace('charles-william-wyllie-the-', ''), 'assets/charles-william-wyllie-the-backwater.jpg', 'assets/goldensky.jpg', 'https://example.com/x.jpg']) {
+    await fresh()
+    await leaveThemeFile(THEME.custom2, { ...prevDefault, image })
+    await open()
+    check(`an older theme file still gives the look its preset (${image.split('/').pop()})`, await shows('custom2', STALHEIM), await state('custom2'))
+  }
+  for (const [look, image] of [['gruvbox', oldPainting], ['custom2', oldPainting], ['custom2', stalheim]]) {
+    await fresh({ look, uploads: { [look]: `${look}.txt` } })
+    folder.files.set(`data/${look}.txt`, red)
+    await leaveThemeFile(THEME[look], { ...prevDefault, image })
+    await open()
+    check(`and keeps its upload (${look}, ${image.split('/').pop()})`, (await shownPicture()) === red && !folder.trashed.size, await state(look))
+    await fresh({ look, [look === 'gruvbox' ? 'gruvboxSkinImage' : 'skinImage2']: 'file://' + mine })
+    await leaveThemeFile(THEME[look], { ...prevDefault, image })
+    await open()
+    check(`or the path it had (${look}, ${image.split('/').pop()})`, await shows(look, mine), await state(look))
+  }
+
   // A file that could not be moved to the trash goes with the next Reset.
   await fresh()
   await open()

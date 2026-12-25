@@ -3418,6 +3418,9 @@ export default {
     // preset picture in the theme file, and writes the shipped painting's path
     // under Gruvbox's key at every start. Neither is a choice someone made.
     const isPresetPicture = (which, image) => image === presetSkin(which).image || (which === 'gruvbox' && String(image).endsWith(`/assets/${PAINTING_FILE}`))
+    // The shipped painting, which an older Atrium wrote into every look's theme
+    // file. It was called backwater.jpg then.
+    const isShippedPainting = image => /(?:^|[\\/])assets[\\/](?:charles-william-wyllie-the-)?backwater\.jpg$/i.test(image)
     const SKIN_STORES = {
       // Gruvbox has a file too, so every look can be edited and shared the same
       // way. It is new, so it takes a new name; the Custom files keep theirs.
@@ -3871,16 +3874,18 @@ export default {
       // an untouched file the previous build wrote, not an instruction to paint
       // Gruvbox in a slot that is now a designed preset. Same rule as the stored
       // record, for the same reason: this is the other half of the same upgrade.
-      // A real picture (a path or an upload) still wins, because a slot someone
-      // put their own photograph in is not untouched.
+      // A picture still wins: the look's own (a path or an upload), and over that
+      // one the file names, unless an older Atrium could have written it there.
+      // It cannot write while this one runs, so naming the preset's then is a choice.
       // The file never holds `edited`, so the record answers for it.
       const edited = hasRetiredEdit(data) || hasRetiredEdit(LOOK_SKINS[which])
       const untouched = !edited && isShippedDefaults(data, which)
       const keepPicture = STORED_PICTURE[which] || isUpload(LOOK_SKINS[which].image) ? { image: LOOK_SKINS[which].image || skin.get().image } : {}
+      const named = patch.image && (isShippedPainting(patch.image) ? switchTo && which === 'gruvbox' : switchTo || !isPresetPicture(which, patch.image)) ? { image: patch.image } : {}
       const preset = presetSkin(which)
       const light = { ...preset.light, ...modeValues(data.light) }
       const next = untouched
-        ? { ...preset, ...keepPicture, light }
+        ? { ...preset, ...keepPicture, ...named, light }
         : { ...preset, ...(patch.image ? {} : { image: LOOK_SKINS[which].image || skin.get().image }), ...patch, light, ...(edited ? { edited } : {}) }
       if (!switchTo || look.get() !== which) {
         // Startup, or a look that is not on screen: seed the record and leave
