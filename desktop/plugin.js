@@ -3341,8 +3341,8 @@ export default {
     })
 
     // ── a command palette entry, straight to the settings page ──
-    // The settings page is otherwise four steps deep (Market, search, card,
-    // gear), and Hermes's plugin guide asks for no left menu row for settings.
+    // Hermes's plugin guide asks for no left menu row for settings, so the
+    // palette is the short way in.
     ctx.register({
       id: 'open-settings',
       area: PALETTE_AREA,
