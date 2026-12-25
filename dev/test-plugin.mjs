@@ -52,7 +52,7 @@ export const useValue = (a) => a.get()
 // A focused session, so the chat mark follows host state as it does in the app.
 export const host = { state: { focusedSessionId: atom('run-1'), focusedStoredSessionId: atom(null) }, navigate: path => { window.__route = path } }
 // Builds the address the way Hermes 1.0.0 does (contrib/settings-pages.ts).
-export const pluginSettingsHref = plugin => '/settings?' + new URLSearchParams({ tab: 'plugins', plugin })
+export const pluginSettingsHref = (plugin, page) => '/settings?' + new URLSearchParams({ tab: 'plugins', plugin, ...(page ? { ppage: page } : {}) })
 // The area names, as Hermes 1.0.0 exports them.
 export const CHAT_EMPTY_AREA = 'chat.empty', PALETTE_AREA = 'palette', SIDEBAR_NAV_AREA = 'sidebar.nav', THEMES_AREA = 'themes', TRANSCRIPT_DIRECTIVE_AREA = 'transcript.directives'
 export const STATUSBAR_AREAS = { left: 'statusBar.left', right: 'statusBar.right' }
@@ -61,6 +61,7 @@ const el = (tag) => (props) => {
   const p = props || {}
   const node = document.createElement(tag)
   for (const [k, v] of Object.entries(p)) {
+    if (k === 'ref' && v) v.current = node
     if (k === 'children' || k === 'key' || k === 'ref') continue
     if (k === 'className') node.className = v
     else if (k === 'style' && v && typeof v === 'object') Object.assign(node.style, v)
@@ -75,9 +76,50 @@ const el = (tag) => (props) => {
   add(p.children)
   return node
 }
-export const Button = el('button'), ToggleRow = el('div'), Codicon = el('span'), ListRow = el('div'),
-  SegmentedControl = el('div'), SelectContent = el('div'), SelectItem = el('div'),
+export const Codicon = el('span'), SelectContent = el('div'), SelectItem = el('div'),
   SelectTrigger = el('div'), SelectValue = el('span')
+// The settings components take the properties of the real ones in Hermes 1.0.0 and
+// throw on any other: app/settings/primitives.tsx (ListRow, ToggleRow) and
+// components/ui/{button,input,segmented-control,confirm-dialog}.tsx. Button and
+// Input hand what they do not know to the element, so only their own are listed.
+const only = (name, props, known) => {
+  for (const key of Object.keys(props)) if (!known.split(' ').includes(key)) throw new Error(name + ' has no property ' + key)
+  return props
+}
+const oneOf = (name, value, known) => { if (value !== undefined && !known.split(' ').includes(value)) throw new Error(name + ' has no ' + value) }
+export const Button = ({ variant, size, asChild, loading, ...props }) => {
+  oneOf('Button', variant, 'default destructive destructiveOutline outline secondary chip ghost grip floating link text textStrong')
+  oneOf('Button', size, 'default xs sm lg touch inline micro icon icon-xs icon-compact icon-sm icon-lg grip icon-titlebar')
+  return el('button')(props)
+}
+export const Input = ({ size, prefix, suffix, containerClassName, ...props }) => el('input')({ autoComplete: 'off', spellCheck: false, ...props })
+export const ListRow = props => {
+  const { title, description, hint, action, below, id, className } = only('ListRow', props, 'title description hint action below data-tour id wide className')
+  return el('div')({ id, className, 'data-slot': 'settings-row', children: [
+    el('span')({ children: title }), description && el('div')({ children: description }), hint && el('div')({ children: hint }), action, below] })
+}
+export const ToggleRow = props => {
+  const { checked, label, onChange, disabled, info, ...row } = only('ToggleRow', props, 'checked below data-tour description disabled hint id info label onChange wide')
+  return ListRow({ ...row, title: label, action: el('button')({ role: 'switch', 'aria-label': label, 'aria-checked': String(checked), disabled, onClick: () => onChange(!checked) }) })
+}
+export const SegmentedControl = props => {
+  const { options, value, onChange, className, disabled, sizing } = only('SegmentedControl', props, 'options value onChange className disabled sizing')
+  oneOf('SegmentedControl', sizing, 'equal content')
+  return el('div')({ className, 'data-slot': 'segmented-control', children: options.map(({ id, label }) =>
+    el('button')({ type: 'button', 'aria-pressed': String(value === id), disabled, onClick: () => onChange(id), children: label })) })
+}
+// The redesign's dialog: a destructive one starts on Cancel, and Enter answers the
+// focused button. Without dismissOnConfirm the real one stays up a moment longer.
+export const ConfirmDialog = props => {
+  const { open, onClose, onConfirm, title, description, children, confirmLabel, cancelLabel, destructive, dismissOnConfirm } =
+    only('ConfirmDialog', props, 'open onClose onConfirm title description children confirmLabel busyLabel doneLabel cancelLabel destructive dismissOnConfirm secondaryAction')
+  if (!open) return null
+  const cancel = el('button')({ onClick: onClose, children: cancelLabel ?? 'Cancel' })
+  const confirm = el('button')({ children: confirmLabel ?? 'Confirm', onClick: async () => { await onConfirm(); if (dismissOnConfirm) onClose(); else setTimeout(onClose, 600) } })
+  const dialog = el('div')({ role: 'dialog', onKeyDown: event => { if (event.key === 'Escape') onClose() }, children: [el('h2')({ children: title }), el('p')({ children: description }), children, cancel, confirm] })
+  queueMicrotask(() => (window.__portal && destructive ? cancel : confirm).focus())
+  return dialog
+}
 // The last select drawn keeps its handler, so a test can pick a value.
 export const Select = props => { window.__select = props.onValueChange; return el('div')(props) }
 export const requestTheme = name => { (window.__themeRequests ||= []).push(name) }, setAccentOverride = () => {}
@@ -91,6 +133,7 @@ export const usePortalShell = () => window.__portal
 // Components are called directly by the JSX stub, so an effect runs at once and
 // its cleanup is kept for the test to call: that is a mount and an unmount.
 const REACT = `
+export const useRef = current => ({ current })
 export const useEffect = (fn) => { const off = fn(); (window.__effects ||= []).push(off) }
 `
 
@@ -103,6 +146,7 @@ const el = (tag) => (props) => {
   const p = props || {}
   const node = document.createElement(tag)
   for (const [k, v] of Object.entries(p)) {
+    if (k === 'ref' && v) v.current = node
     if (k === 'children' || k === 'key' || k === 'ref') continue
     if (k === 'className') node.className = v
     else if (k === 'style' && v && typeof v === 'object') Object.assign(node.style, v)
@@ -244,11 +288,20 @@ window.__load = async () => {
   try { plugin.register(createCtx(disposers)) } catch (e) { window.__loadError = String(e); window.__stop() }
 }
 await window.__load()
-window.__mountSettings = () => {
+// Draws the settings page asked for, or all of them, each in its own section. The
+// stand-ins draw once, so a test calls this again to see a change.
+window.__mountSettings = only => {
   if (!window.__settings) return false
+  document.querySelectorAll('#atrium-settings').forEach(n => n.remove())
   const host = document.createElement('div')
   host.id = 'atrium-settings'
-  host.appendChild(window.__settings.render())
+  for (const { id, render } of [{ id: 'looks', render: window.__settings.render }, ...(window.__settings.children || [])]) {
+    if (only && only !== id) continue
+    const part = document.createElement('section')
+    part.dataset.page = id
+    part.appendChild(render())
+    host.appendChild(part)
+  }
   document.body.appendChild(host)
   return true
 }
@@ -479,7 +532,7 @@ async function main() {
   // A knob moved in light mode changes the light set and leaves the dark one.
   await view.evaluate(() => window.__mountSettings())
   await view.waitForTimeout(200)
-  const note = await view.evaluate(() => document.getElementById('atrium-settings').textContent.includes('You are editing light mode'))
+  const note = await view.evaluate(() => document.getElementById('atrium-settings').textContent.includes('You are editing Custom 3 in light mode'))
   check('settings say which set is being edited', note)
   await view.evaluate(() => {
     const box = document.querySelector('#atrium-settings input[type=color][aria-label="Links"]')
@@ -595,23 +648,65 @@ async function main() {
     check('theme file carries the preset', parsed?.ground === '#2f2b22' && parsed?.image === 'assets/johan-christian-dahl-stalheim.jpg', parsed ? `${parsed.ground} ${parsed.image}` : 'unparsable')
   }
 
-  // Reset returns the slot to its own preset.
-  // One click only arms it; the second resets.
-  const reset = await view.evaluate(() => {
-    const b = [...document.querySelectorAll('#atrium-settings button')].find(x => x.textContent.trim() === 'Reset look')
-    if (!b) return false
-    b.click(); return true
-  })
-  check('found the Reset button', reset)
+  // Reset asks in a dialog that names the look. Backing out changes nothing.
+  const press = (label, inside = '') => view.evaluate(([l, part]) => {
+    const b = [...document.querySelectorAll(`#atrium-settings ${part} button`)].find(n => n.textContent.trim() === l)
+    b?.click()
+    return Boolean(b)
+  }, [label, inside])
+  const dialog = async () => {
+    await view.evaluate(() => window.__mountSettings())
+    await view.waitForTimeout(50)
+    return view.evaluate(() => { const d = document.querySelector('#atrium-settings [role=dialog]'); return d && { text: d.textContent, focus: document.activeElement.textContent } })
+  }
+  const everything = () => view.evaluate(() => JSON.stringify([Object.entries(localStorage).sort(), [...window.__bridge.files]]))
+  const beforeReset = await everything()
+  check('there is no dialog until Reset is pressed', (await dialog()) === null)
+  check('found the Reset button', await press('Reset…'))
+  const asked = await dialog()
+  check('Reset asks first, names the look and starts on Cancel',
+    asked?.text.includes('Reset Custom 2?') && asked.text.includes('in light and dark mode') && !asked.text.includes('uploaded') && asked.focus === 'Cancel', JSON.stringify(asked))
+  await press('Cancel', '[role=dialog]')
+  check('Cancel closes the dialog and changes nothing', (await dialog()) === null && (await everything()) === beforeReset)
+  await press('Reset…')
+  await dialog()
+  await view.keyboard.press('Escape')
+  check('and so does Escape', (await dialog()) === null && (await everything()) === beforeReset)
+  await press('Reset…')
+  await dialog()
+  await view.keyboard.press('Enter')
+  check('and so does a stray Enter', (await dialog()) === null && (await everything()) === beforeReset)
+  // Leaving the page closes the dialog too.
+  await press('Reset…')
+  await view.evaluate(() => { window.__effects = []; window.__mountSettings('looks') })
+  await view.evaluate(() => window.__effects.forEach(off => off?.()))
+  check('leaving the page closes the dialog', (await dialog()) === null && (await everything()) === beforeReset)
+  const resetLook = async () => {
+    await dialog()
+    await press('Reset…')
+    await dialog()
+    return press('Reset look', '[role=dialog]')
+  }
+  // It resets the look it was opened for, also when another is selected by then.
+  await press('Reset…')
+  await view.evaluate(() => window.__contribs.find(c => c.area === 'statusBar.right').render())
+  await view.evaluate(() => window.__select('custom3'))
+  const other = await dialog()
+  const third = await readRecord('skin3')
+  const paintedThird = await view.evaluate(() => document.getElementById('atr-chrome-base').textContent)
+  await press('Reset look', '[role=dialog]')
   await view.waitForTimeout(300)
-  // The test page renders settings once, so remount to read the new label.
-  await view.evaluate(() => { document.querySelectorAll('#atrium-settings').forEach(n => n.remove()); window.__mountSettings() })
-  const armed = await view.evaluate(() => ({
-    label: [...document.querySelectorAll('#atrium-settings button')].some(x => x.textContent.trim() === 'Click again to reset'),
-    card: JSON.parse(localStorage.getItem('hermes.plugin.hermes-atrium.skin2') || '{}').card
-  }))
-  check('one click on Reset only arms it', armed.label && Number(armed.card) === 0.95, JSON.stringify(armed))
-  await view.evaluate(() => [...document.querySelectorAll('#atrium-settings button')].find(x => x.textContent.trim() === 'Click again to reset')?.click())
+  check('the dialog resets the look it was opened for',
+    other?.text.includes('Reset Custom 2?') && Number((await readRecord('skin2'))?.card) === 0.84 && JSON.stringify(await readRecord('skin3')) === JSON.stringify(third)
+    && (await readRecord('look')) === 'custom3' && (await view.evaluate(() => document.getElementById('atr-chrome-base').textContent)) === paintedThird, JSON.stringify(other))
+  await view.evaluate(() => window.__select('custom2'))
+  await view.evaluate(() => {
+    window.__mountSettings()
+    const row = document.querySelector('#atrium-settings input[type=range][aria-label="Sessions panel and cards"]')
+    row.value = '0.95'
+    row.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  check('Reset is confirmed in the dialog', Number((await readRecord('skin2'))?.card) === 0.95 && await resetLook())
   await view.waitForTimeout(500)
   const afterReset = await view.evaluate(() => {
     const base = document.getElementById('atr-chrome-base')?.textContent || ''
@@ -640,16 +735,11 @@ async function main() {
     return /url\("(data:image\/[a-z]+;base64,[^"]{20,40})/.exec(bg)?.[1] || null
   })
   check('an uploaded picture wins over the marker', !!uploaded && uploaded.startsWith('data:image'), String(uploaded).slice(0, 30))
-  await view.evaluate(() => window.__mountSettings())
-  const resetUpload = await view.evaluate(() => {
-    const b = [...document.querySelectorAll('#atrium-settings button')].find(x => x.textContent.trim() === 'Reset look')
-    if (!b) return false
-    b.click(); return true
-  })
-  check('found Reset with an upload in place', resetUpload)
-  await view.waitForTimeout(300)
-  await view.evaluate(() => { document.querySelectorAll('#atrium-settings').forEach(n => n.remove()); window.__mountSettings() })
-  await view.evaluate(() => [...document.querySelectorAll('#atrium-settings button')].find(x => x.textContent.trim() === 'Click again to reset')?.click())
+  await dialog()
+  await press('Reset…')
+  const warned = await dialog()
+  check('the dialog says that the uploaded picture goes too', warned?.text.includes('uploaded picture is moved to the trash'), JSON.stringify(warned))
+  await press('Reset look', '[role=dialog]')
   await view.waitForTimeout(600)
   const cleared = await view.evaluate(() => ({
     key: localStorage.getItem('hermes.plugin.hermes-atrium.skinImage2'),
@@ -845,8 +935,8 @@ async function main() {
     }
   })
   check('Gruvbox upgrade takes the real gruvbox ground', gruv.rec?.ground === '#282828' && gruv.rec?.deeper === '#1d2021' && gruv.painted === '#282828', `${gruv.rec?.ground} ${gruv.rec?.deeper} painted ${gruv.painted}`)
-  await view.evaluate(() => { document.querySelectorAll('#atrium-settings').forEach(n => n.remove()); window.__mountSettings() })
-  const gruvFile = await view.evaluate(() => [...document.querySelectorAll('#atrium-settings button')].find(x => x.textContent.trim() === 'Theme file')?.title || '')
+  await view.evaluate(() => { window.__mountSettings() })
+  const gruvFile = await view.evaluate(() => [...document.querySelectorAll('#atrium-settings button')].find(x => x.textContent.trim() === 'Show file')?.closest('[data-slot=settings-row]').textContent || '')
   check('Gruvbox has a theme file of its own', gruvFile.includes('hermes-atrium-theme-gruvbox.json'), gruvFile)
   check('Gruvbox upgrade keeps a chosen surface and other knobs', gruv.rec?.edge === '#123456' && Number(gruv.rec?.posX) === 30, `${gruv.rec?.edge} posX ${gruv.rec?.posX}`)
 
@@ -928,6 +1018,120 @@ async function main() {
     }
   }
 
+  // ── the settings pages ───────────────────────────────────────────────────
+  // Every control, the page it is on and what it stores: `record.key` for a value
+  // of the look, the key alone for a setting of its own.
+  const CONTROLS = {
+    looks: { Background: 'sky', 'Hermes Atrium styling': 'chrome', 'App animations': 'motion' },
+    picture: { 'Picture path': 'skin2.image', Contain: 'skin2.fit', 'Horizontal position': 'skin2.posX', 'Vertical position': 'skin2.posY', 'Picture wash': 'skin2.scrim' },
+    colours: {
+      'Sessions panel and cards': 'skin2.card', 'Your messages': 'skin2.bubble', Pages: 'skin2.page', 'Menu rail': 'skin2.rail',
+      Ground: 'skin2.ground', Shade: 'skin2.deeper', Card: 'skin2.cardTint', 'Your messages (colour)': 'skin2.bubbleTint', Edges: 'skin2.edge', Accent: 'skin2.accent',
+      Text: 'skin2.ink', 'Secondary text': 'skin2.ink2', 'Meta text': 'skin2.ink3', Labels: 'skin2.quiet', 'Faintest text': 'skin2.ink4',
+      Links: 'skin2.link', 'Inline code': 'skin2.code', Quotes: 'skin2.quote'
+    },
+    conversation: {
+      Strong: 'readingFocus',
+      Solidity: 'panel.solid', 'Maximum opacity': 'panel.max', 'Panel tone': 'panel.tone', 'Edge definition': 'panel.edge', 'Inner padding': 'panel.pad',
+      // Last, because it takes the five above with it.
+      'Reply panels': 'replyGround'
+    }
+  }
+  const cleanStart = async () => {
+    await view.evaluate(() => {
+      localStorage.clear()
+      window.__bridge.files.clear()
+      localStorage.setItem('hermes.plugin.hermes-atrium.look', JSON.stringify('custom2'))
+    })
+    await open()
+    await appMode('dark')
+  }
+  await cleanStart()
+  // Works a control on its page and names the stored values that changed.
+  const work = (page, name) => view.evaluate(([page, name]) => {
+    const read = () => {
+      const out = {}
+      for (const [key, text] of Object.entries(localStorage)) {
+        const id = key.replace('hermes.plugin.hermes-atrium.', '')
+        const value = JSON.parse(text)
+        if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) out[id + '.' + k] = JSON.stringify(v)
+        else out[id] = text
+      }
+      return out
+    }
+    window.__mountSettings()
+    const label = name.replace(' (colour)', '')
+    const all = [...document.querySelectorAll('#atrium-settings [data-page] :is(input, button)')].filter(n =>
+      (n.getAttribute('aria-label') || n.textContent.trim()) === label && (n.type === 'color') === (name !== label || (n.type === 'color' && !document.querySelector(`#atrium-settings input[type=range][aria-label="${label}"]`))))
+    const pages = all.map(n => n.closest('[data-page]').dataset.page)
+    if (all.length !== 1) return { pages }
+    const node = all[0]
+    const before = read()
+    if (node.type === 'color') { node.value = '#123456'; node.dispatchEvent(new Event('change', { bubbles: true })) }
+    else if (node.type === 'range') { node.value = String(Number(node.value) === Number(node.max) ? node.min : node.max); node.dispatchEvent(new Event('change', { bubbles: true })) }
+    else if (node.tagName === 'INPUT') { node.value = '/fake/home/Pictures/mine.jpg'; node.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })) }
+    else node.click()
+    const after = read()
+    return { pages, changed: Object.keys(after).filter(k => after[k] !== before[k]) }
+  }, [page, name])
+  // Store both records first, so a control's own change is the only one seen.
+  for (const [page, name] of [['colours', 'Pages'], ['conversation', 'Inner padding'], ['looks', 'App animations'], ['looks', 'App animations']]) await work(page, name)
+  for (const [page, controls] of Object.entries(CONTROLS)) for (const [name, key] of Object.entries(controls)) {
+    const got = await work(page, name)
+    // A picture of the user's own is kept under its own key, beside the record.
+    const changed = (got.changed || []).filter(k => !(key === 'skin2.image' && k === 'skinImage2'))
+    check(`${name} is on the ${page} page only and stores ${key}`, got.pages.join() === page && (changed.join() === key || (key === 'skin2.image' && got.changed.includes('skinImage2'))), JSON.stringify(got))
+  }
+  // Nothing on a page without a name, and nothing the table above leaves out.
+  await cleanStart()
+  await view.evaluate(() => window.__mountSettings())
+  const listed = await view.evaluate(() => [...document.querySelectorAll('#atrium-settings [data-page] input:not([type=file])')].map(n => [n.closest('[data-page]').dataset.page, n.getAttribute('aria-label'), n.type]))
+  check('every input has a name and is in the list', listed.length === 27 && listed.every(([page, label]) => CONTROLS[page][label]), `${listed.length} ${JSON.stringify(listed)}`)
+
+  // The way between the pages. Hermes draws no menu for them in the redesign.
+  const route = (from, label) => view.evaluate(([from, label]) => {
+    window.__route = null
+    window.__mountSettings(from)
+    const group = document.querySelector('#atrium-settings [aria-label="Hermes Atrium settings pages"]')
+    const on = [...group.querySelectorAll('button')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.textContent).join()
+    ;[...group.querySelectorAll('button')].find(b => b.textContent === label).click()
+    return `${on} -> ${window.__route}`
+  }, [from, label])
+  const base = '/settings?tab=plugins&plugin=hermes-atrium'
+  for (const [from, label, want] of [
+    ['looks', 'Picture', `Looks -> ${base}&ppage=picture`], ['picture', 'Colours & opacity', `Picture -> ${base}&ppage=colours`],
+    ['colours', 'Conversation', `Colours & opacity -> ${base}&ppage=conversation`], ['conversation', 'Looks', `Conversation -> ${base}`]
+  ]) {
+    const got = await route(from, label)
+    check(`the ${from} page leads to ${label}`, got === want, got)
+  }
+  check('the addresses name pages that are registered', await view.evaluate(() => window.__settings.children.map(c => c.id).join()) === 'picture,colours,conversation')
+
+  // Each page says what it edits.
+  const pageState = page => view.evaluate(page => {
+    window.__mountSettings(page)
+    const root = document.querySelector('#atrium-settings [data-page]')
+    return { note: root.querySelector('[role=note]')?.textContent || '', inputs: root.querySelectorAll('input').length,
+      switches: [...root.querySelectorAll('[role=switch]')].map(n => n.getAttribute('aria-label')).join(), focus: Boolean(root.querySelector('[aria-label="Reading focus"]')), looks: root.querySelectorAll('[aria-label="Hermes Atrium looks"] button').length }
+  }, page)
+  check('the picture page names the look', (await pageState('picture')).note === 'You are editing Custom 2.')
+  check('the colours page names the look and the mode', (await pageState('colours')).note.startsWith('You are editing Custom 2 in dark mode.'))
+  const chatPage = await pageState('conversation')
+  check('the conversation page names the look and says its settings are shared', chatPage.note === 'The selected look is Custom 2. These settings apply to every look.' && chatPage.focus, JSON.stringify(chatPage))
+  // Reply panels are painted under Hermes's own appearance too, so their switch
+  // stays. Everything else there would do nothing.
+  await view.evaluate(() => { window.__contribs.find(c => c.area === 'statusBar.right').render(); window.__select('hermes') })
+  await view.waitForTimeout(300)
+  for (const page of ['picture', 'colours']) {
+    const got = await pageState(page)
+    check(`under Hermes's appearance the ${page} page only explains`, got.note.startsWith('Hermes appearance is active') && !got.inputs && !got.switches, JSON.stringify(got))
+  }
+  const chatAway = await pageState('conversation')
+  check('and the conversation page keeps Reply panels', chatAway.note.includes('Reply panels work here too') && chatAway.switches === 'Reply panels' && !chatAway.focus, JSON.stringify(chatAway))
+  const looksAway = await pageState('looks')
+  check('and the first page offers the looks', looksAway.looks === 4 && looksAway.switches === 'App animations', JSON.stringify(looksAway))
+  check('the status bar entry says Hermes once', await view.evaluate(() => Boolean(window.__contribs.find(c => c.area === 'statusBar.right').render().querySelector?.('[aria-label="Hermes Atrium appearance"]'))))
+
   // ── the classic layout pauses Atrium ─────────────────────────────────────
   const painted = () => view.evaluate(() => Object.fromEntries([...document.querySelectorAll('style[id^=atr-]')].map(s => [s.id, s.textContent])))
   const stored = () => view.evaluate(() => JSON.stringify(Object.entries(localStorage).sort()))
@@ -959,11 +1163,11 @@ async function main() {
   await view.evaluate(() => window.__mountSettings())
   const pausedPage = await view.evaluate(() => {
     const root = document.getElementById('atrium-settings')
-    return { note: root.querySelector('[role=note]')?.textContent || '', tiles: root.querySelectorAll('[aria-label="Hermes Atrium looks"] button').length,
-      others: root.querySelectorAll('input').length + root.querySelectorAll('button').length, switches: root.querySelectorAll('[label]').length }
+    return { notes: [...root.querySelectorAll('[data-page]')].map(s => s.querySelector('[role=note]')?.textContent || ''),
+      tiles: root.querySelectorAll('[data-page=looks] [aria-label="Hermes Atrium looks"] button').length, controls: root.querySelectorAll('input, button, summary').length }
   })
-  check('the paused settings page says why and keeps only the gallery',
-    pausedPage.note.includes('Settings, Appearance, Redesigned interface') && pausedPage.tiles === 4 && pausedPage.others === 4 && pausedPage.switches === 0, JSON.stringify(pausedPage))
+  check('every settings page says why Atrium is paused, and only the gallery is left',
+    pausedPage.notes.length === 4 && pausedPage.notes.every(n => n.includes('Settings, Appearance, Redesigned interface')) && pausedPage.tiles === 4 && pausedPage.controls === 4, JSON.stringify(pausedPage))
   await view.evaluate(() => document.querySelector('#atrium-settings [aria-label="Custom 3"]').click())
   await view.waitForTimeout(300)
   check('a look picked while paused sets the theme and paints nothing', ids(await painted()) === KEPT && (await themeAsks()) === asksBefore + 1
@@ -1163,14 +1367,13 @@ async function main() {
   // Stop it with every short wait still pending.
   await view.evaluate(() => {
     window.__mountSettings()
-    ;[...document.querySelectorAll('#atrium-settings button')].find(x => x.textContent.trim() === 'Reset look').click()
     document.dispatchEvent(new Event('scroll'))
     window.__contribs.find(c => c.area === 'chat.empty').data.render({ sessionId: 'run-1' })
   })
   const waiting = await traces()
-  check('a running plugin has one repeating timer, two listeners and three short waits',
+  check('a running plugin has one repeating timer, two listeners and two short waits',
     running.filter(t => t === 'interval').length === 1 && running.filter(t => t.startsWith('on ')).length === 2
-    && waiting.filter(t => t === 'timeout').length === 3 && ['data-atr-chat', 'data-atr-motion', 'data-atr-scrolling'].every(a => waiting.includes(a)), waiting.join(' | '))
+    && waiting.filter(t => t === 'timeout').length === 2 && ['data-atr-chat', 'data-atr-motion', 'data-atr-scrolling'].every(a => waiting.includes(a)), waiting.join(' | '))
   // The title bar entry can still hold its report when the plugin stops.
   await view.evaluate(() => {
     const entry = window.__contribs.find(c => c.area === 'titleBar.center')
@@ -1235,7 +1438,7 @@ async function main() {
     window.__bridge.calls.length = 0
     window.__save = kind === 'failed' ? () => Promise.reject(new Error('disk full')) : () => new Promise(r => setTimeout(r, 600))
     if (kind === 'none') delete window.hermesDesktop.writeTextFile
-    ;[...document.querySelectorAll('#atrium-settings button')].find(x => x.textContent.trim() === 'Theme file').click()
+    ;[...document.querySelectorAll('#atrium-settings button')].find(x => x.textContent.trim() === 'Show file').click()
   }, save)
   const reveals = () => view.evaluate(() => window.__bridge.calls.filter(c => /revealPath/.test(c[0])).map(c => c.join(' ')))
   await pressThemeFile('slow')
@@ -1293,7 +1496,7 @@ async function main() {
     return canvas.toDataURL('image/png')
   }, [color, side])
   const settings = async () => {
-    await view.evaluate(() => { document.querySelectorAll('#atrium-settings').forEach(n => n.remove()); window.__mountSettings() })
+    await view.evaluate(() => { window.__mountSettings() })
   }
   const choose = async url => {
     await settings()
@@ -1306,12 +1509,6 @@ async function main() {
       box.value = value
       box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
     }, text)
-  }
-  const resetLook = async () => {
-    for (const label of ['Reset look', 'Click again to reset']) {
-      await settings()
-      await view.evaluate(l => [...document.querySelectorAll('#atrium-settings button')].find(x => x.textContent.trim() === l).click(), label)
-    }
   }
   const pickLook = label => view.evaluate(l => document.querySelector(`#atrium-settings [aria-label="${l}"]`).click(), label)
   const shownPicture = () => view.evaluate(() => {
@@ -1451,9 +1648,10 @@ async function main() {
         box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
       }
       if (next === 'reset') {
-        const button = [...document.querySelectorAll('#atrium-settings button')].find(x => x.textContent.trim() === 'Reset look')
-        button.click()
-        button.click()
+        const click = label => [...document.querySelectorAll('#atrium-settings button')].find(x => x.textContent.trim() === label).click()
+        click('Reset…')
+        window.__mountSettings()
+        click('Reset look')
       }
       if (next === 'slider') {
         const r = document.querySelector(`#atrium-settings input[type=range][aria-label="${arg}"]`)
