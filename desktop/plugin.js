@@ -3660,7 +3660,6 @@ export default {
       writeLookSkin(which, next)
       writeConfig(which, next)
       appearanceAssets.set(appearanceAssets.get() + 1)
-      if (which !== look.get()) return
       ensurePictureStyle()
       publishLook()
     }
@@ -4210,7 +4209,7 @@ export default {
     const Row = (title, action, { note, disabled } = {}) =>
       jsx(ListRow, { title, description: note, action, className: disabled ? 'opacity-50' : undefined })
     // Small text above or below the rows.
-    const Note = (children, props = {}) => jsx('p', { className: 'pb-1 text-[0.75rem] text-(--ui-text-tertiary)', ...props, children })
+    const Note = children => jsx('p', { className: 'pb-1 text-[0.75rem] text-(--ui-text-tertiary)', children })
     // A segmented control takes no name of its own, so the group around it has it.
     const Choice = (label, props) => jsx('div', { role: 'group', 'aria-label': label, children: jsx(SegmentedControl, { sizing: 'content', ...props }) })
     // A slider with its value printed beside it, so a knob always says where it
@@ -4321,6 +4320,8 @@ export default {
       const cfg = skinValues(useValue(skin), useValue(uiMode))
       const lookNow = useValue(look)
       const refusal = useValue(pictureRefusal)
+      // It is about what was typed here for this look, so it goes with either.
+      useEffect(() => () => pictureRefusal.set(''), [lookNow])
       const uploadNote = useValue(uploadNotes)[lookNow]
       const fileInput = useRef(null)
       const uploaded = isUpload(cfg.image)
@@ -4457,10 +4458,22 @@ export default {
     // plugin's sub-pages: every page carries the way to the others. The classic
     // layout lists them itself, and Atrium is paused there.
     const PAGES = [{ id: 'looks', label: 'Looks' }, { id: 'picture', label: 'Picture' }, { id: 'colours', label: 'Colours & opacity' }, { id: 'conversation', label: 'Conversation' }]
-    const PageSwitch = page => jsx('div', { className: 'mb-4', style: { overflowX: 'auto' }, children: Choice('Hermes Atrium settings pages', {
-      value: page, options: PAGES,
-      onChange: id => host.navigate(pluginSettingsHref('hermes-atrium', id === 'looks' ? undefined : id))
-    }) })
+    // Hermes draws the next page anew, and the pressed button goes with the old
+    // one. The new switcher takes the focus, so the keyboard stays where it was.
+    let switchedTo = ''
+    const PageSwitch = page => jsx('div', {
+      className: 'mb-4', role: 'group', 'aria-label': 'Hermes Atrium settings pages', tabIndex: -1,
+      style: { overflowX: 'auto', outline: 'none' },
+      ref: node => { if (node && switchedTo === page) { switchedTo = ''; node.focus() } },
+      children: jsx(SegmentedControl, {
+        sizing: 'content', value: page, options: PAGES,
+        onChange: id => {
+          if (id === page) return
+          switchedTo = id
+          host.navigate(pluginSettingsHref('hermes-atrium', id === 'looks' ? undefined : id))
+        }
+      })
+    })
     const PAUSED = 'Atrium is paused, because it needs the redesigned interface. Turn it on under Settings, Appearance, Redesigned interface, and your picture and settings come back as you left them. Until then a look only sets the theme colours.'
     const PausedNote = () => jsx('p', { role: 'note', className: 'mb-4 text-sm text-foreground', children: PAUSED })
     // A sub-page says which look is selected before its controls. While Hermes's

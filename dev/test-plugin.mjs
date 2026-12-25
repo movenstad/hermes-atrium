@@ -61,7 +61,7 @@ const el = (tag) => (props) => {
   const p = props || {}
   const node = document.createElement(tag)
   for (const [k, v] of Object.entries(p)) {
-    if (k === 'ref' && v) v.current = node
+    if (k === 'ref' && v) { if (typeof v === 'function') queueMicrotask(() => v(node)); else v.current = node }
     if (k === 'children' || k === 'key' || k === 'ref') continue
     if (k === 'className') node.className = v
     else if (k === 'style' && v && typeof v === 'object') Object.assign(node.style, v)
@@ -146,7 +146,7 @@ const el = (tag) => (props) => {
   const p = props || {}
   const node = document.createElement(tag)
   for (const [k, v] of Object.entries(p)) {
-    if (k === 'ref' && v) v.current = node
+    if (k === 'ref' && v) { if (typeof v === 'function') queueMicrotask(() => v(node)); else v.current = node }
     if (k === 'children' || k === 'key' || k === 'ref') continue
     if (k === 'className') node.className = v
     else if (k === 'style' && v && typeof v === 'object') Object.assign(node.style, v)
@@ -1053,9 +1053,11 @@ async function main() {
       const out = {}
       for (const [key, text] of Object.entries(localStorage)) {
         const id = key.replace('hermes.plugin.hermes-atrium.', '')
-        const value = JSON.parse(text)
-        if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) out[id + '.' + k] = JSON.stringify(v)
-        else out[id] = text
+        const add = (name, value) => {
+          if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) add(name + '.' + k, v)
+          else out[name] = JSON.stringify(value)
+        }
+        add(id, JSON.parse(text))
       }
       return out
     }
@@ -1082,6 +1084,34 @@ async function main() {
     const changed = (got.changed || []).filter(k => !(key === 'skin2.image' && k === 'skinImage2'))
     check(`${name} is on the ${page} page only and stores ${key}`, got.pages.join() === page && (changed.join() === key || (key === 'skin2.image' && got.changed.includes('skinImage2'))), JSON.stringify(got))
   }
+  // In light mode the colours, the opacities and the wash go to the light set.
+  await cleanStart()
+  await work('colours', 'Pages')
+  await appMode('light')
+  const wrongSet = []
+  for (const [name, key] of [['Picture wash', 'skin2.scrim'], ...Object.entries(CONTROLS.colours)]) {
+    const got = await work(name === 'Picture wash' ? 'picture' : 'colours', name)
+    if (got.changed?.join() !== key.replace('skin2.', 'skin2.light.')) wrongSet.push(name + ' -> ' + got.changed)
+  }
+  check('in light mode every colour and opacity goes to the light set only', !wrongSet.length, wrongSet.join(' | '))
+  await cleanStart()
+  await work('conversation', 'Solidity')
+  await work('conversation', 'Inner padding')
+  const dialsMoved = await readRecord('panel')
+  await work('conversation', 'Reset panel')
+  check('Reset panel returns the dials to the shipped values', dialsMoved.solid === 1 && dialsMoved.pad === 1.6
+    && JSON.stringify(await readRecord('panel')) === JSON.stringify({ solid: 0.85, max: 0.97, tone: 0.55, edge: 1.35, pad: 0.7 }), JSON.stringify(await readRecord('panel')))
+  // A refused address is told on the page, and is gone when the page is.
+  const refusal = () => view.evaluate(() => { window.__effects = []; window.__mountSettings('picture'); return document.querySelector('#atrium-settings [role=alert]')?.textContent || '' })
+  await refusal()
+  await view.evaluate(() => {
+    const box = document.querySelector('#atrium-settings input[aria-label="Picture path"]')
+    box.value = 'https://example.com/x.jpg'
+    box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+  })
+  const refused = await refusal()
+  await view.evaluate(() => window.__effects.forEach(off => off?.()))
+  check('a refused address is told, until you leave the page', refused.startsWith('Web addresses are not used') && (await refusal()) === '', refused)
   // Nothing on a page without a name, and nothing the table above leaves out.
   await cleanStart()
   await view.evaluate(() => window.__mountSettings())
@@ -1105,6 +1135,17 @@ async function main() {
     const got = await route(from, label)
     check(`the ${from} page leads to ${label}`, got === want, got)
   }
+  // Hermes draws the page anew, so the button that was pressed is gone and the
+  // keyboard would be back at the start of the window.
+  const focused = page => view.evaluate(async page => {
+    document.activeElement?.blur()
+    window.__mountSettings(page)
+    await new Promise(resolve => setTimeout(resolve, 20))
+    return document.activeElement.getAttribute('aria-label') || document.activeElement.tagName
+  }, page)
+  await route('looks', 'Picture')
+  check('the keyboard stays at the switcher after a page switch', (await focused('picture')) === 'Hermes Atrium settings pages')
+  check('and a page opened any other way takes no focus', (await focused('picture')) === 'BODY')
   check('the addresses name pages that are registered', await view.evaluate(() => window.__settings.children.map(c => c.id).join()) === 'picture,colours,conversation')
 
   // Each page says what it edits.
