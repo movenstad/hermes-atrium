@@ -1711,7 +1711,7 @@ async function main() {
   check('a picture of yours in a folder named assets is used', await shows('custom2', '/Pictures/assets/backwater.jpg'), await state('custom2'))
 
   // The painting is written by its short name, as the settings show it. The full
-  // path goes stale when the folder moves, and names the user in a shared file.
+  // path goes stale when the folder moves.
   const shortPainting = 'assets/charles-william-wyllie-the-backwater.jpg'
   const bridgeFile = path => view.evaluate(file => { const text = window.__bridge.files.get(file); return text ? JSON.parse(text) : null }, path)
   await fresh({ look: 'gruvbox' })
@@ -1758,13 +1758,16 @@ async function main() {
   check('an escape in a path with forward slashes still counts', decodeURI(unicode) === 'file:///C:/Pictures/blå.png', unicode)
   const dotHermes = await onWindows('~/Pictures/new/bar.png', { root: winHome + String.raw`\.hermes\desktop-plugins` })
   check('~ works with a .hermes folder on Windows', dotHermes === winPicture, dotHermes)
-  const elsewhere = await onWindows('~/Pictures/new/bar.png', { root: String.raw`D:\hermes\desktop-plugins` })
-  check('~ is left as typed when the home folder is not known', elsewhere === '~/Pictures/new/bar.png', elsewhere)
+  const escaped = await onWindows(String.raw`~\/Pictures\/bl\u00e5.png`)
+  check('escaped forward slashes still count', decodeURI(escaped) === 'file:///C:/Users/me/Pictures/blå.png', escaped)
+  // With Hermes in a folder of its own, an earlier Atrium wrote the painting like this.
+  const ownFolder = await onWindows('~/hermes-atrium/' + shortPainting, { root: '/opt/hermes/desktop-plugins' })
+  check('the painting in an older file is found when Hermes has its own folder', ownFolder === 'file:///opt/hermes/desktop-plugins/hermes-atrium/' + shortPainting, ownFolder)
   await onWindows('C:/Users/me/Pictures/new/bar.png')
   await settings()
   await typePath(String.raw`~\Pictures\typed.png`)
   const winWritten = await bridgeFile(winFile(winRoot))
-  check('the picture box takes ~ on Windows, and the file gets it back short', (await shownPicture()) === 'file:///C:/Users/me/Pictures/typed.png' && winWritten?.image === '~/Pictures/typed.png', `${await shownPicture()} ${winWritten?.image}`)
+  check('the picture box takes ~ on Windows, and the file gets a path an older Atrium can read', (await shownPicture()) === 'file:///C:/Users/me/Pictures/typed.png' && winWritten?.image === 'C:/Users/me/Pictures/typed.png', `${await shownPicture()} ${winWritten?.image}`)
   await view.evaluate(() => sessionStorage.removeItem('root'))
 
   // A file that could not be moved to the trash goes with the next Reset.

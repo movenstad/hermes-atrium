@@ -3415,8 +3415,9 @@ export default {
     const uploadOf = which => stored(UPLOADS_KEY)?.[which]
     const markUpload = (which, file) => ctx.storage.set(UPLOADS_KEY, { ...stored(UPLOADS_KEY), [which]: file })
     // An older Atrium knows no uploads. While it runs, it names the look's own
-    // preset picture in the theme file, and writes the shipped painting's path
-    // under Gruvbox's key at every start. Neither is a choice someone made.
+    // preset picture in the theme file, and writes the shipped painting under
+    // Gruvbox's key at every start, by its path or its short name. Neither is a
+    // choice someone made.
     const isPresetPicture = (which, image) => image === presetSkin(which).image || (which === 'gruvbox' && `/${image}`.endsWith(`/assets/${PAINTING_FILE}`))
     // The shipped painting. Older builds wrote it into theme files by its path,
     // under this name or the one it had before, backwater.jpg.
@@ -3777,7 +3778,7 @@ export default {
     // resolves. Keyed by look id, so a look without a resolved path simply has
     // no file to read or write.
     const CONFIG_PATHS = {}
-    let homeDir = ''   // with forward slashes, and '' when it is not known
+    let homeDir = ''
     // Windows hands us `C:\Users\...`; a file URL needs `file:///C:/Users/...`.
     const fileUrl = p => {
       let s = String(p || '').replace(/\\/g, '/')
@@ -3788,7 +3789,7 @@ export default {
     const pathToUrl = v => {
       const t = String(v || '').trim()
       if (!t || /^(file|https?|data|blob):/i.test(t)) return t
-      const abs = homeDir && /^~[\\/]/.test(t) ? homeDir + t.slice(1) : t
+      const abs = /^~[\\/]/.test(t) ? homeDir + t.slice(1) : t
       return /^(?:[A-Za-z]:[\\/]|\/)/.test(abs) ? fileUrl(abs) : t
     }
     const urlToPath = v => {
@@ -3849,7 +3850,7 @@ export default {
     }
     // A Windows path pasted into the file has single backslashes, which JSON reads
     // as escapes: `\U` breaks the whole file, and `\n` quietly becomes a new line.
-    const plainSlashes = text => text.replace(/("image"\s*:\s*")((?:[a-z]:|~)\\(?!\\)[^"\n]*)/gi, (_, key, path) => key + path.replace(/\\/g, '/'))
+    const plainSlashes = text => text.replace(/("image"\s*:\s*")((?:[a-z]:|~)\\(?![\\/])[^"\n]*)/gi, (_, key, path) => key + path.replace(/\\/g, '/'))
     // One look's file. `switchTo` is false at startup, where the records
     // are seeded quietly and the screen is left alone.
     //
@@ -3950,7 +3951,7 @@ export default {
       // The bridge reports the native separator, so build paths with it.
       const sep = root.includes('\\') ? '\\' : '/'
       // Hermes lives in ~/.hermes, or in AppData\Local\hermes on Windows.
-      homeDir = (/^(.+)[\\/](?:\.hermes|AppData[\\/]Local[\\/]hermes)[\\/]desktop-plugins[\\/]?$/i.exec(root)?.[1] || '').replace(/\\/g, '/')
+      homeDir = root.replace(/[\\/](?:\.hermes|AppData[\\/]Local[\\/]hermes)[\\/]desktop-plugins[\\/]?$/i, '')
       // Each look's file sits beside the plugin directory, named for the look:
       // the first Custom preset's file keeps its published name.
       for (const which of LOOK_IDS) {
