@@ -119,9 +119,13 @@ Each of these has already caused a silent failure here.
    there, so when the store fills, its saves fail too and a relaunch forgets the
    user's open chats. That happened here: old builds left megabytes of pictures
    behind. So:
-   - The picture data URL is the one large value stored, and three looks can
-     each hold one, so it is capped at a share of the store (`pictureBudget`).
-     A changed picture is read back once to prove it landed.
+   - A picture never goes in there. An upload is a file in the plugin's data
+     folder, one per look, written with `ctx.files`, which takes only text, up
+     to 4 MiB a file. The store holds no more than which looks use one
+     (`UPLOADS_KEY`), and that is written after the file has been read back.
+   - `ctx.files` answers `not-found` for a missing file and other errors for one
+     it cannot read. Only the first may fall back to the preset picture: the next
+     save would store the preset as the choice and trash a file that is fine.
    - Size anything else before you store it, and keep it small.
    - When a feature or key is retired, add its keys to `RETIRED_KEYS` so the
      load-time cleanup removes them from existing installs.
@@ -166,10 +170,10 @@ A Custom slot is born from `LOOK_PRESETS` (via `presetSkin`), not from
 shipped painting. Two rules follow. A stored record still holding nothing but the
 shipped Gruvbox defaults counts as untouched (`isShippedDefaults`), because that
 is what an earlier build wrote the moment any knob moved; without the rule an
-upgrade would keep three gruvbox-coloured slots. And an uploaded picture lives
-under the slot's own picture key while the record keeps the `assets/<file>`
-marker, so `writeLookSkin` must clear that key when a slot goes back to its
-preset, or the old upload wins on the next read.
+upgrade would keep three gruvbox-coloured slots. And an upload or a
+path (under the slot's own picture key) wins over the `assets/<file>` marker in
+the record, so `writeLookSkin` must drop both when a slot goes back to its
+preset, or the old picture is back on the next read.
 
 **Adding a class, property or attribute.** Internal names use the `atr-` prefix:
 `--atr-*` custom properties, `.atr-*` classes, `data-atr-*` attributes, `atr-*`

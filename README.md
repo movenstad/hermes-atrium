@@ -168,9 +168,18 @@ ground, a step lighter than the stage. With it on, five sliders appear under
 
 Use **Choose image…** or type a path in the picture box. A path to a file on
 disk has no size limit and is the better choice for a large photograph.
-Uploaded pictures are kept in the app's local storage, which holds about 5 MB
-shared by everything, so an upload is fitted to roughly a third of that.
-A picture that will not fit is reported in the console.
+
+A picture you choose with **Choose image…** is copied to Atrium's own data
+folder, one for each look (see
+[What it touches on your computer](#what-it-touches-on-your-computer)). A file
+of up to about 3 MB is kept as it is, and a larger one is made smaller to fit.
+If it cannot be saved, the Picture section says so, and the picture shows only
+until Hermes closes. Pictures from an earlier version of Atrium, which kept them
+in the app's local storage, are moved to the folder when this one starts.
+
+**Reset look** moves the uploaded picture to the system's trash, and so does
+choosing a path or a shipped picture instead. To get it back, open the file from
+the trash in a text editor and paste all of its text into the picture box.
 
 ## Theme files
 
@@ -212,8 +221,20 @@ the full list of what Atrium does outside drawing the window.
 - **A picture path you choose**: the picture box in Settings or a theme file
   can name a picture anywhere on disk. That file is read by the app's renderer
   to paint it, and nothing else is done with it.
-- **Pictures you upload**: kept in the app's local storage, under this plugin's
-  own keys, together with your settings and the four looks.
+- **Pictures you upload**: kept as text files in the data folder Hermes gives
+  the plugin, `plugin-files/data/hermes-atrium/` in Hermes's app data
+  (`%APPDATA%\Hermes` on Windows, `~/Library/Application Support/Hermes` on
+  macOS, `~/.config/Hermes` on Linux, and `HermesLight` instead of `Hermes` for
+  Hermes Light). The files are named after the looks: `gruvbox.txt`,
+  `custom.txt`, `custom2.txt` and `custom3.txt`. Atrium reads them when it starts
+  and moves one to the system's trash when its look no longer uses it. Hermes
+  leaves the folder in place when you uninstall Atrium, so delete it yourself if
+  you want the pictures gone.
+- **The app's local storage**: your settings, the four looks, the path of a
+  picture you chose by path, and which looks use an uploaded one, all under this
+  plugin's own keys. At every start Atrium also deletes the keys that no version
+  uses any more. Those are its own old ones and the ones its first version, which
+  was called `atrium`, left behind.
 - **The blurred picture Reading focus paints**: made in memory, a few tens of
   kilobytes, and never stored. Only the chosen level is saved.
 - **Background work**: one timer that checks whether the theme file of the look
@@ -235,8 +256,9 @@ the full list of what Atrium does outside drawing the window.
   the scrolled element is the chat.
 - **No credentials, no shell commands, no processes.**
 
-It reaches these files through the desktop app's own file bridge, because the
-plugin SDK's folder access covers neither a plugin's installed folder (where the
+It reaches the uploaded pictures through the plugin SDK's folder access. For the
+shipped pictures and the theme files it uses the desktop app's own file bridge,
+because the SDK's access covers neither a plugin's installed folder (where the
 pictures ship) nor the Hermes home folder (where the theme files have always
 lived).
 
