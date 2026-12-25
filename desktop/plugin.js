@@ -39,7 +39,7 @@
  *   §8  PLUGIN REGISTRATION (register: settings, theme, timers)
  */
 
-import { atom, Button, CHAT_EMPTY_AREA, Codicon, host, requestTheme, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SIDEBAR_NAV_AREA, STATUSBAR_AREAS, THEMES_AREA, TITLEBAR_AREAS, ToggleRow, TRANSCRIPT_DIRECTIVE_AREA, usePortalShell, useTheme, useValue } from '@hermes/plugin-sdk'
+import { atom, Button, CHAT_EMPTY_AREA, Codicon, host, PALETTE_AREA, pluginSettingsHref, requestTheme, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, STATUSBAR_AREAS, THEMES_AREA, TITLEBAR_AREAS, ToggleRow, TRANSCRIPT_DIRECTIVE_AREA, usePortalShell, useTheme, useValue } from '@hermes/plugin-sdk'
 import { useEffect } from 'react'
 import { jsx, jsxs } from 'react/jsx-runtime'
 
@@ -2960,7 +2960,7 @@ function PhaseChip({ appearance, onSelect, ...report }) {
 // does is give Hermes a view: a picture behind the app, seen through glass.
 // So the mark is an arched window on a sill with a landscape in it. Two cuts of
 // one drawing:
-//   - the rail glyph rides the codicon slot as a CSS mask, so it is one colour
+//   - the Settings glyph rides the codicon slot as a CSS mask, so it is one colour
 //     and takes the rail's own ink and hover states like every core icon. At
 //     16px a sun in the arch reads as an eye, so this cut has mountains only.
 //   - the header mark is drawn in currentColor, with the pane and the sun in
@@ -3044,7 +3044,7 @@ export default {
       if (area) for (const id of LEGACY_STORE_IDS) for (const key of LEGACY_STORE_KEYS) area.removeItem(`hermes.plugin.${id}.${key}`)
     } catch { /* storage unavailable: nothing to give back */ }
 
-    // the rail glyph (see "The Atrium mark")
+    // the Settings glyph (see "The Atrium mark")
     if (typeof document !== 'undefined' && document.head) {
       document.getElementById('atr-icon-style')?.remove()
       const iconStyle = document.createElement('style')
@@ -3299,7 +3299,7 @@ export default {
       liveFor = key
       ctx.register({ id: 'hermes-atrium.theme', area: THEMES_AREA, order: 38, data: {
         name: THEME_NAME, label: 'Hermes Atrium',
-        description: 'Choose Gruvbox or a Custom look on the Hermes Atrium settings page, from its card in Hermes Market.',
+        description: 'Choose Gruvbox or a Custom look on the Hermes Atrium settings page. Press Ctrl+K (⌘K on a Mac) and choose Open Atrium settings.',
         colors: skinGrounds(light), darkColors: skinGrounds(dark)
       } })
     }
@@ -3340,14 +3340,18 @@ export default {
       render: () => jsx(PhaseChip, { appearance, onSelect: selectAppearance, onTheme: reportTheme, onShell: reportShell })
     })
 
-    // ── a row in the app's left menu, straight to the settings page ──
+    // ── a command palette entry, straight to the settings page ──
     // The settings page is otherwise four steps deep (Market, search, card,
-    // gear). The path is the one `pluginSettingsHref('hermes-atrium')` builds.
+    // gear), and Hermes's plugin guide asks for no left menu row for settings.
     ctx.register({
-      id: 'nav',
-      area: SIDEBAR_NAV_AREA,
-      order: 90,
-      data: { codicon: 'atrium', label: 'Atrium', path: '/settings?tab=plugins&plugin=hermes-atrium' }
+      id: 'open-settings',
+      area: PALETTE_AREA,
+      data: {
+        id: 'hermes-atrium.open-settings',
+        label: 'Open Atrium settings',
+        keywords: ['atrium', 'theme', 'look', 'background', 'picture', 'wallpaper', 'appearance'],
+        run: () => host.navigate(pluginSettingsHref('hermes-atrium'))
+      }
     })
 
     // ── settings ─────────────────────────────────────────────────────────────

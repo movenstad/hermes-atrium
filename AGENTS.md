@@ -279,5 +279,5 @@ panel thinner.
 - Atrium paints the redesigned layout only. `ShellMark` in the title bar and the
   status bar chip report the layout to `reportShell`. Before the first report and
   in the classic layout no picture, glass, reply panel or motion sheet is
-  painted. The theme, the snippet cards, the menu row, the chip and the settings
-  page stay. Don't write rules for the classic layout.
+  painted. The theme, the snippet cards, the palette command, the chip and the
+  settings page stay. Don't write rules for the classic layout.
