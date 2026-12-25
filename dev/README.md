@@ -60,9 +60,10 @@ slot paints its own picture and ground, light and dark mode each paint their own
 gives code blocks their own ground, the gallery names and previews the right
 look, a knob move persists the marker and the palette to the record and the
 theme file without leaking into another slot, Reset returns a slot to its own
-preset and clears an uploaded picture key, and an install from the previous
-build adopts the presets while keeping real edits. It runs in the redesigned
-layout, and checks that the classic one pauses the plugin and that switching back
+preset, and an install from the previous build adopts the presets while keeping
+real edits. Uploaded pictures go to a fake data folder that can be slow or fail,
+and the ones an older build left in local storage are moved there. It runs in the
+redesigned layout, and checks that the classic one pauses the plugin and that switching back
 restores the look. It plays Hermes's theme hook as well: a preview changes
 nothing, a pick pauses Atrium, and an accent set in chat stays until a look or a
 colour changes. It also reads the source for code that searches or observes
