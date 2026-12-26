@@ -1,7 +1,7 @@
 name: hermes-atrium
 manifest_version: 2
-version: "2.1.0"
-description: "Four themes for Hermes with a painting behind the app, in light and dark, or your own picture"
+version: "2.2.0"
+description: "Ten themes for Hermes with a painting behind the app, in light and dark, or your own picture"
 author: "Martin Ovenstad"
 license: "MIT"
 homepage: "https://github.com/movenstad/hermes-atrium"

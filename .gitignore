@@ -1,12 +1,18 @@
 # Pictures used for testing. Not part of the plugin.
 #
-# Four pictures ship, one for each look. Anything else in here is for trying
+# Ten pictures ship, one for each look. Anything else in here is for trying
 # things out, and is not committed.
 desktop/assets/*
 !desktop/assets/charles-william-wyllie-the-backwater.jpg
 !desktop/assets/johan-christian-dahl-the-watzmann.jpg
 !desktop/assets/johan-christian-dahl-stalheim.jpg
 !desktop/assets/johan-christian-dahl-view-of-dresden-by-moonlight.jpg
+!desktop/assets/james-mcneill-whistler-nocturne-in-blue-and-silver.jpg
+!desktop/assets/james-mcneill-whistler-nocturne-bognor.jpg
+!desktop/assets/caspar-david-friedrich-sea-shore-in-moonlight.jpg
+!desktop/assets/gustave-courbet-calm-sea.jpg
+!desktop/assets/john-frederick-kensett-passing-off-of-the-storm.jpg
+!desktop/assets/vilhelm-hammershoi-landscape.jpg
 
 # What the dev checks generate, and their one dependency.
 tests/.work/

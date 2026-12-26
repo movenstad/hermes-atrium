@@ -5,7 +5,7 @@ plugin does and `docs/PLAN.md` for what is next.
 
 ## What this is
 
-A Hermes plugin that adds four desktop themes with a painting behind the window. Plain ESM, no
+A Hermes plugin that adds ten desktop themes with a painting behind the window. Plain ESM, no
 build step and no dependencies. Hermes copies `desktop/` to
 `<HERMES_HOME>/desktop-plugins/hermes-atrium/` when it starts.
 
@@ -13,7 +13,7 @@ build step and no dependencies. Hermes copies `desktop/` to
 |---|---|
 | `plugin.yaml` | Manifest: version and the oldest Hermes it works with |
 | `desktop/plugin.js` | The whole plugin: `LOOKS`, `CHOICES`, `css()` and the settings page |
-| `desktop/assets/` | The four paintings |
+| `desktop/assets/` | The ten paintings |
 | `tests/load.mjs` | Runs `plugin.js` outside Hermes, with stand-ins for the SDK |
 | `tests/plugin.test.mjs` | Behaviour tests |
 | `tests/look.mjs` | Draws every look over Hermes's real style sheets and measures the contrast |
@@ -30,7 +30,7 @@ npm --prefix tests run look -- <path to a hermes-agent checkout>
 hermes plugins validate .          # needs a hermes CLI
 ```
 
-`look` takes about seven minutes and saves its pictures in `tests/.work/shots/`. It draws every
+`look` takes about twenty minutes and saves its pictures in `tests/.work/shots/`. It draws every
 look at every picture visibility and fails when body text is under 7:1 or the faintest text is
 under 4.5:1. Over a black and white checkerboard, the hardest picture there is, all text must reach
 4.5:1. Every panel swatch and the six strongest colours a user can pick are drawn there too, at High
@@ -128,7 +128,7 @@ The catalog pins one commit and a reviewer reads it by hand.
 
 - Run `check`, `test` and `look`, `look` against the oldest supported Hermes and the newest.
 - `hermes plugins validate .` must pass. The raw bridge warning is expected.
-- Restart Hermes and look at all four themes in light and dark, in a new chat and
+- Restart Hermes and look at all ten themes in light and dark, in a new chat and
   in a conversation. Say what you checked and what you didn't.
 
 ## Adding a look

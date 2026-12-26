@@ -2,7 +2,7 @@
 
 Words this project uses with one meaning. Code, tests, docs and issues use them this way.
 
-**Look**: one of Atrium's four themes, with its colours for light and dark and its painting. An
+**Look**: one of Atrium's ten themes, with its colours for light and dark and its painting. An
 entry in `LOOKS`. To Hermes it is an ordinary theme.
 _Avoid_: preset, skin.
 
