@@ -57,6 +57,7 @@ export const load = async ({ stored = {}, root = '/plugins', theme = 'hermes-atr
   const out = { themes: {}, stored: { ...stored }, requested: [] }
   const sdk = {
     THEMES_AREA: 'themes', Button: 'Button', ColorSwatches: 'ColorSwatches', ListRow: 'ListRow', SegmentedControl: 'SegmentedControl',
+    Select: 'Select', SelectContent: 'SelectContent', SelectItem: 'SelectItem', SelectTrigger: 'SelectTrigger', SelectValue: 'SelectValue',
     hexToOklch, oklchToHex, retintTheme,
     atom: v => ({ get: () => v, set: n => { v = n } }),
     useValue: a => a.get(), useTheme: () => ({ themeName: theme, renderedMode: mode }),

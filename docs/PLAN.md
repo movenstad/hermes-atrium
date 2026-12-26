@@ -13,14 +13,13 @@ sitting.
 | 1.0.0 | Development version, never released. Its own style sheets, settings pages, theme files, uploads and animations |
 | 2.0.0 | Rebuilt as four ordinary Hermes themes and one settings page: look, picture, picture visibility, picture position and accent. `desktop/plugin.js` went from 4,800 lines to 177. Settings from 1.0.0 are not carried over. Contrast measured for every look and step over the style sheets of Hermes 1.0.0 and 1.1.1 |
 | 2.1.0 | Panel colour: six swatches that tint a look's panels, edges and text in light and dark (#48). Panel colour and Accent also take any colour the user picks. The swatches show the colour the look gets. Accents are no longer washed out in dark mode. Contrast measured for every panel swatch and the six strongest colours, on every look, over the style sheets of Hermes 1.0.0 and 1.1.1 |
+| 2.2.0 | Six more looks with quiet paintings: Nocturne, Bognor, Seashore, Calm Sea, Passing Storm and Hills. Their light panels are well below white. The Look row is a dropdown, because ten names do not fit in a segmented control |
 
 ## Next
 
 ### 1. Go through the settings page
 
-Decide which settings stay, change or are missing, after using 2.0.0 for a while. Ideas so far:
-
-- More looks, each a finished colour set with a painting.
+Decide which settings stay, change or are missing, after using 2.0.0 for a while.
 
 Decided: Panel colour and Accent are the only two colour settings (#48).
 

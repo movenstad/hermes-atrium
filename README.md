@@ -1,6 +1,6 @@
 # Hermes Atrium
 
-Four themes for the Hermes desktop app, each with a painting behind the window. You can swap any of the paintings for a picture of your own.
+Ten themes for the Hermes desktop app, each with a painting behind the window. You can swap any of the paintings for a picture of your own.
 
 > **Status: not released yet.** Hermes Atrium is still in development. It has not been published or submitted to the Hermes plugin marketplace. For now it installs straight from this repository.
 
@@ -10,6 +10,14 @@ Four themes for the Hermes desktop app, each with a painting behind the window. 
 | Atrium Watzmann | *The Watzmann*, Johan Christian Dahl | Near-black blue, orange accent | White and pale grey |
 | Atrium Stalheim | *Stalheim*, Johan Christian Dahl | Olive brown, gold accent | Warm cream |
 | Atrium Dresden | *View of Dresden by Moonlight*, Johan Christian Dahl | Near-black, amber accent | Pale blue-grey |
+| Atrium Nocturne | *Nocturne in Blue and Silver*, James McNeill Whistler | Grey-green, pale teal accent | Soft grey-green |
+| Atrium Bognor | *Nocturne: Blue and Silver, Bognor*, James McNeill Whistler | Deep blue, light blue accent | Soft blue-grey |
+| Atrium Seashore | *Sea Shore in Moonlight*, Caspar David Friedrich | Near-black, pale sand accent | Soft grey |
+| Atrium Calm Sea | *Calm Sea*, Gustave Courbet | Warm brown-black, teal accent | Soft warm grey |
+| Atrium Passing Storm | *Passing Off of the Storm*, John Frederick Kensett | Green-black, copper accent | Soft grey-green |
+| Atrium Hills | *Landscape*, Vilhelm Hammershøi | Violet-black, lavender accent | Soft lavender grey |
+
+The last six have quieter paintings, and their light mode is well below white. Nocturne, Bognor and Seashore suit dark mode best. Calm Sea, Passing Storm and Hills suit light mode best.
 
 A new chat shows the painting in full. Once there is something to read, the theme's own colour covers most of it, so text stays easy to read.
 
@@ -31,7 +39,7 @@ Atrium's page changes the look you have on. Each look keeps its own settings.
 
 | Setting | What it does |
 | --- | --- |
-| Look | Switches between the four themes. |
+| Look | Switches between the ten themes. |
 | Picture | **Choose picture…** takes a JPEG, PNG, WebP or AVIF file. **Use the painting** goes back. |
 | Picture visibility | How much of the picture shows behind conversations and panels: **Low**, **Medium** or **High**. |
 | Picture position | Which part stays in view when the window has another shape than the picture. |
@@ -61,7 +69,7 @@ An earlier development version also saved `hermes-atrium-theme*.json` files in t
 
 ## Credits
 
-The paintings are in the public domain (Wyllie died in 1923, Dahl in 1857) and are not covered by this repository's licence.
+The paintings are in the public domain (the last of the painters, Wyllie, died in 1923) and are not covered by this repository's licence.
 
 | File in `desktop/assets/` | Source |
 | --- | --- |
@@ -69,6 +77,12 @@ The paintings are in the public domain (Wyllie died in 1923, Dahl in 1857) and a
 | `johan-christian-dahl-the-watzmann.jpg` | [WikiArt](https://www.wikiart.org/en/johan-christian-dahl/der-watzmann-1825) |
 | `johan-christian-dahl-stalheim.jpg` | [WikiArt](https://www.wikiart.org/en/johan-christian-dahl/stalheim-1842) |
 | `johan-christian-dahl-view-of-dresden-by-moonlight.jpg` | [WikiArt](https://www.wikiart.org/en/johan-christian-dahl/view-of-dresden-by-moonlight) |
+| `james-mcneill-whistler-nocturne-in-blue-and-silver.jpg` | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:James_McNeill_Whistler_-_Nocturne_in_Blue_and_Silver_-_Google_Art_Project.jpg) |
+| `james-mcneill-whistler-nocturne-bognor.jpg` | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:James_McNeill_Whistler_-_Nocturne-_Blue_and_Silver%E2%80%94Bognor_-_Google_Art_Project.jpg) |
+| `caspar-david-friedrich-sea-shore-in-moonlight.jpg` | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Caspar_David_Friedrich_-_K%C3%BCste_bei_Mondschein_2.jpg) |
+| `gustave-courbet-calm-sea.jpg` | [National Gallery of Art, Washington, on Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Gustave_Courbet,_Calm_Sea,_1866,_NGA_66408.jpg) |
+| `john-frederick-kensett-passing-off-of-the-storm.jpg` | [The Metropolitan Museum of Art, on Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Passing_off_of_the_Storm_MET_ap74.27.jpg) |
+| `vilhelm-hammershoi-landscape.jpg` | [Thielska Galleriet, on Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Vilhelm_Hammersh%C3%B8i,_Landscape,_1900,_118,_Thielska_Galleriet.jpg) |
 
 The Gruvbox colours are from [gruvbox](https://github.com/morhetz/gruvbox) by Pavel Pertsev.
 

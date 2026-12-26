@@ -1,11 +1,11 @@
 /**
- * Hermes Atrium: four Hermes themes with a painting behind the window.
+ * Hermes Atrium: ten Hermes themes with a painting behind the window.
  *
  * Each look is an ordinary Hermes theme. Its customCSS fills Hermes's own artwork
  * layer with the painting and sets how solid Hermes's own panels are over it.
  * One page under Settings, Plugins changes what goes into that theme.
  */
-import { atom, Button, ColorSwatches, hexToOklch, ListRow, oklchToHex, requestTheme, retintTheme, SegmentedControl, THEMES_AREA, useTheme, useValue } from '@hermes/plugin-sdk'
+import { atom, Button, ColorSwatches, hexToOklch, ListRow, oklchToHex, requestTheme, retintTheme, SegmentedControl, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, THEMES_AREA, useTheme, useValue } from '@hermes/plugin-sdk'
 import { jsx, jsxs } from 'react/jsx-runtime'
 
 // A palette is ground, sidebar, card, bubble, edge, accent, text, soft text, quiet text.
@@ -35,6 +35,43 @@ const LOOKS = {
     file: 'johan-christian-dahl-view-of-dresden-by-moonlight.jpg', at: '50% 100%',
     dark: { scrim: 9, colors: ['#0d1117', '#0d1117', '#151b23', '#1c232d', '#2a313c', '#e3b341', '#e6edf3', '#ccd6e0', '#a2adba'] },
     light: { scrim: 0, colors: ['#eef2f7', '#f6f8fb', '#e4eaf2', '#dae2ec', '#c2ccd9', '#7a5000', '#161d27', '#2a3441', '#414c59'] }
+  },
+  // The looks from here on have quiet paintings, and light panels well below white.
+  'hermes-atrium-nocturne': {
+    label: 'Atrium Nocturne', about: 'Grey-green fog on the river',
+    file: 'james-mcneill-whistler-nocturne-in-blue-and-silver.jpg', at: '50% 50%',
+    dark: { scrim: 40, colors: ['#141a1b', '#0f1415', '#1c2425', '#253031', '#374445', '#9cc3bd', '#e6ecea', '#cbd5d2', '#a3b0ad'] },
+    light: { scrim: 0, colors: ['#dfe5e3', '#d5dcda', '#cfd7d4', '#c3cdca', '#a5b2ae', '#1f5a54', '#1a2221', '#2d3736', '#3e4947'] }
+  },
+  'hermes-atrium-bognor': {
+    label: 'Atrium Bognor', about: 'Sails on a deep blue evening sea',
+    file: 'james-mcneill-whistler-nocturne-bognor.jpg', at: '50% 50%',
+    dark: { scrim: 30, colors: ['#0f1822', '#0b121a', '#172430', '#20303f', '#33475a', '#8fb8dc', '#e6eef5', '#c9d6e2', '#9fb0c0'] },
+    light: { scrim: 0, colors: ['#dde4eb', '#d3dbe3', '#ccd5de', '#bfcad5', '#a0afbd', '#1f4f7a', '#18212a', '#2b3640', '#3c4854'] }
+  },
+  'hermes-atrium-seashore': {
+    label: 'Atrium Seashore', about: 'Moonlight on a near-black shore',
+    file: 'caspar-david-friedrich-sea-shore-in-moonlight.jpg', at: '50% 50%',
+    dark: { scrim: 0, colors: ['#131415', '#0e0f10', '#1c1d1f', '#27292b', '#3a3d40', '#c9c3a8', '#ececea', '#d2d2cf', '#a9aaa8'] },
+    light: { scrim: 0, colors: ['#e2e2e0', '#d8d8d6', '#d2d2cf', '#c6c6c3', '#a9a9a5', '#5a5330', '#1f1f1e', '#333331', '#454542'] }
+  },
+  'hermes-atrium-calm-sea': {
+    label: 'Atrium Calm Sea', about: 'Warm grey sky over a strip of sea',
+    file: 'gustave-courbet-calm-sea.jpg', at: '50% 100%',
+    dark: { scrim: 45, colors: ['#1e1c19', '#171513', '#282520', '#332f29', '#4a453c', '#86b8b8', '#ece7dd', '#d4cec2', '#aea798'] },
+    light: { scrim: 0, colors: ['#e9e4da', '#e0dacf', '#dbd4c7', '#d0c8b9', '#b5ab98', '#1f5a61', '#23211d', '#38352f', '#4a463e'] }
+  },
+  'hermes-atrium-passing-storm': {
+    label: 'Atrium Passing Storm', about: 'Still water after rain in grey-green',
+    file: 'john-frederick-kensett-passing-off-of-the-storm.jpg', at: '50% 60%',
+    dark: { scrim: 45, colors: ['#181d1b', '#121614', '#212825', '#2b3430', '#3f4a45', '#d3a878', '#e7ece8', '#ccd5cf', '#a4b0a9'] },
+    light: { scrim: 0, colors: ['#e2e8e3', '#d8dfda', '#d2dad4', '#c6d0c9', '#a8b5ad', '#754318', '#1c2421', '#303935', '#414b46'] }
+  },
+  'hermes-atrium-hills': {
+    label: 'Atrium Hills', about: 'Low hills under a pale violet sky',
+    file: 'vilhelm-hammershoi-landscape.jpg', at: '50% 100%',
+    dark: { scrim: 45, colors: ['#1a1a20', '#131318', '#24242c', '#2f2f39', '#44444f', '#b3aede', '#e9e8ef', '#d0cfda', '#a8a7b5'] },
+    light: { scrim: 0, colors: ['#e5e4ea', '#dbdae2', '#d5d4dd', '#c9c8d3', '#adacba', '#4d4486', '#201f27', '#35343d', '#46454f'] }
   }
 }
 
@@ -141,7 +178,7 @@ ${on('[data-hermes-glass]')} body {
 export default {
   id: 'hermes-atrium',
   name: 'Hermes Atrium',
-  description: 'Four themes with a painting behind the window, or your own picture.',
+  description: 'Ten themes with a painting behind the window, or your own picture.',
   register(ctx) {
     const saved = atom(ctx.storage.get('looks', {}))
     let assets = '', stopped = false
@@ -201,9 +238,11 @@ export default {
           })
         ] }))
       }
-      const looks = Object.entries(LOOKS).map(([id, { label }]) => ({ id, label: label.replace('Atrium ', '') }))
       return jsxs('div', { children: [
-        row('Look', 'Also under Settings, Appearance, with Hermes\'s own themes.', segments(name, looks, requestTheme)),
+        row('Look', 'Also under Settings, Appearance, with Hermes\'s own themes.', jsxs(Select, { value: LOOKS[name] ? name : '', onValueChange: requestTheme, children: [
+          jsx(SelectTrigger, { 'aria-label': 'Look', className: 'min-w-40', children: jsx(SelectValue, { placeholder: 'Choose a look' }) }),
+          jsx(SelectContent, { children: Object.entries(LOOKS).map(([id, { label }]) => jsx(SelectItem, { value: id, children: label.replace('Atrium ', '') }, id)) })
+        ] })),
         LOOKS[name] && [
           row('Picture', mine.picture || 'The painting it ships with', jsxs('div', { className: 'flex gap-2', children: [
             jsx(Button, { variant: 'secondary', onClick: pick, children: 'Choose picture…' }),
