@@ -58,11 +58,16 @@ const PANELS = { '#777777': 'Grey', '#7e5a42': 'Brown', '#68653c': 'Olive', '#47
 // How much of the panel colour's strength each palette colour takes, in palette order. The accent takes none.
 const TINT = [0.4, 0.35, 0.5, 0.6, 0.7, 0, 0.3, 0.4, 0.5]
 
-// Every colour keeps its own lightness, so text stays about as readable as in the look itself.
-const tint = (colors, panel, strength) => {
+// Near white has no room for a tint, so a light look's panels and edges first go down together, until the lightest is here.
+const LIGHTEST = 0.95
+
+// Text and dark panels keep their own lightness, so text stays about as readable as in the look itself.
+const tint = (colors, panel) => {
   // hexToOklch throws on anything but a string, and a saved value can be damaged.
   const to = typeof panel === 'string' && hexToOklch(panel)
-  return to ? colors.map((hex, i) => TINT[i] ? oklchToHex({ l: hexToOklch(hex).l, c: to.c * TINT[i] * strength, h: to.h }) : hex) : colors
+  if (!to) return colors
+  const light = colors.map(hex => hexToOklch(hex).l), down = Math.max(0, light[0] - LIGHTEST, light[1] - LIGHTEST)
+  return colors.map((hex, i) => TINT[i] ? oklchToHex({ l: light[i] - (i < 5 ? down : 0), c: to.c * TINT[i], h: to.h }) : hex)
 }
 
 const palette = ([ground, side, card, bubble, edge, accent, text, soft, quiet], danger) => ({
@@ -81,9 +86,8 @@ const paint = (look, { panel, accent }) => {
     ? { ...retintTheme({ colors: { ...colors, sidebarBackground: colors.background } }, accent).colors, sidebarBackground: colors.sidebarBackground }
     : colors
   return {
-    // Light panels turn pink or peach at full strength.
-    colors: fit(palette(tint(look.light.colors, panel, 0.5), '#b3293d')),
-    darkColors: fit(palette(tint(look.dark.colors, panel, 1), '#f0949e'))
+    colors: fit(palette(tint(look.light.colors, panel), '#b3293d')),
+    darkColors: fit(palette(tint(look.dark.colors, panel), '#f0949e'))
   }
 }
 
@@ -207,7 +211,7 @@ export default {
           ] })),
           ...CHOICES.map(({ key, title, description, options }) =>
             row(title, description, segments(mine[key] ?? options[0].id, options, id => change({ [key]: id })))),
-          colour('panel', 'border', 'Panel colour', 'Tints panels, edges and text, which stay as light or dark as they are. The swatches show the edges.', PANELS),
+          colour('panel', 'border', 'Panel colour', 'Tints panels, edges and text. Very light panels get a little darker to show it. The swatches show the edges.', PANELS),
           colour('accent', 'primary', 'Accent', 'The colour of buttons, links and highlights, made lighter or darker where it would be hard to read.', ACCENTS)
         ]
       ] })

@@ -25,8 +25,9 @@ Decide which settings stay, change or are missing, after using 2.0.0 for a while
 Decided: Panel colour and Accent are the only two colour settings (#48).
 
 - Both take any colour, through the browser's own colour input, as Hermes's own accent picker does.
-  Text stays readable because a panel colour only changes hue and strength, and an accent is made
-  lighter or darker until it can be read on the conversation.
+  Text stays readable because a panel colour leaves the lightness of text and dark panels alone and
+  takes light panels no further down than one fixed step, and an accent is made lighter or darker
+  until it can be read on the conversation.
 - No separate settings for text shades or messages. In the redesigned interface Hermes makes its
   paler text and the user's own messages from the one text colour, so they would change little or
   nothing.

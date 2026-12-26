@@ -75,8 +75,9 @@ puts into the theme.
   has to analyse the user's picture.
 - The two colour settings are the exception. Their swatches are `PANELS` and `ACCENTS`,
   the user can pick any other colour through the browser's own colour input, because the
-  SDK has none. `paint()` keeps text readable: a panel colour never changes lightness, and
-  Hermes's `retintTheme` fits the accent to a plain panel.
+  SDK has none. `paint()` keeps text readable: a panel colour only changes the
+  lightness of very light panels, down to `LIGHTEST`, and Hermes's `retintTheme` fits the
+  accent to a plain panel.
 - Think twice before adding one. An earlier version had dozens.
 
 ## Ground rules
