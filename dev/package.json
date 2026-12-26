@@ -2,11 +2,11 @@
   "name": "hermes-atrium-dev",
   "private": true,
   "type": "module",
-  "description": "Dev-only tools and their one dependency. Not shipped with the plugin.",
+  "description": "Dev-only checks. Not shipped with the plugin.",
   "scripts": {
     "check": "node --check --input-type=module < ../desktop/plugin.js",
-    "measure": "node measure-palettes.mjs",
-    "test": "node test-plugin.mjs"
+    "test": "node --test test.mjs",
+    "look": "node look.mjs"
   },
   "devDependencies": {
     "playwright-core": "^1.49.0"
