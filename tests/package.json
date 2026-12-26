@@ -1,11 +1,11 @@
 {
-  "name": "hermes-atrium-dev",
+  "name": "hermes-atrium-tests",
   "private": true,
   "type": "module",
   "description": "Dev-only checks. Not shipped with the plugin.",
   "scripts": {
     "check": "node --check --input-type=module < ../desktop/plugin.js",
-    "test": "node --test test.mjs",
+    "test": "node --test plugin.test.mjs",
     "look": "node look.mjs"
   },
   "devDependencies": {

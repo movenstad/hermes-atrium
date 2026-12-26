@@ -1,14 +1,55 @@
 # AGENTS.md
 
-Guidance for anyone changing this repo, human or agent.
+Notes for coding agents (and people) working on hermes-atrium. Read `README.md` for what the
+plugin does and `docs/PLAN.md` for what is next.
 
-## This repo
+## What this is
 
-A Hermes plugin that adds four desktop themes with a painting behind the window.
-`desktop/plugin.js` is the whole plugin: plain ESM, no build step. `plugin.yaml`
-is at the root and the desktop half is in `desktop/`, which Hermes copies to
-`<HERMES_HOME>/desktop-plugins/hermes-atrium/` when it starts. Work on a clone in
-`<HERMES_HOME>/plugins/hermes-atrium/` and restart Hermes to load a change.
+A Hermes plugin that adds four desktop themes with a painting behind the window. Plain ESM, no
+build step and no dependencies. Hermes copies `desktop/` to
+`<HERMES_HOME>/desktop-plugins/hermes-atrium/` when it starts.
+
+| File | Role |
+|---|---|
+| `plugin.yaml` | Manifest: version and the oldest Hermes it works with |
+| `desktop/plugin.js` | The whole plugin: `LOOKS`, `CHOICES`, `css()` and the settings page |
+| `desktop/assets/` | The four paintings |
+| `tests/load.mjs` | Runs `plugin.js` outside Hermes, with stand-ins for the SDK |
+| `tests/plugin.test.mjs` | Behaviour tests |
+| `tests/look.mjs` | Draws every look over Hermes's real style sheets and measures the contrast |
+| `docs/PLAN.md` | Roadmap, and what each version changed |
+| `GLOSSARY.md` | The words this project uses (look, painting, picture, veil) |
+
+## Commands
+
+```bash
+npm --prefix tests run check       # syntax
+npm --prefix tests test            # behaviour, in Node
+npm --prefix tests install         # once, for the next one
+npm --prefix tests run look -- <path to a hermes-agent checkout>
+hermes plugins validate .          # needs a hermes CLI
+```
+
+`look` takes about three minutes and saves its pictures in `tests/.work/shots/`. It draws every
+look at every picture visibility and fails when body text is under 7:1 or the faintest text is
+under 4.5:1. Over a black and white checkerboard, the hardest picture there is, all text must reach
+4.5:1. It uses an installed Chrome, or the browser named in `HERMES_CHROMIUM`. The page it draws is
+a small copy of Hermes's layout, so a pass does not replace a look at the real app.
+
+CI (`.github/workflows/ci.yml`) runs `check`, `test` and `validate` on every pull request and push
+to `main`. `validate` comes from the hermes-agent commit in `HERMES_AGENT_REF`. Bump that commit in
+its own PR when you want checks against a newer Hermes. CI does not run `look`. `hermes plugins
+doctor` only works on plugins with a Python part, so it is not used here.
+
+## Workflow
+
+- One branch and one pull request per change. Never commit to `main`. Ask before pushing.
+- Semantic commit messages and PR titles: `feat:`, `fix:`, `docs:`, `chore:`, `test:`.
+- Bump `version` in `plugin.yaml` in each PR that changes behaviour: minor for `feat`, patch for
+  `fix`, major when users lose saved settings.
+- Update `README.md` and `docs/PLAN.md` in the same PR as the behaviour they describe.
+- PR body: what changes, then how it was verified. Say plainly what was not checked in the real app.
+- To try a change, use a clone in `<HERMES_HOME>/plugins/hermes-atrium/` and restart Hermes.
 
 ## Keep it a theme
 
@@ -29,19 +70,20 @@ puts into the theme.
 - To add one, add an entry to `CHOICES` and use its value in `css()`. The first
   option is the default.
 - Offer a few named steps, not a free value. Every step can then be measured, and
-  `dev/look.mjs` does that over a black and white checkerboard. That is why nothing
+  `tests/look.mjs` does that over a black and white checkerboard. That is why nothing
   has to analyse the user's picture.
 - Think twice before adding one. An earlier version had dozens.
 
 ## Ground rules
 
-- Work on a branch, and ask before pushing.
 - The plugin is not released and not submitted to the marketplace. Docs must not
   say it is.
 - Don't commit generated output, screenshots or test scaffolding. Pictures for
   the README go in `docs/images/`, a few hundred KB each.
 - No personal notes, names or handles in code or comments.
 - Plain words and no em-dashes. Comments say why, not what.
+- In `README.md`, keep each paragraph and list item on one line. The Hermes marketplace
+  keeps every line break, so a wrapped paragraph breaks mid-sentence there.
 
 ## Marketplace rules
 
@@ -78,8 +120,7 @@ The catalog pins one commit and a reviewer reads it by hand.
 
 ## Before you call it done
 
-- Run `check`, `test` and `look` from `dev/README.md`, `look` against the oldest
-  supported Hermes and the newest.
+- Run `check`, `test` and `look`, `look` against the oldest supported Hermes and the newest.
 - `hermes plugins validate .` must pass. The raw bridge warning is expected.
 - Restart Hermes and look at all four themes in light and dark, in a new chat and
   in a conversation. Say what you checked and what you didn't.
@@ -88,4 +129,21 @@ The catalog pins one commit and a reviewer reads it by hand.
 
 Add an entry to `LOOKS`, put its painting in `desktop/assets/`, add a
 `!desktop/assets/<file>` line to `.gitignore` and a credit to the README, and add
-its name to `dev/test.mjs`. The painting's licence must allow redistribution.
+its name to `tests/plugin.test.mjs`. The painting's licence must allow redistribution.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues for `movenstad/hermes-atrium`, used through the `gh` CLI. See
+`docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`,
+`wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root, created only when needed.
+See `docs/agents/domain.md`.
