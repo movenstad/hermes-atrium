@@ -42,10 +42,13 @@ test('nothing but a file on this computer is ever painted', async () => {
   }
 })
 
-test('strength, position and accent reach the theme and are kept together', async () => {
+test('visibility, position and accent reach the theme and are kept together', async () => {
   const p = await load()
-  set(p, 'Painting strength', '77')
-  set(p, 'Painting position', '0% 0%')
+  const { value, options } = p.rows()['Picture visibility'].action.props
+  assert.equal(options.find(o => o.id === value).label, 'Low')
+  assert.ok(p.themes['hermes-atrium'].customCSS.includes(`stage-veil: color-mix(in srgb, var(--theme-background-seed) ${value}%`))
+  set(p, 'Picture visibility', '77')
+  set(p, 'Picture position', '0% 0%')
   set(p, 'Accent', '#3b82f6')
   assert.deepEqual(p.stored.looks, { 'hermes-atrium': { veil: '77', at: '0% 0%', accent: '#3b82f6' } })
   const again = (await load({ stored: p.stored })).themes
@@ -61,8 +64,8 @@ test('a change keeps an accent set in chat and leaves the copy Hermes made for i
   const p = await load({ theme: 'hermes-atrium-dresden-accent-ff00aa' })
   assert.equal(p.rows().Look.action.props.value, 'hermes-atrium-dresden')
   assert.equal(p.rows().Accent.action.props.value, '#ff00aa')
-  set(p, 'Painting strength', '94')
-  assert.deepEqual(p.stored.looks, { 'hermes-atrium-dresden': { accent: '#ff00aa', veil: '94' } })
+  set(p, 'Picture visibility', '88')
+  assert.deepEqual(p.stored.looks, { 'hermes-atrium-dresden': { accent: '#ff00aa', veil: '88' } })
   assert.deepEqual(p.requested, ['hermes-atrium-dresden'])
 })
 

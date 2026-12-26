@@ -39,11 +39,11 @@ Atrium's page changes the look you have on. Each look keeps its own settings.
 | --- | --- |
 | Look | Switches between the four themes. |
 | Picture | **Choose picture…** takes a JPEG, PNG, WebP or AVIF file. **Use the painting** goes back. |
-| Painting strength | How much of the painting shows behind conversations and panels: **Faint**, **Balanced** or **Vivid**. |
-| Painting position | Which part stays in view when the window has another shape than the picture. |
+| Picture visibility | How much of the picture shows behind conversations and panels: **Low**, **Medium** or **High**. |
+| Picture position | Which part stays in view when the window has another shape than the picture. |
 | Accent | The colour of buttons, links and highlights. **Use the look's own** goes back. |
 
-Text is meant to stay readable at every strength, over any picture.
+Text is meant to stay readable at every step, over any picture.
 
 Hermes reads your picture from where it is, so if you move or delete it, the theme
 shows a plain background until you choose again.

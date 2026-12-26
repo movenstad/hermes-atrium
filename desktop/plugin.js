@@ -42,9 +42,9 @@ const LOOKS = {
 // `veil` is how much of the look's own colour covers the painting where there is text, in percent.
 // Text stays readable at every step over any picture at all, so nothing has to look at the picture.
 const CHOICES = [
-  { key: 'veil', title: 'Painting strength', description: 'How much of the painting shows behind conversations and panels.',
-    options: [{ id: '88', label: 'Balanced' }, { id: '94', label: 'Faint' }, { id: '77', label: 'Vivid' }] },
-  { key: 'at', title: 'Painting position', description: 'Which part stays in view when the window has another shape.',
+  { key: 'veil', title: 'Picture visibility', description: 'How much of the picture shows behind conversations and panels.',
+    options: [{ id: '94', label: 'Low' }, { id: '88', label: 'Medium' }, { id: '77', label: 'High' }] },
+  { key: 'at', title: 'Picture position', description: 'Which part stays in view when the window has another shape.',
     options: [{ id: '', label: 'Auto' }, { id: '0% 0%', label: 'Top left' }, { id: '50% 50%', label: 'Centre' }, { id: '100% 100%', label: 'Bottom right' }] }
 ]
 
@@ -117,7 +117,7 @@ export default {
     // Registering an id again replaces it, and Hermes repaints the theme in use.
     const publish = () => {
       ctx.registerMany(Object.entries(LOOKS).map(([name, look]) => {
-        const { picture, accent, at, veil = '88' } = saved.get()[name] ?? {}
+        const { picture, accent, at, veil = '94' } = saved.get()[name] ?? {}
         const mine = cssFile(picture || '')
         const image = mine || cssFile(assets + look.file) || 'linear-gradient(transparent)'
         const theme = {
