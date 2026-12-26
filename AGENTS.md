@@ -18,7 +18,20 @@ that decide how solid Hermes's panels are. Hermes does the rest: picking a theme
 light and dark, accents, Window Glass and animations.
 
 Before adding anything, look for Hermes's own way of doing it and use that. No
-settings page, no animations, no style element of its own, no timers.
+animations, no style element of its own, no timers.
+
+## Settings
+
+There is one page, registered with `ctx.registerSettingsPage` and built from the
+SDK's own rows. A setting is a value in the look's saved record that `publish()`
+puts into the theme.
+
+- To add one, add an entry to `CHOICES` and use its value in `css()`. The first
+  option is the default.
+- Offer a few named steps, not a free value. Every step can then be measured, and
+  `dev/look.mjs` does that over a black and white checkerboard. That is why nothing
+  has to analyse the user's picture.
+- Think twice before adding one. An earlier version had dozens.
 
 ## Ground rules
 
@@ -56,7 +69,8 @@ The catalog pins one commit and a reviewer reads it by hand.
   more. File URLs are fine.
 - Hermes saves an accent set in chat as a copy of the theme, named
   `<theme>-accent-<hex>`, with the CSS it had then. After a change to `css()`, pick
-  the theme again before judging what you see.
+  the theme again before judging what you see. The settings page moves such an
+  accent into the look's own record.
 - `hermes-atrium` is both the plugin id and the first theme's name, and existing
   installs have it stored. Don't rename it, or any other published theme name.
 - The app's local storage is shared with Hermes and every plugin. Store paths

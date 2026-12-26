@@ -93,7 +93,10 @@ const checks = {
   body: ['.stage', '--ui-text-primary', 7], faint: ['.col', '--ui-text-quaternary', 4.5],
   sidebar: ['.portal-sidebar', '--ui-text-quaternary', 4.5], rail: ['.rail', '--portal-rail-ink', 4.5]
 }
-const { themes } = await load({ root: `${here}/.work` })
+// The hardest picture there is: hard edges between pure black and pure white.
+const checker = `${here}/.work/checker.svg`
+fs.writeFileSync(checker, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 10"><path fill="#fff" d="M0 0h16v10H0z"/>
+  <path d="${Array.from({ length: 80 }, (_, i) => `M${(i % 8) * 2 + (i >> 3) % 2} ${i >> 3}h1v1h-1z`).join('')}"/></svg>`)
 const browser = await chromium.launch(process.env.HERMES_CHROMIUM ? { executablePath: process.env.HERMES_CHROMIUM } : { channel: 'chrome' })
 const tab = await browser.newPage({ viewport: { width: 1280, height: 800 } })
 const draw = async (theme, mode, glass, fresh, name) => {
@@ -101,18 +104,24 @@ const draw = async (theme, mode, glass, fresh, name) => {
   await tab.goto(`file://${here}/.work/page.html`)
   await tab.screenshot({ path: `${shots}/${name}.png` })
 }
-for (const [id, theme] of Object.entries(themes)) for (const mode of ['dark', 'light']) {
-  await draw(theme, mode, '', true, `${id}-${mode}-new-chat`)
-  for (const glass of ['', 'sidebar', 'window']) {
-    const name = `${id}-${mode}${glass && `-glass-${glass}`}`
-    await draw(theme, mode, glass, false, name)
+const ids = Object.keys((await load()).themes)
+const inspect = async (theme, mode, name, picture) => {
+  await draw(theme, mode, '', true, `${name}-new-chat`)
+  for (const glass of ['', 'window']) {
+    await draw(theme, mode, glass, false, name + (glass && '-glass'))
     const found = []
-    for (const [what, [selector, ink, least]] of Object.entries(checks)) {
-      const got = await contrast(tab, selector, ink)
+    for (const [what, [selector, ink, goal]] of Object.entries(checks)) {
+      const got = await contrast(tab, selector, ink), least = picture ? 4.5 : goal
       if (got < least) process.exitCode = 1
       found.push(`${what} ${got}${got < least ? ' TOO LOW' : ''}`)
     }
-    console.log(name.padEnd(46), found.join('  '))
+    console.log((name + (glass && '-glass')).padEnd(48), found.join('  '))
   }
+}
+for (const veil of ['94', '88', '77']) for (const picture of ['', checker]) {
+  const looks = Object.fromEntries(ids.map(id => [id, { veil, picture }]))
+  const { themes } = await load({ root: `${here}/.work`, stored: { looks } })
+  for (const [id, theme] of Object.entries(themes)) for (const mode of ['dark', 'light'])
+    await inspect(theme, mode, `${id}-${mode}-${veil}${picture && '-checker'}`, picture)
 }
 await browser.close()

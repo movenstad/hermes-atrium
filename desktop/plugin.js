@@ -1,42 +1,54 @@
 /**
  * Hermes Atrium: four Hermes themes with a painting behind the window.
  *
- * Each look is an ordinary Hermes theme, picked in Settings, Appearance. Its
- * customCSS fills Hermes's own artwork layer with the painting and sets how
- * solid Hermes's own panels are over it. Hermes does the rest.
+ * Each look is an ordinary Hermes theme. Its customCSS fills Hermes's own artwork
+ * layer with the painting and sets how solid Hermes's own panels are over it.
+ * One page under Settings, Plugins changes what goes into that theme.
  */
-import { APPEARANCE_AREAS, atom, Button, ListRow, requestTheme, THEMES_AREA, useTheme, useValue } from '@hermes/plugin-sdk'
+import { atom, Button, ColorSwatches, ListRow, requestTheme, retintTheme, SegmentedControl, THEMES_AREA, useTheme, useValue } from '@hermes/plugin-sdk'
 import { jsx, jsxs } from 'react/jsx-runtime'
 
 // A palette is ground, sidebar, card, bubble, edge, accent, text, soft text, quiet text.
-// `veil` is how much of the ground covers the painting behind a conversation, in percent.
+// `scrim` is a tint of the sidebar colour over the whole painting, in percent.
 const LOOKS = {
   // This id is the theme name existing installs have stored.
   'hermes-atrium': {
     label: 'Atrium Gruvbox', about: 'The Backwater in Gruvbox colours',
     file: 'charles-william-wyllie-the-backwater.jpg', at: '46% 45%',
-    dark: { veil: 88, scrim: 31, colors: ['#282828', '#1d2021', '#3c3836', '#504945', '#665c54', '#fe8019', '#fbf1c7', '#ebdbb2', '#bdae93'] },
-    light: { veil: 88, scrim: 0, colors: ['#fbf1c7', '#f9f5d7', '#f2e5bc', '#ebdbb2', '#bdae93', '#af3a03', '#282828', '#3c3836', '#5a524c'] }
+    dark: { scrim: 31, colors: ['#282828', '#1d2021', '#3c3836', '#504945', '#665c54', '#fe8019', '#fbf1c7', '#ebdbb2', '#bdae93'] },
+    light: { scrim: 0, colors: ['#fbf1c7', '#f9f5d7', '#f2e5bc', '#ebdbb2', '#bdae93', '#af3a03', '#282828', '#3c3836', '#5a524c'] }
   },
   'hermes-atrium-watzmann': {
     label: 'Atrium Watzmann', about: 'Alpine snow and midnight blue',
     file: 'johan-christian-dahl-the-watzmann.jpg', at: '50% 0%',
-    dark: { veil: 88, scrim: 0, colors: ['#0d1117', '#0d1117', '#161b22', '#21262d', '#3d444d', '#f0883e', '#f0f6fc', '#d1d9e0', '#aab4bf'] },
-    light: { veil: 88, scrim: 0, colors: ['#ffffff', '#f6f8fa', '#f6f8fa', '#eaeef2', '#d0d7de', '#a04100', '#1f2328', '#31373d', '#464e57'] }
+    dark: { scrim: 0, colors: ['#0d1117', '#0d1117', '#161b22', '#21262d', '#3d444d', '#f0883e', '#f0f6fc', '#d1d9e0', '#aab4bf'] },
+    light: { scrim: 0, colors: ['#ffffff', '#f6f8fa', '#f6f8fa', '#eaeef2', '#d0d7de', '#a04100', '#1f2328', '#31373d', '#464e57'] }
   },
   'hermes-atrium-stalheim': {
     label: 'Atrium Stalheim', about: 'Storm and meadow in olive and gold',
     file: 'johan-christian-dahl-stalheim.jpg', at: '50% 20%',
-    dark: { veil: 88, scrim: 26, colors: ['#2f2b22', '#17150f', '#3d382c', '#4c4636', '#7a6f55', '#d9b45a', '#f6f1e4', '#e6dcc6', '#bfb193'] },
-    light: { veil: 88, scrim: 0, colors: ['#f7f3e8', '#fbf8f0', '#efe9da', '#e6dfcb', '#cfc5a8', '#735408', '#24211a', '#37322a', '#4b4437'] }
+    dark: { scrim: 26, colors: ['#2f2b22', '#17150f', '#3d382c', '#4c4636', '#7a6f55', '#d9b45a', '#f6f1e4', '#e6dcc6', '#bfb193'] },
+    light: { scrim: 0, colors: ['#f7f3e8', '#fbf8f0', '#efe9da', '#e6dfcb', '#cfc5a8', '#735408', '#24211a', '#37322a', '#4b4437'] }
   },
   'hermes-atrium-dresden': {
     label: 'Atrium Dresden', about: 'Moonlight and lantern amber',
     file: 'johan-christian-dahl-view-of-dresden-by-moonlight.jpg', at: '50% 100%',
-    dark: { veil: 88, scrim: 9, colors: ['#0d1117', '#0d1117', '#151b23', '#1c232d', '#2a313c', '#e3b341', '#e6edf3', '#ccd6e0', '#a2adba'] },
-    light: { veil: 88, scrim: 0, colors: ['#eef2f7', '#f6f8fb', '#e4eaf2', '#dae2ec', '#c2ccd9', '#7a5000', '#161d27', '#2a3441', '#414c59'] }
+    dark: { scrim: 9, colors: ['#0d1117', '#0d1117', '#151b23', '#1c232d', '#2a313c', '#e3b341', '#e6edf3', '#ccd6e0', '#a2adba'] },
+    light: { scrim: 0, colors: ['#eef2f7', '#f6f8fb', '#e4eaf2', '#dae2ec', '#c2ccd9', '#7a5000', '#161d27', '#2a3441', '#414c59'] }
   }
 }
+
+// Each choice is a key in a look's saved settings. The first option is the default.
+// `veil` is how much of the look's own colour covers the painting where there is text, in percent.
+// Text stays readable at every step over any picture at all, so nothing has to look at the picture.
+const CHOICES = [
+  { key: 'veil', title: 'Painting strength', description: 'How much of the painting shows behind conversations and panels.',
+    options: [{ id: '88', label: 'Balanced' }, { id: '94', label: 'Faint' }, { id: '77', label: 'Vivid' }] },
+  { key: 'at', title: 'Painting position', description: 'Which part stays in view when the window has another shape.',
+    options: [{ id: '', label: 'Auto' }, { id: '0% 0%', label: 'Top left' }, { id: '50% 50%', label: 'Centre' }, { id: '100% 100%', label: 'Bottom right' }] }
+]
+
+const ACCENTS = ['#d6453d', '#e0762f', '#d9a514', '#4f9e5e', '#1f9e9a', '#3b82f6', '#5b6ee1', '#8b5cf6', '#b04fc4', '#d9468f', '#a0673c', '#7a8794']
 
 const palette = ([ground, side, card, bubble, edge, accent, text, soft, quiet], danger) => ({
   background: ground, foreground: text, card, cardForeground: text, popover: card, popoverForeground: text,
@@ -54,9 +66,9 @@ const cssFile = path => {
 }
 
 // Hermes gives a plugin's theme an empty artwork layer. The repeated :root outranks the rule that empties it.
-const css = (look, picture, at) => {
+const css = (look, picture, at, veil) => {
   const on = mode => `:root:root:root:root[data-shell='portal']${mode}`
-  const set = (mode, { veil, scrim }) => `${on(mode)} {
+  const set = (mode, { scrim }) => `${on(mode)} {
   --artwork-paint: linear-gradient(rgb(from var(--theme-sidebar-seed) r g b / ${scrim}%)), ${picture} ${at} / cover no-repeat fixed, linear-gradient(var(--portal-surface-canvas));
   --artwork-blend: normal;
   --portal-surface-stage-veil: color-mix(in srgb, var(--theme-background-seed) ${veil}%, transparent);
@@ -65,11 +77,13 @@ const css = (look, picture, at) => {
 }`
   return `${set('.dark', look.dark)}
 ${set(':not(.dark)', look.light)}
-/* Hermes's faintest inks are too pale on a light panel with a painting under it. */
-${on(':not(.dark)')} {
-  --portal-text-quaternary: var(--portal-text-tertiary);
-  --portal-text-chrome: var(--portal-text-tertiary);
-  --portal-rail-ink: var(--portal-text-tertiary);
+/* Hermes's fainter inks are too pale with a painting under the panel. */
+${on('')} {
+  --atr-faint: color-mix(in srgb, var(--ui-base) ${veil < 88 ? 82 : 72}%, transparent);
+  --portal-text-tertiary: var(--atr-faint);
+  --portal-text-quaternary: var(--atr-faint);
+  --portal-text-chrome: var(--atr-faint);
+  --portal-rail-ink: var(--atr-faint);
 }
 ${on(':not([data-portal-accent])')} {
   --portal-raw-accent: var(--theme-primary);
@@ -96,56 +110,63 @@ export default {
   name: 'Hermes Atrium',
   description: 'Four themes with a painting behind the window, or your own picture.',
   register(ctx) {
-    const own = atom(ctx.storage.get('pictures', {}))
+    const saved = atom(ctx.storage.get('looks', {}))
     let assets = '', stopped = false
     ctx.onDispose(() => { stopped = true })
 
     // Registering an id again replaces it, and Hermes repaints the theme in use.
     const publish = () => {
       ctx.registerMany(Object.entries(LOOKS).map(([name, look]) => {
-        const mine = cssFile(own.get()[name] || '')
-        const picture = mine || cssFile(assets + look.file) || 'linear-gradient(transparent)'
-        return {
-          id: name, area: THEMES_AREA,
-          data: {
-            name, label: look.label, description: look.about,
-            colors: palette(look.light.colors, '#b3293d'), darkColors: palette(look.dark.colors, '#f0949e'),
-            customCSS: css(look, picture, mine ? '50% 50%' : look.at)
-          }
+        const { picture, accent, at, veil = '88' } = saved.get()[name] ?? {}
+        const mine = cssFile(picture || '')
+        const image = mine || cssFile(assets + look.file) || 'linear-gradient(transparent)'
+        const theme = {
+          name, label: look.label, description: look.about,
+          colors: palette(look.light.colors, '#b3293d'), darkColors: palette(look.dark.colors, '#f0949e'),
+          customCSS: css(look, image, at || (mine ? '50% 50%' : look.at), veil)
         }
+        return { id: name, area: THEMES_AREA, data: accent ? retintTheme(theme, accent) : theme }
       }))
     }
-    const choose = (name, path) => {
-      own.set({ ...own.get(), [name]: path })
-      ctx.storage.set('pictures', own.get())
-      publish()
-    }
 
-    const Picture = () => {
-      const { themeName } = useTheme(), pictures = useValue(own)
-      const name = themeName.replace(/-accent-[0-9a-f]+$/i, '')
-      if (!LOOKS[name]) return null
-      const use = path => {
-        choose(name, path)
-        // Hermes keeps a chat accent as a copy of the theme, old picture included. Go back to the look itself.
-        if (themeName !== name) requestTheme(name)
+    const Settings = () => {
+      const { themeName } = useTheme(), all = useValue(saved)
+      // Hermes saves an accent set in chat as a copy of the theme, with the CSS it had then.
+      const [name, chatAccent] = themeName.split('-accent-')
+      const fromChat = chatAccent && { accent: `#${chatAccent}` }
+      const mine = { ...all[name], ...fromChat }
+      const change = patch => {
+        if (stopped) return
+        saved.set({ ...saved.get(), [name]: { ...saved.get()[name], ...fromChat, ...patch } })
+        ctx.storage.set('looks', saved.get())
+        publish()
+        if (chatAccent) requestTheme(name)
       }
       const pick = async () => {
-        const path = await ctx.os.pickOpenPath({ title: 'Choose a picture', filters: [{ name: 'Pictures', extensions: ['jpg', 'jpeg', 'png', 'webp', 'avif'] }] })
-        if (path && !stopped) use(path)
+        const picture = await ctx.os.pickOpenPath({ title: 'Choose a picture', filters: [{ name: 'Pictures', extensions: ['jpg', 'jpeg', 'png', 'webp', 'avif'] }] })
+        if (picture) change({ picture })
       }
-      return jsx(ListRow, {
-        title: `${LOOKS[name].label} picture`,
-        description: pictures[name] || 'The painting it ships with',
-        action: jsxs('div', { className: 'flex gap-2', children: [
-          jsx(Button, { variant: 'secondary', onClick: pick, children: 'Choose picture…' }),
-          pictures[name] && jsx(Button, { variant: 'ghost', onClick: () => use(''), children: 'Use the painting' })
-        ] })
-      })
+      const segments = (value, options, onChange) => jsx(SegmentedControl, { value, options, onChange })
+      const row = (title, description, action) => jsx(ListRow, { title, description, action }, title)
+      const looks = Object.entries(LOOKS).map(([id, { label }]) => ({ id, label: label.replace('Atrium ', '') }))
+      return jsxs('div', { children: [
+        row('Look', 'Also under Settings, Appearance, with Hermes\'s own themes.', segments(name, looks, requestTheme)),
+        LOOKS[name] && [
+          row('Picture', mine.picture || 'The painting it ships with', jsxs('div', { className: 'flex gap-2', children: [
+            jsx(Button, { variant: 'secondary', onClick: pick, children: 'Choose picture…' }),
+            mine.picture && jsx(Button, { variant: 'ghost', onClick: () => change({ picture: '' }), children: 'Use the painting' })
+          ] })),
+          ...CHOICES.map(({ key, title, description, options }) =>
+            row(title, description, segments(mine[key] ?? options[0].id, options, id => change({ [key]: id })))),
+          row('Accent', 'The colour of buttons, links and highlights.', jsx(ColorSwatches, {
+            swatches: ACCENTS, value: mine.accent || null, clearLabel: 'Use the look\'s own', onChange: accent => change({ accent })
+          }))
+        ]
+      ] })
     }
 
     publish()
-    ctx.register({ id: 'picture', area: APPEARANCE_AREAS.extra, render: () => jsx(Picture, {}) })
+    ctx.registerSettingsPage({ id: 'settings', title: 'Atrium', icon: 'paintcan', render: () => jsx(Settings, {}) })
     // The SDK has no way to ask where a plugin's own files are.
     window.hermesDesktop?.desktopPluginsRoot?.().then(root => {
       if (stopped) return

@@ -30,18 +30,26 @@ when the installer asks.
 
 ## Use
 
-Open **Settings**, then **Appearance**, and pick one of the Atrium themes. Light
-and dark follow the mode you set in Hermes.
+Pick an Atrium theme under **Settings**, **Appearance**, or on Atrium's own page
+under **Settings**, **Plugins**. Light and dark follow the mode you set in Hermes.
 
-**Your own picture:** with an Atrium theme on, the Appearance page ends with a
-row for its picture. **Choose picture…** takes a JPEG, PNG, WebP or AVIF file, and
-**Use the painting** goes back. Each theme has its own picture. Hermes reads the
-file from where it is, so if you move or delete it, the theme shows a plain
-background until you choose again.
+Atrium's page changes the look you have on. Each look keeps its own settings.
 
-**Another accent colour:** ask Hermes in chat. Hermes saves the result as a copy
-of the theme. Choosing a new picture goes back to the theme's own accent, and so
-does picking the theme again.
+| Setting | What it does |
+| --- | --- |
+| Look | Switches between the four themes. |
+| Picture | **Choose picture…** takes a JPEG, PNG, WebP or AVIF file. **Use the painting** goes back. |
+| Painting strength | How much of the painting shows behind conversations and panels: **Faint**, **Balanced** or **Vivid**. |
+| Painting position | Which part stays in view when the window has another shape than the picture. |
+| Accent | The colour of buttons, links and highlights. **Use the look's own** goes back. |
+
+Text is meant to stay readable at every strength, over any picture.
+
+Hermes reads your picture from where it is, so if you move or delete it, the theme
+shows a plain background until you choose again.
+
+You can also ask Hermes in chat for another accent colour. Atrium takes it over as
+the look's accent the next time you change something on its page.
 
 **The classic layout:** the colours work there, but the painting shows only with
 **Redesigned interface** turned on.
@@ -53,8 +61,9 @@ does picking the theme again.
   drive from a disk, so a picture you choose there is read over your network.
 - **Files:** Hermes reads the picture on screen, either a shipped one or the one
   you chose. Atrium writes no files.
-- **Storage:** the paths of the pictures you chose, in the app's local storage.
-- **App state:** the name of the theme in use, for the row in Appearance.
+- **Storage:** the settings above for each look, with the path of a picture you
+  chose, in the app's local storage.
+- **App state:** the name of the theme in use, for Atrium's settings page.
 
 It uses the app's own bridge for one thing the plugin SDK does not cover: finding
 the folder Hermes installs plugins in, where its paintings are.
