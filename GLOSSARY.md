@@ -26,8 +26,13 @@ and not a setting.
 
 **Saved record**: the settings of one look, under its theme name in `looks` in the plugin's storage.
 
-**Accent**: the colour of buttons, links and highlights. The look's own, or one from the settings
-page.
+**Panel colour**: a colour that tints a look's panels, edges and text, in light and dark. Text and
+dark panels keep their own lightness. Very light panels and their edges go down a little, so the
+tint shows. One of the swatches in `PANELS`, or the user's own.
+_Avoid_: panel tone, tint (as a name for the setting).
+
+**Accent**: the colour of buttons, links and highlights. The look's own, one of the
+swatches in `ACCENTS`, or the user's own.
 
 **Chat accent**: an accent the user asked Hermes for in chat. Hermes saves it as a copy of the
 theme, named `<theme>-accent-<hex>`. The settings page moves it into the saved record.

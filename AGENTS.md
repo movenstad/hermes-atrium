@@ -30,11 +30,12 @@ npm --prefix tests run look -- <path to a hermes-agent checkout>
 hermes plugins validate .          # needs a hermes CLI
 ```
 
-`look` takes about three minutes and saves its pictures in `tests/.work/shots/`. It draws every
+`look` takes about seven minutes and saves its pictures in `tests/.work/shots/`. It draws every
 look at every picture visibility and fails when body text is under 7:1 or the faintest text is
 under 4.5:1. Over a black and white checkerboard, the hardest picture there is, all text must reach
-4.5:1. It uses an installed Chrome, or the browser named in `HERMES_CHROMIUM`. The page it draws is
-a small copy of Hermes's layout, so a pass does not replace a look at the real app.
+4.5:1. Every panel swatch and the six strongest colours a user can pick are drawn there too, at High
+picture visibility. It uses an installed Chrome, or the browser named in `HERMES_CHROMIUM`. The page
+it draws is a small copy of Hermes's layout, so a pass does not replace a look at the real app.
 
 CI (`.github/workflows/ci.yml`) runs `check`, `test` and `validate` on every pull request and push
 to `main`. `validate` comes from the hermes-agent commit in `HERMES_AGENT_REF`. Bump that commit in
@@ -72,6 +73,11 @@ puts into the theme.
 - Offer a few named steps, not a free value. Every step can then be measured, and
   `tests/look.mjs` does that over a black and white checkerboard. That is why nothing
   has to analyse the user's picture.
+- The two colour settings are the exception. Their swatches are `PANELS` and `ACCENTS`,
+  the user can pick any other colour through the browser's own colour input, because the
+  SDK has none. `paint()` keeps text readable: a panel colour only changes the
+  lightness of very light panels, down to `LIGHTEST`, and Hermes's `retintTheme` fits the
+  accent to a plain panel.
 - Think twice before adding one. An earlier version had dozens.
 
 ## Ground rules
@@ -129,7 +135,7 @@ The catalog pins one commit and a reviewer reads it by hand.
 
 Add an entry to `LOOKS`, put its painting in `desktop/assets/`, add a
 `!desktop/assets/<file>` line to `.gitignore` and a credit to the README, and add
-its name to `tests/plugin.test.mjs`. The painting's licence must allow redistribution.
+its name and colours to `tests/plugin.test.mjs`. The painting's licence must allow redistribution.
 
 ## Agent skills
 
