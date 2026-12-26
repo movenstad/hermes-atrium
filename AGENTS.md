@@ -152,8 +152,8 @@ Each of these has already caused a silent failure here.
 ## How to change things
 
 **Adding a setting.** Add the key to `STORE_KEYS`, an atom inside `register()`, a
-line in `persist()`, and a row in the settings page. Once released, never change
-a stored key string: users have data under it.
+line in `persist()`, and a row on the settings page it belongs to. Once released,
+never change a stored key string: users have data under it.
 
 **Removing a setting or feature.** Delete its code, move its keys from
 `STORE_KEYS` to `RETIRED_KEYS`, and take it out of the README.
