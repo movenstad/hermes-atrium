@@ -100,7 +100,9 @@ at the top of each one.
 ![The Hermes Atrium settings page](docs/images/settings.png)
 
 The picture's path box takes a file on your computer (`~/Pictures/x.jpg`) and
-applies it on Enter or when you leave the box. Web addresses are refused.
+applies it on Enter or when you leave the box. It has to be a full path. Web
+addresses and network shares such as `\\server\pictures\x.jpg` are refused. A
+picture on a drive with a letter of its own works, on a mapped drive too.
 
 **Reset look** opens a dialog that names the look and says what will be lost: its
 colours, opacities and picture, in light and dark mode. **Cancel** changes
@@ -203,7 +205,9 @@ selected look, creating it from the look's current values if needed. Every key
 is optional; anything left out keeps its default. Edit it in any editor and the
 app follows within a couple of seconds. Moving a knob in Settings writes it
 back. A Windows path such as `C:\Users\me\Pictures\x.jpg` can be pasted into
-`image` with its single backslashes.
+`image` with its single backslashes. An `image` that is refused, such as a web
+address or a network share, leaves the look the picture it has, and the rest of
+the file still applies.
 
 The keys at the top of a file are the dark mode colours and opacities. The
 `light` block holds the same keys for light mode. A file from an earlier version
@@ -227,8 +231,10 @@ Hermes desktop plugins run inside the app with the app's own access, so this is
 the full list of what Atrium does outside drawing the window.
 
 - **Network**: none. No request of any kind, no telemetry, no fonts or images
-  from the web. A web address given as a picture, in Settings or in a theme
-  file, is refused.
+  from the web. A picture has to be a file on this computer, an upload or a
+  shipped one. A web address or a network share given instead, in Settings or in
+  a theme file, is refused. Atrium cannot tell a mapped network drive from a disk,
+  so a picture you choose there is read over your network.
 - **Its own folder**: it lists `desktop-plugins/hermes-atrium/assets/` to find
   the shipped pictures. It opens no other plugin's folder.
 - **Four theme files outside its folder**: `hermes-atrium-theme.json`,

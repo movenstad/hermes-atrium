@@ -1165,7 +1165,7 @@ async function main() {
   })
   const refused = await refusal()
   await view.evaluate(() => window.__effects.forEach(off => off?.()))
-  check('a refused address is told, until you leave the page', refused.startsWith('Web addresses are not used') && (await refusal()) === '', refused)
+  check('a refused address is told, until you leave the page', refused.includes('Web addresses and network shares are not used') && (await refusal()) === '', refused)
   // Nothing on a page without a name, and nothing the table above leaves out.
   await cleanStart()
   await view.evaluate(() => window.__mountSettings())
@@ -2074,6 +2074,136 @@ async function main() {
   const winWritten = await bridgeFile(winFile(winRoot))
   check('the picture box takes ~ on Windows, and the file gets a path an older Atrium can read', (await shownPicture()) === 'file:///C:/Users/me/Pictures/typed.png' && winWritten?.image === 'C:/Users/me/Pictures/typed.png', `${await shownPicture()} ${winWritten?.image}`)
   await view.evaluate(() => sessionStorage.removeItem('root'))
+
+  // ── what a picture may be ────────────────────────────────────────────────
+  // Theme files are shared, and the value ends up in the style sheet. Whatever is
+  // not a picture on this computer is refused: nothing is asked of another host,
+  // no style rule comes or goes, and the look keeps its picture.
+  const abroad = []
+  view.on('request', request => { if (/evil\.example|nas\.example/.test(request.url())) abroad.push(request.url()) })
+  const CSS = '\n");}\nhtml::before { background-image: url("https://evil.example/leak.png") !important; }\nx { y: url("'
+  const REFUSED = [
+    ['a file URL with CSS after it', 'file:///x' + CSS], ['a data URL with CSS after it', 'data:image/png;base64,AA' + CSS],
+    ['a backslash at the end', 'file:///x\\'], ['a file URL with a host', 'file://nas.example/s/a.png'],
+    ['a share', '\\\\nas.example\\s\\a.png'], ['a share, slashes mixed', '/\\nas.example\\s\\a.png']
+  ]
+  // Other ways to write the same. One check decides for every way in, so the box will do.
+  const DISGUISED = [
+    '//nas.example/s/a.png', '\\/nas.example/s/a.png', 'file:////nas.example/s/a.png', 'file:\\\\nas.example\\s\\a.png', 'FILE://nas.example/s/a.png',
+    'file:///%2Fnas.example/s/a.png', 'file:///%5Cnas.example/s/a.png', 'file:///a/..//nas.example/s/a.png', '/a/..//nas.example/s/a.png', '/.//nas.example/s/a.png',
+    '~/../../..//nas.example/s/a.png', 'file:nas.example/a.png', 'https:\\\\nas.example/a.png', 'nas.example/a.png', 'assets/../nas.example/a.png',
+    'data:image/svg+xml,<svg/>', 'data:image/png;base64,AA"', 'DATA:image/png;base64,AAAA', 'file:///100%.png', '/a\ud800.png', '/a\tb.png'
+  ]
+  const PICTURE = { gruvbox: 'gruvboxSkinImage', custom2: 'skinImage2' }
+  const own = 'file:///fake/home/Pictures/mine-and-long-enough.jpg'
+  const rules = () => view.evaluate(() => [...document.querySelectorAll('style[id^=atr-]')].filter(s => /^atr-(?:chrome|pane|motion)/.test(s.id)).map(s => s.sheet.cssRules.length).join())
+  // The painted picture, the tiles, and what Atrium holds for later.
+  const traceless = async () => {
+    await settings()
+    await view.waitForTimeout(150)
+    const left = abroad.splice(0)
+    const drawn = await view.evaluate(() => [...document.querySelectorAll('style')].map(s => s.textContent).join() + document.getElementById('atrium-settings').innerHTML)
+    return left.length || /(?:evil|nas)\.example/.test(drawn) ? `asked: ${left.join(' ') || 'nothing'}` : ''
+  }
+  const sheets = {}
+  for (const look of ['gruvbox', 'custom2']) {
+    await fresh({ look, [PICTURE[look]]: own })
+    await open()
+    sheets[look] = await rules()
+    const good = async (name, picture = own) => {
+      const left = await traceless(), now = await rules(), shown = await shownPicture()
+      check(name, !left && now === sheets[look] && shown === picture, `${left} rules ${now} of ${sheets[look]}, ${brief(shown)}`)
+    }
+    let card = 0.9
+    for (const [what, image] of REFUSED) {
+      card = Number((card + 0.01).toFixed(2))
+      await editFile(look, { image, card })
+      const took = await until(async () => Number((await readRecord(RECORD[look][0]))?.card) === card)
+      check(`the rest of the file still applies (${look}, ${what})`, took)
+      await good(`a theme file cannot name ${what} while Hermes runs (${look})`)
+    }
+    // The box drops line breaks, and what is left of a file URL is an odd but local name.
+    for (const [what, image] of [...REFUSED.slice(1), ...(look === 'gruvbox' ? DISGUISED : []).map(v => [JSON.stringify(v), v])]) {
+      await typePath('')   // clears the message
+      const before = await alerts()
+      await typePath(image)
+      check(`the picture box says why it refuses ${what} (${look})`, before === '' && (await alerts()).includes('network shares'), await alerts())
+      await good('and does not take it')
+    }
+    for (const [what, image] of REFUSED) {
+      await fresh({ look, [PICTURE[look]]: own })
+      await leaveThemeFile(THEME[look], { image, card: 0.9 })
+      await open()
+      await good(`a theme file cannot name ${what} at a start (${look})`)
+      // In the store since an earlier version. Like a web address there, it gives
+      // way to the shipped painting, and is gone from the store.
+      const long = image.replace('nas.example', 'nas.example/a/longer/path/to/it').replace('file:///x', 'file:///x/a/much/longer/path/to/it/x')
+      for (const seed of [{ [PICTURE[look]]: long }, { [RECORD[look][0]]: { card: 0.9, image: long } }]) {
+        await fresh({ look, ...seed })
+        await open()
+        await good(`nor can a stored ${PICTURE[look] in seed ? 'picture' : 'record'} be ${what} (${look})`, painting)
+        check('and it does not stay in the store', !(await view.evaluate(() => /(?:evil|nas)\.example|\/\/\/x\//.test(Object.values(localStorage).join()))))
+      }
+    }
+    // It is no choice either, so it does not take an upload away.
+    for (const seed of [{ [PICTURE[look]]: '\\\\nas.example\\share\\pictures\\mine.png' }, { [RECORD[look][0]]: { card: 0.9, image: '\\\\nas.example\\a.png' } }]) {
+      await fresh({ look, uploads: { [look]: `${look}.txt` }, ...seed })
+      folder.files.set(`data/${look}.txt`, red)
+      await open()
+      await good(`a refused stored value leaves the upload (${look})`, red)
+      check('and its file', folder.files.get(`data/${look}.txt`) === red && !folder.trashed.size)
+    }
+  }
+  await fresh(MARK)
+  folder.files.set(FILE, 'data:image/png;base64,AA' + CSS)
+  await open()
+  check('an upload file that holds more than a picture is not painted', !(await traceless()) && (await rules()) === sheets.custom2 && (await alerts()).includes('could not be read') && !folder.trashed.size, await rules())
+  for (const [what, image] of REFUSED) {
+    await fresh({ look: 'gruvbox' })
+    await view.evaluate(([root, file, text]) => { sessionStorage.setItem('root', root); sessionStorage.setItem('files', JSON.stringify([[file, text]])) }, [winRoot, winFile(winRoot), JSON.stringify({ image, card: 0.9 })])
+    await open()
+    check(`on Windows a theme file cannot name ${what}`, !(await traceless()) && (await rules()) === sheets.gruvbox && (await shownPicture()).endsWith('the-backwater.jpg') && Number((await readRecord('gruvboxSkin'))?.card) === 0.9, await shownPicture())
+  }
+  for (const live of [false, true]) {
+    const pasted = await onWindows(String.raw`\\nas.example\share\x.png`, { live })
+    check(`a share pasted with its single backslashes leaves the rest of the file readable (${live ? 'while Hermes runs' : 'at a start'})`, pasted.endsWith('the-backwater.jpg') && !(await traceless()) && Number((await readRecord('gruvboxSkin'))?.card) === 0.9, pasted)
+  }
+  // A home folder that is itself on a share makes ~ one too.
+  await fresh({ look: 'gruvbox' })
+  await view.evaluate(root => sessionStorage.setItem('root', root), String.raw`\\nas.example\me\AppData\Local\hermes\desktop-plugins`)
+  await open()
+  await typePath('~/Pictures/x.png')
+  check('~ is refused when it leads to a share', (await alerts()).includes('network shares'), await shownPicture())
+
+  // And what has to go on working: typed, after a restart, and in a theme file.
+  const odd = `Å "sommer" (1) [b] it's.jpg`
+  for (const [image, want, root] of [
+    [String.raw`H:\Pictures\x.jpg`, 'file:///H:/Pictures/x.jpg', winRoot],
+    ['~/Pictures/' + odd, 'file:///C:/Users/me/Pictures/' + odd, winRoot], ['~/Pictures/' + odd, 'file:///fake/home/Pictures/' + odd],
+    ['/mnt/' + odd, 'file:///mnt/' + odd], ['file:///mnt/' + odd, 'file:///mnt/' + odd], [red, red]
+  ]) {
+    // Read from the page, where the picture has been through the CSS parser.
+    const painted = () => view.evaluate(() => {
+      const url = [...getComputedStyle(document.documentElement, '::before').backgroundImage.matchAll(/url\("((?:[^"\\]|\\.)*)"\)/g)].at(-1)?.[1] || ''
+      return decodeURI(url.replace(/\\(.)/g, '$1'))
+    })
+    const name = `${brief(image)}${root ? ', Windows' : ''}`
+    await fresh({ look: 'gruvbox' })
+    if (root) await view.evaluate(r => sessionStorage.setItem('root', r), root)
+    await open()
+    await typePath(image)
+    check(`the picture box takes ${name}`, (await painted()) === want && (await rules()) === sheets.gruvbox && (await alerts()) === '', brief(await painted()))
+    await view.waitForTimeout(100)
+    await view.evaluate(() => sessionStorage.setItem('files', JSON.stringify([...window.__bridge.files])))
+    await open()
+    check('and has it after a restart', await until(async () => (await painted()) === want), brief(await painted()))
+    await fresh({ look: 'gruvbox' })
+    const at = root ? winFile(root) : `/fake/home/.hermes/${THEME.gruvbox}`
+    await view.evaluate(([r, file, text]) => { if (r) sessionStorage.setItem('root', r); sessionStorage.setItem('files', JSON.stringify([[file, text]])) }, [root, at, JSON.stringify({ image, card: 0.9 })])
+    await open()
+    check('and a theme file can name it', (await painted()) === want && (await rules()) === sheets.gruvbox, brief(await painted()))
+  }
+  await view.evaluate(() => sessionStorage.clear())
 
   // A file that could not be moved to the trash goes with the next Reset.
   await fresh()
