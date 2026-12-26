@@ -3784,7 +3784,7 @@ export default {
     // look land in the order they were asked for. A picture can change while its
     // job waits, and Atrium can stop.
     const uploadFiles = which => [`${which}.txt`, `${which}-b.txt`]
-    const uploadNotes = atom({})   // look id -> the message its picture settings show
+    const uploadNotes = atom({})   // look id -> the key of the message its picture settings show
     const noteUpload = (which, key) => uploadNotes.set({ ...uploadNotes.get(), [which]: key })
     let uploadJobs = Promise.resolve()
     const uploadJob = job => {
@@ -4405,7 +4405,7 @@ export default {
       })
     }
 
-    // The message the path box shows when it refuses a value. Kept in an atom so the
+    // The key of what the path box says when it refuses a value. Kept in an atom so the
     // message survives the re-render the refusal itself does not cause.
     const pictureRefusal = atom('')
     // The box commits on Enter or when focus leaves it, never per keystroke: a
@@ -4442,7 +4442,10 @@ export default {
       const fileInput = useRef(null)
       const uploaded = isUpload(cfg.image)
       const shown = uploaded ? '' : urlToPath(cfg.image)
-      const position = (key, start, label = t(`picture.${key}`)) => Row(label, Range({ label, value: skinNumber(cfg[key], start), min: 0, max: 100, step: 1, format: v => `${v}%`, onChange: v => pushSkin({ [key]: v }) }))
+      const position = (key, start) => {
+        const label = t(`picture.${key}`)
+        return Row(label, Range({ label, value: skinNumber(cfg[key], start), min: 0, max: 100, step: 1, format: v => `${v}%`, onChange: v => pushSkin({ [key]: v }) }))
+      }
       return jsxs('div', { children: [
         jsx(ListRow, {
           wide: true,
@@ -4759,8 +4762,8 @@ export default {
     publishText()
     ctx.i18n.onLocaleChange(() => {
       publishText()
-      // The theme goes with its description. Not through registerLive: that counts as
-      // new colours, and asking for the theme again drops an accent set in chat.
+      // The theme goes with its description. registerLive skips a theme whose colours
+      // are the same. Nothing asks for the theme: that drops an accent set in chat.
       const record = skinOf(look.get())
       publishTheme(skinValues(record, 'light'), skinValues(record, 'dark'))
     })

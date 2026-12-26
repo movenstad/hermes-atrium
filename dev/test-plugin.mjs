@@ -2136,7 +2136,7 @@ async function main() {
       while (walk.nextNode()) {
         const node = walk.currentNode
         if (node.nodeType === 3) list.push(node.data.trim())
-        else for (const name of ['aria-label', 'title', 'placeholder', 'alt']) if (node.hasAttribute(name)) list.push(node.getAttribute(name))
+        else for (const name of ['aria-label', 'aria-description', 'aria-roledescription', 'aria-valuetext', 'title', 'placeholder', 'alt']) if (node.hasAttribute(name)) list.push(node.getAttribute(name))
       }
       said[where] = list.filter(Boolean)
     }
@@ -2204,7 +2204,12 @@ async function main() {
   const foreign = await tour('xx')
   const flat = said => Object.entries(said).flatMap(([state, parts]) => Object.entries(parts).flatMap(([part, list]) => list.map(text => [`${state}, ${part}`, text])))
   const name = new RegExp(NAMES)
-  const unmarked = flat(foreign.said).filter(([, text]) => !(text.startsWith('«') && text.endsWith('»')) && !name.test(text))
+  // One message, from its first mark to its last: words between two do not count.
+  const whole = text => {
+    let depth = 0
+    return text.startsWith('«') && [...text].every((c, i) => { depth += c === '«' ? 1 : c === '»' ? -1 : 0; return depth > 0 || i === text.length - 1 }) && depth === 0
+  }
+  const unmarked = flat(foreign.said).filter(([, text]) => !whole(text) && !name.test(text))
   check('every word shown comes from the translations', flat(foreign.said).length > 1000 && !unmarked.length, `${flat(foreign.said).length} texts. ${[...new Set(unmarked.map(u => u.join(': ')))].slice(0, 8).join(' | ')}`)
   check('and so does every word put into a sentence', !foreign.bare.length, [...new Set(foreign.bare)].join(' | '))
   const messages = await view.evaluate(() => {
@@ -2214,17 +2219,21 @@ async function main() {
   check('every message is shown somewhere', messages.length > 0 && messages.every(key => foreign.shown.has(key)), messages.filter(key => !foreign.shown.has(key)).join(' '))
   check('without its marks the made-up language is the English text', JSON.stringify(foreign.said).replace(/[«»]/g, '') === JSON.stringify(english.said))
 
-  // The settings are open when the language changes, with an accent set in chat.
+  // The language changes while Atrium runs, with an accent set in chat. The page is
+  // drawn again to read it: these stand-ins do not redraw by themselves.
   await fresh()
   await view.evaluate(copy => { sessionStorage.setItem('bootTheme', copy); sessionStorage.setItem('leftOut', 'palette.open') }, COPY)
   await open()
   await settings()
   const inEnglish = await words()
+  const colours = () => view.evaluate(() => { const { colors, darkColors } = window.__contribs.find(c => c.area === 'themes').data; return JSON.stringify([colors, darkColors]) })
+  const coloursBefore = await colours()
   await view.evaluate(() => window.__setLocale('xx'))
   const switched = await words()
-  check('the open page, the page titles and the theme follow a language switch',
+  check('a page drawn again, the page titles and the theme follow a language switch',
     ['looks', 'titles', 'theme'].every(part => inEnglish[part].every(text => !text.includes('«')) && switched[part].some(text => text.startsWith('«'))), JSON.stringify([switched.titles, switched.theme]))
   check('and the palette entry, which shows English for a message left out', switched.palette[0] === inEnglish.palette[0] && switched.palette[1] === `«${inEnglish.palette[1]}»`, switched.palette.join(' | '))
+  check('a language switch publishes the same colours', (await colours()) === coloursBefore)
   check('a language switch asks for no theme, so an accent set in chat stays', (await themeAsks()) === 0 && (await accent()) === '#8a2be2', `asks ${await themeAsks()}, ${await accent()}`)
   await view.evaluate(() => window.__setLocale('en'))
   check('and English comes back', JSON.stringify(await words()) === JSON.stringify(inEnglish))

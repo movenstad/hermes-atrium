@@ -215,10 +215,11 @@ knob. A setting that no longer exists, such as `sidebar`, is ignored.
 Atrium's own text is in English only. It goes through Hermes's translation
 system, so another language is one block of text. In `desktop/plugin.js`, copy the
 `EN` block under a new name, translate it, and add it under Hermes's code for the
-language to `ctx.i18n.register({ en: EN })`, for example `{ en: EN, de: DE }`. Keep
-the keys. A line you leave out shows in English. Atrium follows the language set
-in Hermes, without a restart. Only the plugin's description in Hermes's plugin
-list stays English, because Hermes reads it before Atrium starts.
+language to `ctx.i18n.register({ en: EN })`, for example `{ en: EN, de: DE }`. A
+code with a hyphen needs quotes: `'zh-hant'`. Keep the keys. A line you leave out
+shows in English. Atrium follows the language set in Hermes, without a restart.
+The help text in the theme files and the plugin's description in Hermes's plugin
+list stay in English.
 
 ## What it touches on your computer
 
@@ -263,11 +264,12 @@ the full list of what Atrium does outside drawing the window.
   its saved session id (to tell a fresh draft from a conversation, and from a
   chat that is still opening), the active theme, whether the app is in light
   or dark mode, the language Hermes is set to, and whether the redesigned
-  interface is on (it paints only there). An empty, invisible entry in the title bar and the look picker in the
-  status bar report the theme, the mode and the layout. It also adds an empty,
-  invisible entry to Hermes's empty-chat slot, which tells it when the focused
-  session has no messages yet; it waits a moment (150 ms) before acting on that,
-  so a chat that is still loading does not flicker. It does not read messages.
+  interface is on (it paints only there). An empty, invisible entry in the title
+  bar and the look picker in the status bar report the theme, the mode and the
+  layout. It also adds an empty, invisible entry to Hermes's empty-chat slot,
+  which tells it when the focused session has no messages yet; it waits a moment
+  (150 ms) before acting on that, so a chat that is still loading does not
+  flicker. It does not read messages.
 - **Clipboard**: the copy button on a card puts the card's text on it. It never
   reads it.
 - **Scrolling**: it notices when something other than the chat is scrolled, to
