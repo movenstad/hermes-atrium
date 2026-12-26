@@ -94,7 +94,7 @@ const EN = {
     path: 'Picture path',
     pathEmpty: 'path to a picture on this computer',
     pathUploaded: '(uploaded image)',
-    webAddress: 'Web addresses are not used: Hermes Atrium makes no network requests. Use a picture on this computer.',
+    refused: 'This is not a full path to a picture on this computer. Web addresses and network shares are not used, because Hermes Atrium makes no network requests.',
     notSaved: 'This picture could not be saved. It shows until Hermes closes, and then the look has its previous picture again. Choose it once more to try again, or type the path of the file instead.',
     notRead: 'Your uploaded picture could not be read. Atrium tries again the next time Hermes starts.',
     fit: 'Fit',
@@ -666,15 +666,43 @@ const skinImage = () => assetImage(SKIN.image) || PAINTING_URL
 // one stray `;` or `}` would break every rule after it. Colours must be hex and
 // numbers are clamped to what the sliders allow; anything else keeps its default.
 const SKIN_HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i
-// A picture is a local file, an upload or a shipped asset, never an address on
-// the network: painting one would make the app fetch it, and the plugin promises
-// it makes no network requests. Any scheme other than file: and data: is refused
-// (http, https, ftp, ...), and so is a protocol-relative `//host`. A scheme
-// needs two letters or more, so a Windows drive (`C:\`) is still a path.
-const remotePicture = v => {
-  const t = String(v || '').trim()
-  return t.startsWith('//') || (/^[a-z][a-z0-9+.-]+:/i.test(t) && !/^(?:file|data):/i.test(t))
+// Windows hands us `C:\Users\...`; a file URL needs `file:///C:/Users/...`.
+const fileUrl = p => {
+  let s = String(p || '').replace(/\\/g, '/')
+  if (!s) return s
+  if (!s.startsWith('/')) s = '/' + s
+  return 'file://' + encodeURI(s)
 }
+// The one place that says what a look's picture may be: `uploaded`, a shipped
+// `assets/<file>`, a full path on this computer, a file: URL without a host, or
+// base64 data. The app fetches what a look paints, and the plugin promises it
+// makes no network requests. Two slashes in front, whichever way they lean, name a
+// share on the network, so a path is checked again as the URL parser and the
+// system will read it: `/a/..//host` and `file:///%2Fhost` are shares too. No real
+// path needs an encoded slash, so none is taken.
+let checkedData = ''   // the last good upload, so a slider drag does not read megabytes again
+const isLocalPicture = v => {
+  if (typeof v !== 'string') return false
+  if (v === checkedData && v) return true
+  if (v.startsWith('data:')) {
+    const comma = v.indexOf(','), head = v.slice(0, Math.max(0, comma))
+    if (!head.endsWith(';base64') || /[^\w.+/;=%:-]/.test(head) || /[^a-z0-9+/=]/i.test(v.slice(comma + 1))) return false
+    checkedData = v
+    return true
+  }
+  if (/[\x00-\x1f\x7f]/.test(v)) return false
+  if (v === UPLOADED || /^assets[\\/][^\\/]+$/i.test(v)) return true
+  const isUrl = /^file:/i.test(v)
+  if (!(isUrl ? /^file:(?:\/\/)?\/(?!\/)[^\\]*$/i : /^(?:(?:[a-z]:|~)[\\/]|\/(?![\\/]))/i).test(v)) return false
+  try {
+    const url = isUrl ? v : fileUrl(v)
+    decodeURI(url)   // the settings page shows it decoded, and a stray % throws there
+    return !/%(?:2f|5c)/i.test(url) && !new URL(url).pathname.startsWith('//')
+  } catch { return false }
+}
+// A second guard, for the places that write a picture into CSS: nothing in the
+// value can end the string.
+const cssUrl = url => `url("${String(url).replace(/["\\\n\r\f]/g, c => `\\${c.charCodeAt(0).toString(16)} `)}")`
 // The Menu rail opacity the slider first shipped with, per mode. Records hold
 // every knob, so these were saved into every look whether or not the rail
 // was touched; skinValues reads them as the current default.
@@ -702,7 +730,7 @@ const skinValues = (record, mode) => {
       const n = Number(v)
       if (Number.isFinite(n)) out[key] = Math.min(100, Math.max(0, n))
     } else if (key === 'image') {
-      if (typeof v === 'string' && v && !remotePicture(v)) out[key] = v
+      if (isLocalPicture(v)) out[key] = v
     }
   }
   return out
@@ -844,7 +872,7 @@ const pictureBackground = (image, above = [], set = SKIN) => {
     // shipped painting is what you see. Two of the pictures in use (a 2.3 MB
     // PNG and a 3.4 MB JPEG) sat over that line and could never be applied,
     // while every smaller one worked. background-image has no such limit.
-    `    url("${String(image).replace(/"/g, '%22')}");`,
+    `    ${cssUrl(image)};`,
     `  background-size: ${[...above.map(() => 'cover'), ...(grain ? ['160px 160px'] : []), 'cover', 'cover', SKIN.fit === 'contain' ? 'contain' : 'cover'].join(', ')};`,
     `  background-position: ${[...above.map(() => 'center'), ...(grain ? ['0 0'] : []), 'center', 'center', `${skinNumber(SKIN.posX, 46)}% ${skinNumber(SKIN.posY, 45)}%`].join(', ')};`,
     `  background-repeat: ${[...above.map(() => 'no-repeat'), ...(grain ? ['repeat'] : []), 'no-repeat', 'no-repeat', 'no-repeat'].join(', ')};`,
@@ -2914,7 +2942,7 @@ const APPEARANCE_LOOKS = LOOK_IDS.map(id => ({
 // records live inside register() and this is a module-level helper.
 const lookPreview = (image, fallback) => {
   const url = assetImage(image)
-  return url ? `center / cover url("${String(url).replace(/"/g, '%22')}")` : fallback
+  return url ? `center / cover ${cssUrl(url)}` : fallback
 }
 // Every theme name Hermes Atrium owns; anything else is the user's own pick.
 // The legacy name is the one the first Atrium build published (`atrium`),
@@ -3553,10 +3581,14 @@ export default {
       }
       const picture = stored(keys.image)
       if (typeof picture === 'string' && picture.length > 32) STORED_PICTURE[which] = picture
+      // A value that is refused is no choice: an upload stays, and without one the
+      // shipped painting shows.
+      const refused = Boolean(picture) && !isLocalPicture(picture)
+      if (!isLocalPicture(out.image)) out.image = uploadOf(which) ? preset.image : SKIN_DEFAULTS.image
       // Someone who went back to an older Atrium for a while may have chosen
       // another picture there, and that one wins.
-      if (uploadOf(which) && isPresetPicture(which, picture || out.image) && isPresetPicture(which, out.image)) out.image = UPLOADED
-      else if (STORED_PICTURE[which]) out.image = picture
+      if (uploadOf(which) && (refused || (isPresetPicture(which, picture || out.image) && isPresetPicture(which, out.image)))) out.image = UPLOADED
+      else if (STORED_PICTURE[which]) out.image = refused ? SKIN_DEFAULTS.image : picture
       // The record is healed here; the picture is not. Whether the value under
       // the picture key is this plugin's own default or a picture the user
       // chose cannot be known until the assets folder resolves, so the decision
@@ -3829,7 +3861,7 @@ export default {
       if (LOOK_SKINS[which].image !== UPLOADED) return
       const read = await ctx.files.readText('data', uploadOf(which))
       if (atrDisposed || LOOK_SKINS[which].image !== UPLOADED) return
-      const found = read.ok && isPictureData(read.text)
+      const found = read.ok && isPictureData(read.text) && isLocalPicture(read.text)
       if (!found && read.error !== 'not-found') {
         // The file is there. Falling back to the preset would make the next moved
         // slider store that as the choice, and throw the file away.
@@ -3867,18 +3899,16 @@ export default {
     // no file to read or write.
     const CONFIG_PATHS = {}
     let homeDir = ''
-    // Windows hands us `C:\Users\...`; a file URL needs `file:///C:/Users/...`.
-    const fileUrl = p => {
-      let s = String(p || '').replace(/\\/g, '/')
-      if (!s) return s
-      if (!s.startsWith('/')) s = '/' + s
-      return 'file://' + encodeURI(s)
-    }
-    const pathToUrl = v => {
-      const t = String(v || '').trim()
-      if (!t || /^(file|https?|data|blob):/i.test(t)) return t
-      const abs = /^~[\\/]/.test(t) ? homeDir + t.slice(1) : t
-      return /^(?:[A-Za-z]:[\\/]|\/)/.test(abs) ? fileUrl(abs) : t
+    // What was typed or written in a theme file, as a look holds it, or '' when it is
+    // refused. A path is checked again as a URL: ~ can lead to a share.
+    const takePicture = v => {
+      const t = typeof v === 'string' ? v.trim() : ''
+      if (!isLocalPicture(t)) return ''
+      if (t === UPLOADED || /^(?:assets[\\/]|file:|data:)/i.test(t)) return t
+      try {
+        const url = fileUrl(t.startsWith('~') ? homeDir + t.slice(1) : t)
+        return isLocalPicture(url) ? url : ''
+      } catch { return '' }   // half a character, which no URL can hold
     }
     const urlToPath = v => {
       const t = String(v || '')
@@ -3895,7 +3925,7 @@ export default {
     // knob whose name does not say what it paints: it is the ground under the
     // panes whose content draws none of its own (a plugin route, the Bots
     // roster, a preview), not the pages the app ships itself.
-    const CONFIG_HELP = 'Hermes Atrium look. Edit and save; Hermes follows. image: a path to a picture on this computer (~/Pictures/x.jpg), a shipped one (assets/johan-christian-dahl-stalheim.jpg), or "uploaded" to keep the picture from Settings; web addresses are ignored, because the plugin makes no network requests. Colours are hex; opacities and filters are numbers. `page` is the ground under plugin pages and other panes that paint no surface of their own; it starts at 0.86, the same weight the app\'s own pages wear, and 1 is an opaque sheet. The keys at the top are the dark mode colours and opacities; the `light` block holds the ones for light mode. Delete a key to get its default.'
+    const CONFIG_HELP = 'Hermes Atrium look. Edit and save; Hermes follows. image: a path to a picture on this computer (~/Pictures/x.jpg), a shipped one (assets/johan-christian-dahl-stalheim.jpg), or "uploaded" to keep the picture from Settings; web addresses and network shares are ignored, because the plugin makes no network requests. Colours are hex; opacities and filters are numbers. `page` is the ground under plugin pages and other panes that paint no surface of their own; it starts at 0.86, the same weight the app\'s own pages wear, and 1 is an opaque sheet. The keys at the top are the dark mode colours and opacities; the `light` block holds the ones for light mode. Delete a key to get its default.'
     const configText = sk => {
       const out = { _help: CONFIG_HELP }
       for (const key of Object.keys(SKIN_DEFAULTS)) out[key] = key === 'image' ? urlToPath(sk.image) : sk[key]
@@ -3938,7 +3968,8 @@ export default {
     }
     // A Windows path pasted into the file has single backslashes, which JSON reads
     // as escapes: `\U` breaks the whole file, and `\n` quietly becomes a new line.
-    const plainSlashes = text => text.replace(/("image"\s*:\s*")((?:[a-z]:|~)\\(?![\\/])[^"\n]*)/gi, (_, key, path) => key + path.replace(/\\/g, '/'))
+    // A share is refused later, but the rest of its file has to be readable.
+    const plainSlashes = text => text.replace(/("image"\s*:\s*")((?:[a-z]:\\|~\\|\\\\)(?![\\/])[^"\n]*)/gi, (_, key, path) => key + path.replace(/\\/g, '/'))
     // One look's file. `switchTo` is false at startup, where the records
     // are seeded quietly and the screen is left alone.
     //
@@ -3968,8 +3999,9 @@ export default {
       SEEN_IMAGE[which] = data.image ?? ''
       const patch = {}
       for (const key of Object.keys(SKIN_DEFAULTS)) if (data[key] !== undefined && data[key] !== null && data[key] !== '') patch[key] = data[key]
-      if (patch.image === UPLOADED || remotePicture(patch.image)) delete patch.image
-      else if (patch.image) patch.image = currentMarker(which, pathToUrl(patch.image))
+      const image = takePicture(patch.image)
+      if (!image || image === UPLOADED) delete patch.image
+      else patch.image = currentMarker(which, image)
       // An older Atrium names the preset picture beside an upload it knows nothing of.
       if (!chosen && uploadOf(which) && isPresetPicture(which, patch.image)) delete patch.image
       // A file that still spells out nothing but the shipped Gruvbox defaults is
@@ -4223,7 +4255,7 @@ export default {
       const which = look.get()
       const turn = nextPicture(which)
       const raw = await readAsDataUrl(file)
-      if (!raw) return
+      if (!isLocalPicture(raw)) return
       const image = raw.length > PICTURE_MAX ? await shrinkDataUrl(raw) : raw
       if (atrDisposed || turn !== PICTURE_TURN[which]) return
       delete SENT_UPLOAD[which]   // choosing the same picture again is another try
@@ -4415,12 +4447,9 @@ export default {
     const commitPicturePath = raw => {
       const t = String(raw || '').trim()
       if (!t || t === UPLOADED || t === urlToPath(skin.get().image)) { pictureRefusal.set(''); return }
-      if (remotePicture(t)) {
-        pictureRefusal.set('picture.webAddress')
-        return
-      }
-      pictureRefusal.set('')
-      pushSkin({ image: /^assets[\\/]/i.test(t) ? t : pathToUrl(t) })
+      const image = takePicture(t)
+      pictureRefusal.set(image ? '' : 'picture.refused')
+      if (image) pushSkin({ image })
     }
 
     const SkinSlider = (t, cfg, key, opts) => {
