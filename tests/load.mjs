@@ -3,7 +3,11 @@ import fs from 'node:fs'
 
 // Hermes's own colour maths, from apps/desktop/src/themes/color.ts and apps/shared/src/color.ts (MIT).
 // Keep the results the same: `look` measures colours made with it. Like Hermes's, it throws on anything but a string.
-const parse = input => /^#?([0-9a-f]{6})$/i.exec(input.trim())?.[1].match(/../g).map(v => parseInt(v, 16) / 255)
+const parse = input => {
+  const text = input.trim(), hex = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(text)?.[1]
+  if (hex) return hex.match(hex.length === 3 ? /./g : /../g).map(v => parseInt(v.padEnd(2, v), 16) / 255)
+  return /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})/i.exec(text)?.slice(1).map(v => Math.min(255, v) / 255)
+}
 export const hexToOklch = hex => {
   const rgb = parse(hex)
   if (!rgb) return null

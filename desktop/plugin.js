@@ -52,13 +52,13 @@ const ACCENTS = ['#d6453d', '#e0762f', '#d9a514', '#4f9e5e', '#1f9e9a', '#3b82f6
 
 const PANELS = { '#777777': 'Grey', '#7e5a42': 'Brown', '#68653c': 'Olive', '#476e54': 'Green', '#4c6585': 'Blue', '#775774': 'Plum' }
 
-// How much of the panel colour's strength each palette colour takes. The accent takes none.
+// How much of the panel colour's strength each palette colour takes, in palette order. The accent takes none.
 const TINT = [0.4, 0.35, 0.5, 0.6, 0.7, 0, 0.3, 0.4, 0.5]
 
-// Every colour keeps its own lightness, so text stays as readable as in the look itself.
+// Every colour keeps its own lightness, so text stays about as readable as in the look itself.
 const tint = (colors, panel, strength) => {
-  // String, because hexToOklch throws on anything else and a saved value can be damaged.
-  const to = hexToOklch(String(panel))
+  // hexToOklch throws on anything but a string, and a saved value can be damaged.
+  const to = typeof panel === 'string' && hexToOklch(panel)
   return to ? colors.map((hex, i) => TINT[i] ? oklchToHex({ l: hexToOklch(hex).l, c: to.c * TINT[i] * strength, h: to.h }) : hex) : colors
 }
 

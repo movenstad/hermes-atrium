@@ -25,8 +25,9 @@ Decide which settings stay, change or are missing, after using 2.0.0 for a while
 Decided: Panel colour and Accent are the only two colour settings (#48).
 
 - No free colour pickers. The SDK has none, and only fixed colours can be measured ahead.
-- No separate settings for text shades or messages. Hermes makes its paler text and the user's own
-  messages from the one text colour, so they would change little or nothing.
+- No separate settings for text shades or messages. In the redesigned interface Hermes makes its
+  paler text and the user's own messages from the one text colour, so they would change little or
+  nothing.
 - No separate settings for single panels. Version 1.0.0 had 14 colours per look, which was too many.
 
 ### 2. README and pictures for the catalog

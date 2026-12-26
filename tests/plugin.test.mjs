@@ -98,8 +98,9 @@ test('light mode takes half the strength of dark mode', async () => {
 test('panel colour and accent are kept together, and clearing one keeps the other', async () => {
   const p = await load()
   set(p, 'Panel colour', '#476e54')
-  const green = colours(p.themes['hermes-atrium'])
-  assert.notDeepEqual(green, shipped['hermes-atrium'])
+  // Worked out with Hermes's own colour functions, so a wrong hue, strength or stand-in shows here.
+  const green = ['#1f2c23 #17231b #2d3e32 #3b5142 #4b6553 #fe8019 #e7f4eb #d0e1d5 #a2b6a7', '#eaf3ed #eef6f0 #dee8e1 #d3e0d7 #a6b4aa #af3a03 #252926 #343b36 #4d5650']
+  assert.deepEqual(colours(p.themes['hermes-atrium']), green)
   set(p, 'Accent', '#3b82f6')
   assert.deepEqual(p.stored.looks, { 'hermes-atrium': { panel: '#476e54', accent: '#3b82f6' } })
   const again = await load({ stored: p.stored })
@@ -115,7 +116,7 @@ test('panel colour and accent are kept together, and clearing one keeps the othe
 })
 
 test("a saved panel colour that cannot be read gives the look's own colours", async () => {
-  for (const bad of ['', null, 'teal', '#12', 5, true, {}, []]) {
+  for (const bad of ['', null, 'teal', '#12', 5, true, {}, [], { toString: 1, valueOf: 1 }]) {
     const { themes } = await load({ stored: { looks: { 'hermes-atrium': { panel: bad } } } })
     assert.deepEqual(colours(themes['hermes-atrium']), shipped['hermes-atrium'], JSON.stringify(bad))
   }

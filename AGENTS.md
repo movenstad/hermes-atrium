@@ -69,7 +69,8 @@ SDK's own rows. A setting is a value in the look's saved record that `publish()`
 puts into the theme.
 
 - To add one, add an entry to `CHOICES` and use its value in `css()`. The first
-  option is the default.
+  option is the default. The two colour settings, `PANELS` and `ACCENTS`, are swatches
+  and change the theme's colours instead.
 - Offer a few named steps, not a free value. Every step can then be measured, and
   `tests/look.mjs` does that over a black and white checkerboard. That is why nothing
   has to analyse the user's picture.
