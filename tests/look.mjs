@@ -104,7 +104,9 @@ const draw = async (theme, mode, glass, fresh, name) => {
   await tab.goto(`file://${here}/.work/page.html`)
   await tab.screenshot({ path: `${shots}/${name}.png` })
 }
-const ids = Object.keys((await load()).themes)
+const plain = await load()
+const ids = Object.keys(plain.themes)
+const { swatches, swatchLabel } = plain.rows()['Panel colour'].action.props
 const inspect = async (theme, mode, name, picture) => {
   await draw(theme, mode, '', true, `${name}-new-chat`)
   for (const glass of ['', 'window']) {
@@ -123,5 +125,12 @@ for (const veil of ['94', '88', '77']) for (const picture of ['', checker]) {
   const { themes } = await load({ root: `${here}/.work`, stored: { looks } })
   for (const [id, theme] of Object.entries(themes)) for (const mode of ['dark', 'light'])
     await inspect(theme, mode, `${id}-${mode}-${veil}${picture && '-checker'}`, picture)
+}
+// Panel colours at the hardest step only: High visibility over the checkerboard.
+for (const panel of swatches) {
+  const looks = Object.fromEntries(ids.map(id => [id, { veil: '77', picture: checker, panel }]))
+  const { themes } = await load({ root: `${here}/.work`, stored: { looks } })
+  for (const [id, theme] of Object.entries(themes)) for (const mode of ['dark', 'light'])
+    await inspect(theme, mode, `${id}-${mode}-77-${swatchLabel(panel)}-checker`, checker)
 }
 await browser.close()

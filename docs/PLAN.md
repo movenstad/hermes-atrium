@@ -12,6 +12,7 @@ sitting.
 |---|---|
 | 1.0.0 | Development version, never released. Its own style sheets, settings pages, theme files, uploads and animations |
 | 2.0.0 | Rebuilt as four ordinary Hermes themes and one settings page: look, picture, picture visibility, picture position and accent. `desktop/plugin.js` went from 4,800 lines to 177. Settings from 1.0.0 are not carried over. Contrast measured for every look and step over the style sheets of Hermes 1.0.0 and 1.1.1 |
+| 2.1.0 | Panel colour: six colours that tint a look's panels, edges and text in light and dark (#48). Contrast measured for every one, on every look, over the style sheets of Hermes 1.0.0 and 1.1.1 |
 
 ## Next
 
@@ -20,9 +21,13 @@ sitting.
 Decide which settings stay, change or are missing, after using 2.0.0 for a while. Ideas so far:
 
 - More looks, each a finished colour set with a painting.
-- A "Panel tone" setting with a few named steps.
-- Free colour pickers for panels and text. Not against Hermes's rules, but the contrast can then no
-  longer be measured ahead, it takes 18 colours per look, and the SDK has no full colour picker.
+
+Decided: Panel colour and Accent are the only two colour settings (#48).
+
+- No free colour pickers. The SDK has none, and only fixed colours can be measured ahead.
+- No separate settings for text shades or messages. Hermes makes its paler text and the user's own
+  messages from the one text colour, so they would change little or nothing.
+- No separate settings for single panels. Version 1.0.0 had 14 colours per look, which was too many.
 
 ### 2. README and pictures for the catalog
 

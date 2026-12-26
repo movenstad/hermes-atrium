@@ -35,6 +35,7 @@ Atrium's page changes the look you have on. Each look keeps its own settings.
 | Picture | **Choose picture…** takes a JPEG, PNG, WebP or AVIF file. **Use the painting** goes back. |
 | Picture visibility | How much of the picture shows behind conversations and panels: **Low**, **Medium** or **High**. |
 | Picture position | Which part stays in view when the window has another shape than the picture. |
+| Panel colour | Tints the panels, edges and text in light and dark: grey, brown, olive, green, blue or plum. **Use the look's own** goes back. |
 | Accent | The colour of buttons, links and highlights. **Use the look's own** goes back. |
 
 Text is meant to stay readable at every step, over any picture.

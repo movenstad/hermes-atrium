@@ -26,6 +26,10 @@ and not a setting.
 
 **Saved record**: the settings of one look, under its theme name in `looks` in the plugin's storage.
 
+**Panel colour**: one of six fixed colours that tints a look's panels, edges and text, in light and
+dark. Every colour of the look keeps its own lightness. An entry in `PANELS`.
+_Avoid_: panel tone, tint (as a name for the setting).
+
 **Accent**: the colour of buttons, links and highlights. The look's own, or one from the settings
 page.
 

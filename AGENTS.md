@@ -30,11 +30,12 @@ npm --prefix tests run look -- <path to a hermes-agent checkout>
 hermes plugins validate .          # needs a hermes CLI
 ```
 
-`look` takes about three minutes and saves its pictures in `tests/.work/shots/`. It draws every
+`look` takes about five minutes and saves its pictures in `tests/.work/shots/`. It draws every
 look at every picture visibility and fails when body text is under 7:1 or the faintest text is
 under 4.5:1. Over a black and white checkerboard, the hardest picture there is, all text must reach
-4.5:1. It uses an installed Chrome, or the browser named in `HERMES_CHROMIUM`. The page it draws is
-a small copy of Hermes's layout, so a pass does not replace a look at the real app.
+4.5:1. Every panel colour is drawn there too, at High picture visibility. It uses an installed
+Chrome, or the browser named in `HERMES_CHROMIUM`. The page it draws is a small copy of Hermes's
+layout, so a pass does not replace a look at the real app.
 
 CI (`.github/workflows/ci.yml`) runs `check`, `test` and `validate` on every pull request and push
 to `main`. `validate` comes from the hermes-agent commit in `HERMES_AGENT_REF`. Bump that commit in
@@ -129,7 +130,7 @@ The catalog pins one commit and a reviewer reads it by hand.
 
 Add an entry to `LOOKS`, put its painting in `desktop/assets/`, add a
 `!desktop/assets/<file>` line to `.gitignore` and a credit to the README, and add
-its name to `tests/plugin.test.mjs`. The painting's licence must allow redistribution.
+its name and colours to `tests/plugin.test.mjs`. The painting's licence must allow redistribution.
 
 ## Agent skills
 

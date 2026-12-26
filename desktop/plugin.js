@@ -5,7 +5,7 @@
  * layer with the painting and sets how solid Hermes's own panels are over it.
  * One page under Settings, Plugins changes what goes into that theme.
  */
-import { atom, Button, ColorSwatches, ListRow, requestTheme, retintTheme, SegmentedControl, THEMES_AREA, useTheme, useValue } from '@hermes/plugin-sdk'
+import { atom, Button, ColorSwatches, hexToOklch, ListRow, oklchToHex, requestTheme, retintTheme, SegmentedControl, THEMES_AREA, useTheme, useValue } from '@hermes/plugin-sdk'
 import { jsx, jsxs } from 'react/jsx-runtime'
 
 // A palette is ground, sidebar, card, bubble, edge, accent, text, soft text, quiet text.
@@ -49,6 +49,18 @@ const CHOICES = [
 ]
 
 const ACCENTS = ['#d6453d', '#e0762f', '#d9a514', '#4f9e5e', '#1f9e9a', '#3b82f6', '#5b6ee1', '#8b5cf6', '#b04fc4', '#d9468f', '#a0673c', '#7a8794']
+
+const PANELS = { '#777777': 'Grey', '#7e5a42': 'Brown', '#68653c': 'Olive', '#476e54': 'Green', '#4c6585': 'Blue', '#775774': 'Plum' }
+
+// How much of the panel colour's strength each palette colour takes. The accent takes none.
+const TINT = [0.4, 0.35, 0.5, 0.6, 0.7, 0, 0.3, 0.4, 0.5]
+
+// Every colour keeps its own lightness, so text stays as readable as in the look itself.
+const tint = (colors, panel, strength) => {
+  // String, because hexToOklch throws on anything else and a saved value can be damaged.
+  const to = hexToOklch(String(panel))
+  return to ? colors.map((hex, i) => TINT[i] ? oklchToHex({ l: hexToOklch(hex).l, c: to.c * TINT[i] * strength, h: to.h }) : hex) : colors
+}
 
 const palette = ([ground, side, card, bubble, edge, accent, text, soft, quiet], danger) => ({
   background: ground, foreground: text, card, cardForeground: text, popover: card, popoverForeground: text,
@@ -117,12 +129,13 @@ export default {
     // Registering an id again replaces it, and Hermes repaints the theme in use.
     const publish = () => {
       ctx.registerMany(Object.entries(LOOKS).map(([name, look]) => {
-        const { picture, accent, at, veil = '94' } = saved.get()[name] ?? {}
+        const { picture, panel, accent, at, veil = '94' } = saved.get()[name] ?? {}
         const mine = cssFile(picture || '')
         const image = mine || cssFile(assets + look.file) || 'linear-gradient(transparent)'
         const theme = {
           name, label: look.label, description: look.about,
-          colors: palette(look.light.colors, '#b3293d'), darkColors: palette(look.dark.colors, '#f0949e'),
+          // Light panels turn pink or peach at full strength.
+          colors: palette(tint(look.light.colors, panel, 0.5), '#b3293d'), darkColors: palette(tint(look.dark.colors, panel, 1), '#f0949e'),
           customCSS: css(look, image, at || (mine ? '50% 50%' : look.at), veil)
         }
         return { id: name, area: THEMES_AREA, data: accent ? retintTheme(theme, accent) : theme }
@@ -158,6 +171,9 @@ export default {
           ] })),
           ...CHOICES.map(({ key, title, description, options }) =>
             row(title, description, segments(mine[key] ?? options[0].id, options, id => change({ [key]: id })))),
+          row('Panel colour', 'A tint for panels, edges and text, in light and dark.', jsx(ColorSwatches, {
+            swatches: Object.keys(PANELS), swatchLabel: hex => PANELS[hex], value: mine.panel || null, clearLabel: 'Use the look\'s own', onChange: panel => change({ panel })
+          })),
           row('Accent', 'The colour of buttons, links and highlights.', jsx(ColorSwatches, {
             swatches: ACCENTS, value: mine.accent || null, clearLabel: 'Use the look\'s own', onChange: accent => change({ accent })
           }))

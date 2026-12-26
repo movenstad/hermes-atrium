@@ -1,10 +1,19 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
-import { load } from './load.mjs'
+import { hexToOklch, load } from './load.mjs'
 
 const names = ['hermes-atrium', 'hermes-atrium-watzmann', 'hermes-atrium-stalheim', 'hermes-atrium-dresden']
 const buttons = p => p.rows().Picture.action.props.children.filter(Boolean).map(b => b.props.onClick)
+// The colours each look ships with, dark and light, in the order of `slots`.
+const slots = ['background', 'sidebarBackground', 'card', 'userBubble', 'border', 'primary', 'foreground', 'secondaryForeground', 'mutedForeground']
+const shipped = {
+  'hermes-atrium': ['#282828 #1d2021 #3c3836 #504945 #665c54 #fe8019 #fbf1c7 #ebdbb2 #bdae93', '#fbf1c7 #f9f5d7 #f2e5bc #ebdbb2 #bdae93 #af3a03 #282828 #3c3836 #5a524c'],
+  'hermes-atrium-watzmann': ['#0d1117 #0d1117 #161b22 #21262d #3d444d #f0883e #f0f6fc #d1d9e0 #aab4bf', '#ffffff #f6f8fa #f6f8fa #eaeef2 #d0d7de #a04100 #1f2328 #31373d #464e57'],
+  'hermes-atrium-stalheim': ['#2f2b22 #17150f #3d382c #4c4636 #7a6f55 #d9b45a #f6f1e4 #e6dcc6 #bfb193', '#f7f3e8 #fbf8f0 #efe9da #e6dfcb #cfc5a8 #735408 #24211a #37322a #4b4437'],
+  'hermes-atrium-dresden': ['#0d1117 #0d1117 #151b23 #1c232d #2a313c #e3b341 #e6edf3 #ccd6e0 #a2adba', '#eef2f7 #f6f8fb #e4eaf2 #dae2ec #c2ccd9 #7a5000 #161d27 #2a3441 #414c59']
+}
+const colours = theme => [theme.darkColors, theme.colors].map(c => slots.map(slot => c[slot]).join(' '))
 const set = (p, row, value) => p.rows()[row].action.props.onChange(value)
 
 test('registers four complete themes, each with a shipped picture', async () => {
@@ -60,6 +69,58 @@ test('visibility, position and accent reach the theme and are kept together', as
   assert.equal(p.themes['hermes-atrium'].accent, undefined)
 })
 
+test('a panel colour tints its own look in both modes and keeps every lightness and the accent', async () => {
+  const p = await load()
+  for (const name of names) assert.deepEqual(colours(p.themes[name]), shipped[name], name)
+  const { swatches, swatchLabel } = p.rows()['Panel colour'].action.props
+  assert.deepEqual(swatches.map(swatchLabel), ['Grey', 'Brown', 'Olive', 'Green', 'Blue', 'Plum'])
+  for (const look of names) for (const swatch of swatches) {
+    const { themes } = await load({ stored: { looks: { [look]: { panel: swatch } } } })
+    for (const other of names) if (other !== look) assert.deepEqual(colours(themes[other]), shipped[other])
+    colours(themes[look]).forEach((mode, i) => mode.split(' ').forEach((hex, slot) => {
+      const was = shipped[look][i].split(' ')[slot], what = `${look} ${swatch} ${slots[slot]} ${was} ${hex}`
+      assert.match(hex, /^#[0-9a-f]{6}$/, what)
+      assert.ok(Math.abs(hexToOklch(hex).l - hexToOklch(was).l) < 0.004, what)
+      if (slots[slot] === 'primary') assert.equal(hex, was, what)
+      // Plum is far from all four looks. The other swatches can match a colour that is there already, and white has no room for a tint.
+      else if (swatchLabel(swatch) === 'Plum' && was !== '#ffffff') assert.notEqual(hex, was, what)
+    }))
+  }
+})
+
+test('light mode takes half the strength of dark mode', async () => {
+  const { themes } = await load({ stored: { looks: { 'hermes-atrium-dresden': { panel: '#4c6585' } } } })
+  const strength = colors => hexToOklch(colors.border).c / hexToOklch('#4c6585').c
+  assert.ok(Math.abs(strength(themes['hermes-atrium-dresden'].darkColors) - 0.7) < 0.03)
+  assert.ok(Math.abs(strength(themes['hermes-atrium-dresden'].colors) - 0.35) < 0.03)
+})
+
+test('panel colour and accent are kept together, and clearing one keeps the other', async () => {
+  const p = await load()
+  set(p, 'Panel colour', '#476e54')
+  const green = colours(p.themes['hermes-atrium'])
+  assert.notDeepEqual(green, shipped['hermes-atrium'])
+  set(p, 'Accent', '#3b82f6')
+  assert.deepEqual(p.stored.looks, { 'hermes-atrium': { panel: '#476e54', accent: '#3b82f6' } })
+  const again = await load({ stored: p.stored })
+  assert.equal(again.rows()['Panel colour'].action.props.value, '#476e54')
+  assert.deepEqual(colours(again.themes['hermes-atrium']), green)
+  assert.equal(again.themes['hermes-atrium'].accent, '#3b82f6')
+  set(p, 'Accent', null)
+  assert.deepEqual(colours(p.themes['hermes-atrium']), green)
+  set(p, 'Accent', '#3b82f6')
+  set(p, 'Panel colour', null)
+  assert.deepEqual(colours(p.themes['hermes-atrium']), shipped['hermes-atrium'])
+  assert.equal(p.themes['hermes-atrium'].accent, '#3b82f6')
+})
+
+test("a saved panel colour that cannot be read gives the look's own colours", async () => {
+  for (const bad of ['', null, 'teal', '#12', 5, true, {}, []]) {
+    const { themes } = await load({ stored: { looks: { 'hermes-atrium': { panel: bad } } } })
+    assert.deepEqual(colours(themes['hermes-atrium']), shipped['hermes-atrium'], JSON.stringify(bad))
+  }
+})
+
 test('a change keeps an accent set in chat and leaves the copy Hermes made for it', async () => {
   const p = await load({ theme: 'hermes-atrium-dresden-accent-ff00aa' })
   assert.equal(p.rows().Look.action.props.value, 'hermes-atrium-dresden')
@@ -67,6 +128,11 @@ test('a change keeps an accent set in chat and leaves the copy Hermes made for i
   set(p, 'Picture visibility', '88')
   assert.deepEqual(p.stored.looks, { 'hermes-atrium-dresden': { accent: '#ff00aa', veil: '88' } })
   assert.deepEqual(p.requested, ['hermes-atrium-dresden'])
+  const panel = await load({ theme: 'hermes-atrium-dresden-accent-ff00aa' })
+  set(panel, 'Panel colour', '#775774')
+  assert.deepEqual(panel.stored.looks, { 'hermes-atrium-dresden': { accent: '#ff00aa', panel: '#775774' } })
+  assert.equal(panel.themes['hermes-atrium-dresden'].accent, '#ff00aa')
+  assert.deepEqual(panel.requested, ['hermes-atrium-dresden'])
 })
 
 test("with one of Hermes's own themes on, the page only offers the looks", async () => {
