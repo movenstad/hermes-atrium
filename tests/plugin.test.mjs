@@ -139,7 +139,9 @@ test('every swatch shows the colour the look gets from it, in the mode on screen
   const rows = { Accent: 'primary', 'Panel colour': 'border' }
   for (const theme of names) for (const mode of ['dark', 'light']) for (const [row, slot] of Object.entries(rows)) {
     const now = p => p.themes[theme][mode === 'dark' ? 'darkColors' : 'colors'][slot]
-    const p = await load({ theme, mode }), { swatches } = grid(p, row)
+    // The other colour is set too, because each changes what the other gives.
+    const p = await load({ theme, mode, stored: { looks: { [theme]: row === 'Accent' ? { panel: '#0000ff' } : { accent: '#d9468f' } } } }), { swatches } = grid(p, row)
+    assert.equal(grid(p, row).value, null)
     assert.equal(new Set(swatches).size, swatches.length, `${theme} ${mode} ${row}`)
     for (const shown of swatches) {
       grid(p, row).onChange(shown)
@@ -173,6 +175,15 @@ test("a saved panel colour that cannot be read gives the look's own colours", as
     const { themes } = await load({ stored: { looks: { 'hermes-atrium': { panel: bad } } } })
     assert.deepEqual(colours(themes['hermes-atrium']), shipped['hermes-atrium'], JSON.stringify(bad))
     assert.equal(own(await load({ stored: { looks: { 'hermes-atrium': { panel: bad } } } }), 'Panel colour').value, '#665c54')
+  }
+})
+
+test('a saved accent that cannot be read gives the look its own, and the picker a colour it can show', async () => {
+  for (const bad of ['', null, 'teal', 'rgb(1,2,3)', 5, true, {}, [], { toString: 1, valueOf: 1 }]) {
+    const p = await load({ stored: { looks: { 'hermes-atrium': { accent: bad, panel: 'rgb(1,2,3)' } } } })
+    assert.deepEqual(accentOf(p.themes['hermes-atrium']), ['#fe8019', '#af3a03'], JSON.stringify(bad))
+    assert.equal(own(p, 'Accent').value, '#fe8019')
+    assert.match(own(p, 'Panel colour').value, /^#[0-9a-f]{6}$/)
   }
 })
 

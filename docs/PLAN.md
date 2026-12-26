@@ -43,5 +43,5 @@ The owner submits the entry once the README is ready.
 ## Smaller items
 
 - Measure how readable accents are as text over a picture. On a plain panel any accent reaches 4.5:1 on
-  the conversation and 4.2:1 on the side panel.
+  the conversation and about 4.2:1 on the side panel, but less over a picture.
 - The plugin asks the app's own bridge where its paintings are. Use the SDK when it can tell.

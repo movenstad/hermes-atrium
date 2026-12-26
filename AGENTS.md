@@ -74,8 +74,9 @@ puts into the theme.
   `tests/look.mjs` does that over a black and white checkerboard. That is why nothing
   has to analyse the user's picture.
 - The two colour settings are the exception. Their swatches are `PANELS` and `ACCENTS`,
-  the user can pick any other colour, and `paint()` keeps text readable: a panel colour
-  never changes lightness, and Hermes's `retintTheme` fits the accent.
+  the user can pick any other colour through the browser's own colour input, because the
+  SDK has none. `paint()` keeps text readable: a panel colour never changes lightness, and
+  Hermes's `retintTheme` fits the accent to a plain panel.
 - Think twice before adding one. An earlier version had dozens.
 
 ## Ground rules

@@ -40,7 +40,7 @@ const LOOKS = {
 
 // Each choice is a key in a look's saved settings. The first option is the default.
 // `veil` is how much of the look's own colour covers the painting where there is text, in percent.
-// Text stays readable at every step over any picture at all, so nothing has to look at the picture.
+// Text in the text colours stays readable at every step over any picture at all, so nothing has to look at the picture.
 const CHOICES = [
   { key: 'veil', title: 'Picture visibility', description: 'How much of the picture shows behind conversations and panels.',
     options: [{ id: '94', label: 'Low' }, { id: '88', label: 'Medium' }, { id: '77', label: 'High' }] },
@@ -74,7 +74,7 @@ const palette = ([ground, side, card, bubble, edge, accent, text, soft, quiet], 
 })
 
 // A look's colours for both modes. Hermes gets one palette at a time, as it does for an accent set in chat. Given both,
-// it moves the dark accent by the look's own light to dark difference, which is near white here.
+// it lightens the dark accent by the look's own light to dark difference, which makes it nearly white here.
 // It makes an accent readable on the side panel. Links sit on the conversation, so that colour takes its place meanwhile.
 const paint = (look, { panel, accent }) => {
   const fit = colors => accent
@@ -179,19 +179,19 @@ export default {
       // Every swatch shows what the look makes of the colour in the mode on screen. `slot` is where that is seen best.
       const colour = (key, slot, title, description, names) => {
         const shown = hex => paint(LOOKS[name], { ...mine, [key]: hex })[renderedMode === 'dark' ? 'darkColors' : 'colors'][slot]
-        const byShown = Object.fromEntries(Object.keys(names).map(hex => [shown(hex), hex])), now = shown(mine[key])
+        const byShown = Object.fromEntries(Object.keys(names).map(hex => [shown(hex), hex])), inUse = shown(mine[key])
         return row(title, description, jsxs('div', { children: [
           jsx(ColorSwatches, {
-            swatches: Object.keys(byShown), swatchLabel: hex => names[byShown[hex]], value: mine[key] ? now : null,
+            swatches: Object.keys(byShown), swatchLabel: hex => names[byShown[hex]], value: mine[key] ? inUse : null,
             clearLabel: 'Use the look\'s own', onChange: hex => change({ [key]: hex && byShown[hex] })
           }),
           jsxs('label', {
             className: 'relative flex w-full items-center justify-center gap-1.5 rounded-md py-1 text-xs text-(--ui-text-tertiary) transition hover:bg-(--ui-control-hover-background) hover:text-foreground focus-within:outline-2 focus-within:outline-ring',
             children: [
-              jsx('span', { className: 'size-3 rounded-full', style: { backgroundColor: now } }), 'Choose your own…',
+              jsx('span', { className: 'size-3 rounded-full', style: { backgroundColor: inUse } }), 'Choose your own…',
               jsx('input', {
                 type: 'color', 'aria-label': `Choose your own: ${title}`, className: 'absolute inset-0 size-full cursor-pointer opacity-0',
-                value: typeof mine[key] === 'string' && hexToOklch(mine[key]) ? mine[key] : now, onChange: event => change({ [key]: event.target.value })
+                value: typeof mine[key] === 'string' && /^#[0-9a-f]{6}$/i.test(mine[key]) ? mine[key] : inUse, onChange: event => change({ [key]: event.target.value })
               })
             ]
           })

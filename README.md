@@ -40,7 +40,7 @@ Atrium's page changes the look you have on. Each look keeps its own settings.
 
 The swatches show the colour you get in the mode you are in, so they change between light and dark. A panel swatch shows the edges.
 
-Text is meant to stay readable at every step, over any picture. An accent that would be hard to read is made lighter or darker.
+Text is meant to stay readable at every step, over any picture. An accent that would be hard to read is made lighter or darker, but links can still be hard to read over a busy picture, most of all with **High** picture visibility.
 
 Hermes reads your picture from where it is, so if you move or delete it, the theme shows a plain background until you choose again.
 
@@ -53,7 +53,7 @@ You can also ask Hermes in chat for another accent colour. Atrium takes it over 
 - **Network:** no requests. A picture has to be a file on this computer. Web addresses and network shares are refused. Atrium cannot tell a mapped network drive from a disk, so a picture you choose there is read over your network.
 - **Files:** Hermes reads the picture on screen, either a shipped one or the one you chose. Atrium writes no files.
 - **Storage:** the settings above for each look, with the path of a picture you chose, in the app's local storage.
-- **App state:** the name of the theme in use, for Atrium's settings page.
+- **App state:** the name of the theme in use and whether it is light or dark, for Atrium's settings page.
 
 It uses the app's own bridge for one thing the plugin SDK does not cover: finding the folder Hermes installs plugins in, where its paintings are.
 

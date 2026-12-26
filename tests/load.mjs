@@ -42,7 +42,9 @@ export const oklchToHex = color => {
 
 // A rough copy of Hermes's: the accent moves until it can be read on the side panel, and darkColors first
 // move by the difference between the theme's own two accents, which washes them out in Atrium's looks.
-const retintTheme = ({ colors, darkColors, ...theme }, accent) => {
+const retintTheme = (whole, accent) => {
+  if (typeof accent !== 'string' || !/^#[0-9a-f]{6}$/i.test(accent)) return whole
+  const { colors, darkColors, ...theme } = whole
   const seed = hexToOklch(accent), own = c => hexToOklch(c.primary).l
   const fit = (c, l) => {
     const side = hexToOklch(c.sidebarBackground).l
