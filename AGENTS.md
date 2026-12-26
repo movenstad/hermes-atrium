@@ -158,8 +158,15 @@ never change a stored key string: users have data under it.
 **Removing a setting or feature.** Delete its code, move its keys from
 `STORE_KEYS` to `RETIRED_KEYS`, and take it out of the README.
 
+**Adding text.** Every word a user sees or hears goes in `EN` at the top of §1,
+never in the code. Read it with `useText()` in a component, and with `ctx.i18n.t`
+only in `publishText` and `publishTheme`, which run again when the language
+changes. Write whole sentences. A sentence with a value in it is a function, not
+two halves. State holds a message's key, not its text. Names, file names, theme
+files and console messages stay out of `EN`.
+
 **Adding a look.** A look is a saved skin, not a code path. Add its id to
-`LOOK_IDS`, its label to `LOOK_LABELS`, an entry to `SKIN_STORES` (its own record
+`LOOK_IDS`, its label to `EN.look`, an entry to `SKIN_STORES` (its own record
 key, picture key and theme file name), and a preview to `APPEARANCE_LOOKS`.
 Give its preset a dark set (`skin`) and a light one (`light`). The
 gallery, the status chip, the theme-file button and the picture heal all read

@@ -27,6 +27,8 @@
 //   - stopping the plugin, a load that fails partway and a reload leave no timer,
 //     listener, style or attribute behind;
 //   - the copy check and the Theme file button follow what really happened;
+//   - every word Atrium shows goes through Hermes's translations, follows a
+//     language switch and falls back to English;
 //   - the source neither searches nor observes the app's page.
 import { chromium } from 'playwright-core'
 import fs from 'node:fs/promises'
@@ -128,6 +130,8 @@ export const requestTheme = name => { (window.__themeRequests ||= []).push(name)
 export const useTheme = () => ({ themeName: window.__themeName, resolvedMode: window.__resolvedMode })
 // Which layout the app draws. open() sets it.
 export const usePortalShell = () => window.__portal
+// The reactive way to read a plugin's text. Only what is drawn follows a switch.
+export const usePluginI18n = id => (key, ...args) => window.__i18n.translate(id, key, args)
 `
 
 // Components are called directly by the JSX stub, so an effect runs at once and
@@ -176,6 +180,10 @@ export const Fragment = (props) => {
 }
 `
 
+// What may show without marks in the made-up language: names, file names and
+// numbers. Cancel is Hermes's own.
+const NAMES = '^(Hermes Atrium|Gruvbox|Watzmann|Stalheim|Dresden|Cancel|[\\w-]+\\.(json|jpg)( · 4096 x 2428)?|[\\d.]+(%|:1| rem))$'
+
 // The host's own chain stands in as a few translucent grounds; what matters is
 // that the plugin's sheet is installed over a page that looks like the app.
 const page = (assetNames) => `<!doctype html><html class="dark" data-hermes-theme="hermes-atrium"><head><meta charset="utf-8"><style>
@@ -205,6 +213,42 @@ for (const target of [window, document]) {
   }
 }
 const PREFIX = 'hermes.plugin.hermes-atrium.'
+// A plugin's text, resolved as Hermes 1.0.0 does (i18n/plugin-i18n.ts and
+// translateFrom in i18n/runtime.ts): the language in use, then the plugin's
+// English, then the key. \`once\` counts the reads that do not follow a switch.
+const i18n = window.__i18n = {
+  locale: 'en', bundles: new Map(), listeners: new Set(), once: 0, shown: new Set(), bare: [],
+  translate: (id, key, args) => {
+    for (const locale of [i18n.locale, 'en']) {
+      const value = key.split('.').reduce((at, part) => at?.[part], i18n.bundles.get(id)?.[locale])
+      if (typeof value === 'string') return value
+      if (typeof value === 'function') return value(...args)
+    }
+    return key
+  }
+}
+window.__setLocale = locale => { if (locale !== i18n.locale) { i18n.locale = locale; i18n.listeners.forEach(run => run()) } }
+// A made-up language with every message in marks, made from the plugin's English.
+// It notes which messages were read, and words put into one without marks of
+// their own. sessionStorage.leftOut names a message it does not have.
+const NAME = new RegExp(${JSON.stringify(NAMES)})
+const marked = (tree, path = '') => {
+  const out = {}
+  for (const [name, value] of Object.entries(tree)) {
+    const key = path + name
+    if (key === sessionStorage.getItem('leftOut')) continue
+    if (typeof value === 'object') { out[name] = marked(value, key + '.'); continue }
+    Object.defineProperty(out, name, { enumerable: true, get: () => {
+      i18n.shown.add(key)
+      if (typeof value === 'string') return '«' + value + '»'
+      return (...args) => {
+        i18n.bare.push(...args.filter(arg => typeof arg === 'string' && !arg.includes('«') && !NAME.test(arg)))
+        return '«' + value(...args) + '»'
+      }
+    } })
+  }
+  return out
+}
 // A test can leave theme files on this fake disk for the next load.
 const files = new Map(JSON.parse(sessionStorage.getItem('files') || '[]'))
 window.__bridge = { calls: [], files }
@@ -252,7 +296,9 @@ const createCtx = disposers => {
     },
     register: (c) => {
       if (c.id === failAt) throw new Error('made to fail at ' + failAt)
-      ;(window.__contribs ||= []).push(c)
+      // One entry for each id in an area: a second one takes its place.
+      window.__contribs = (window.__contribs || []).filter(x => x.area !== c.area || x.id !== c.id).concat(c)
+      if (c.area === 'themes') (window.__themes ||= []).push(c)
       return track(() => { window.__contribs = window.__contribs.filter(x => x !== c) })
     },
     registerSettingsPage: (p) => {
@@ -261,6 +307,14 @@ const createCtx = disposers => {
       return track(() => { window.__settings = null })
     },
     onDispose: fn => { track(fn) },
+    i18n: {
+      register: bundles => {
+        i18n.bundles.set('hermes-atrium', { ...bundles, xx: marked(bundles.en) })
+        return track(() => i18n.bundles.delete('hermes-atrium'))
+      },
+      onLocaleChange: fn => { i18n.listeners.add(fn); return track(() => i18n.listeners.delete(fn)) },
+      t: (key, ...args) => { i18n.once += 1; return i18n.translate('hermes-atrium', key, args) }
+    },
     setTimeout: (fn, ms) => {
       const clear = () => clearTimeout(id)
       const id = setTimeout(() => { cleanups.delete(clear); fn() }, ms)
@@ -456,7 +510,7 @@ async function main() {
   // The look on screen (Custom 3 here) hands the app both of its sets from the
   // first moment, so the app never paints one mode with another look's colours.
   const published = () => view.evaluate(() => {
-    const themes = (window.__contribs || []).filter(c => c.area === 'themes')
+    const themes = window.__themes || []
     const of = c => c ? { light: c.data.colors.background, dark: c.data.darkColors?.background } : null
     return { first: of(themes[0]), count: themes.length }
   })
@@ -576,7 +630,7 @@ async function main() {
   })
   await open()
   const kept = await view.evaluate(() => {
-    const theme = (window.__contribs || []).filter(c => c.area === 'themes')[0]?.data
+    const theme = window.__themes?.[0]?.data
     return { light: theme?.colors.background, dark: theme?.darkColors.background }
   })
   check('Gruvbox publishes its light and dark sets', kept.light === 'rgba(251, 241, 199, 0.88)' && kept.dark === 'rgba(40, 40, 40, 0.88)', JSON.stringify(kept))
@@ -2069,6 +2123,111 @@ async function main() {
   await view.evaluate(() => window.__load())
   await appShell(true)
   check('and a reload picks the move up again', await saved('custom2') && await saved('custom3') && (await shownPicture()) === red && !(await readRecord('skinImage2')))
+  await fresh()
+
+  // ── text and languages ───────────────────────────────────────────────────
+  // Everything Atrium says, in every state that words something differently.
+  const words = () => view.evaluate(() => {
+    const said = {}
+    const once = window.__i18n.once
+    const read = (where, root) => {
+      const list = said[where] = []
+      const walk = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT)
+      while (walk.nextNode()) {
+        const node = walk.currentNode
+        if (node.nodeType === 3) list.push(node.data.trim())
+        else for (const name of ['aria-label', 'title', 'placeholder', 'alt']) if (node.hasAttribute(name)) list.push(node.getAttribute(name))
+      }
+      said[where] = list.filter(Boolean)
+    }
+    window.__mountSettings()
+    for (const part of document.querySelectorAll('#atrium-settings [data-page]')) read(part.dataset.page, part)
+    const wrap = node => { const box = document.createElement('div'); box.append(node); return box }
+    const entry = area => window.__contribs.find(c => c.area === area)
+    read('status bar', wrap(entry('statusBar.right').render()))
+    read('card', wrap(entry('transcript.directives').data.render({ attrs: { title: 'Gruvbox', value: '1.00%', note: 'Dresden', source: 'a.json' } })))
+    if (window.__i18n.once !== once) said.stale = ['read once while drawing']
+    const { label, keywords } = entry('palette').data
+    said.palette = [label, keywords.slice(1).join(' ')]
+    said.titles = [window.__settings.title, ...window.__settings.children.map(c => c.title)]
+    said.theme = [entry('themes').data.label, entry('themes').data.description]
+    return said
+  })
+  const tour = async locale => {
+    const said = {}
+    const shown = new Set(), bare = []
+    const speak = () => view.evaluate(l => window.__setLocale(l), locale)
+    const stop = async name => {
+      said[name] = await words()
+      const seen = await view.evaluate(() => ({ shown: [...window.__i18n.shown], bare: window.__i18n.bare }))
+      seen.shown.forEach(key => shown.add(key))
+      bare.push(...seen.bare)
+    }
+    const at = async (name, seed, act) => { await fresh(seed); await open(); await speak(); await act?.(); await stop(name) }
+    const askReset = async () => {
+      await settings()
+      await view.evaluate(() => [...document.querySelectorAll('#atrium-settings [data-page=looks] [data-slot=settings-row] button')].at(-1).click())
+    }
+    await at('dark')
+    await hermes({ mode: 'light' })
+    await stop('light')
+    await at('gruvbox', { look: 'gruvbox' })
+    for (const readingFocus of ['off', 'soft', 'strong', 'solid']) await at(readingFocus, { readingFocus })
+    await at('dials at 0, no styling', { panel: { tone: 0 }, chrome: false })
+    await at('reset', {}, askReset)
+    await at('uploaded', {}, async () => { await choose(red); await saved('custom2') })
+    await askReset()
+    await stop('uploaded, reset')
+    await at('web address', {}, async () => {
+      await settings()
+      await view.evaluate(() => {
+        const box = document.querySelector('#atrium-settings [data-page=looks] input[type=text]')
+        box.value = 'https://example.com/x.jpg'
+        box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+      })
+    })
+    await at('not saved', {}, async () => { folder.fail = 'writeText'; await choose(red); await until(async () => (await alerts()) !== '') })
+    await fresh(MARK)
+    folder.files.set(FILE, red)
+    folder.fail = 'readText'
+    await open()
+    await until(async () => (await alerts()) !== '')
+    await speak()
+    await stop('not read')
+    folder.fail = ''
+    await at('hermes', {}, () => view.evaluate(() => { window.__contribs.find(c => c.area === 'statusBar.right').render(); window.__select('hermes') }))
+    await at('classic', {}, () => appShell(false))
+    return { said, shown, bare }
+  }
+  const english = await tour('en')
+  await fs.writeFile(path.join(WORK, 'text.json'), JSON.stringify(english.said, null, 1))
+  const foreign = await tour('xx')
+  const flat = said => Object.entries(said).flatMap(([state, parts]) => Object.entries(parts).flatMap(([part, list]) => list.map(text => [`${state}, ${part}`, text])))
+  const name = new RegExp(NAMES)
+  const unmarked = flat(foreign.said).filter(([, text]) => !(text.startsWith('«') && text.endsWith('»')) && !name.test(text))
+  check('every word shown comes from the translations', flat(foreign.said).length > 1000 && !unmarked.length, `${flat(foreign.said).length} texts. ${[...new Set(unmarked.map(u => u.join(': ')))].slice(0, 8).join(' | ')}`)
+  check('and so does every word put into a sentence', !foreign.bare.length, [...new Set(foreign.bare)].join(' | '))
+  const messages = await view.evaluate(() => {
+    const keys = (tree, path = '') => Object.entries(tree).flatMap(([key, value]) => typeof value === 'object' ? keys(value, `${path}${key}.`) : [path + key])
+    return keys(window.__i18n.bundles.get('hermes-atrium')?.en || {})
+  })
+  check('every message is shown somewhere', messages.length > 0 && messages.every(key => foreign.shown.has(key)), messages.filter(key => !foreign.shown.has(key)).join(' '))
+  check('without its marks the made-up language is the English text', JSON.stringify(foreign.said).replace(/[«»]/g, '') === JSON.stringify(english.said))
+
+  // The settings are open when the language changes, with an accent set in chat.
+  await fresh()
+  await view.evaluate(copy => { sessionStorage.setItem('bootTheme', copy); sessionStorage.setItem('leftOut', 'palette.open') }, COPY)
+  await open()
+  await settings()
+  const inEnglish = await words()
+  await view.evaluate(() => window.__setLocale('xx'))
+  const switched = await words()
+  check('the open page, the page titles and the theme follow a language switch',
+    ['looks', 'titles', 'theme'].every(part => inEnglish[part].every(text => !text.includes('«')) && switched[part].some(text => text.startsWith('«'))), JSON.stringify([switched.titles, switched.theme]))
+  check('and the palette entry, which shows English for a message left out', switched.palette[0] === inEnglish.palette[0] && switched.palette[1] === `«${inEnglish.palette[1]}»`, switched.palette.join(' | '))
+  check('a language switch asks for no theme, so an accent set in chat stays', (await themeAsks()) === 0 && (await accent()) === '#8a2be2', `asks ${await themeAsks()}, ${await accent()}`)
+  await view.evaluate(() => window.__setLocale('en'))
+  check('and English comes back', JSON.stringify(await words()) === JSON.stringify(inEnglish))
   await fresh()
 
   // The catalog refuses code that searches or observes the app's page. Optional

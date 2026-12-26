@@ -29,7 +29,7 @@
  *                        §4); in the classic layout Atrium pauses (§8)
  *
  * CONTENTS (search for the tag, e.g. "══ §5"):
- *   §1  SETUP, SKIN, PAINTING & MATERIALS
+ *   §1  TEXT, SETUP, SKIN, PAINTING & MATERIALS
  *   §2  REPLY PANELS (tone solver)
  *   §3  MENU SELECTORS
  *   §4  APP CSS (sheetCss: layout, glass material, every surface)
@@ -39,11 +39,146 @@
  *   §8  PLUGIN REGISTRATION (register: settings, theme, timers)
  */
 
-import { atom, Button, CHAT_EMPTY_AREA, Codicon, ConfirmDialog, host, Input, ListRow, PALETTE_AREA, pluginSettingsHref, requestTheme, SegmentedControl, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, STATUSBAR_AREAS, THEMES_AREA, TITLEBAR_AREAS, ToggleRow, TRANSCRIPT_DIRECTIVE_AREA, usePortalShell, useTheme, useValue } from '@hermes/plugin-sdk'
+import { atom, Button, CHAT_EMPTY_AREA, Codicon, ConfirmDialog, host, Input, ListRow, PALETTE_AREA, pluginSettingsHref, requestTheme, SegmentedControl, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, STATUSBAR_AREAS, THEMES_AREA, TITLEBAR_AREAS, ToggleRow, TRANSCRIPT_DIRECTIVE_AREA, usePluginI18n, usePortalShell, useTheme, useValue } from '@hermes/plugin-sdk'
 import { useEffect, useRef } from 'react'
 import { Fragment, jsx, jsxs } from 'react/jsx-runtime'
 
-// ══ §1 SETUP, SKIN, PAINTING & MATERIALS ═══════════════════════════════════
+// ══ §1 TEXT, SETUP, SKIN, PAINTING & MATERIALS ═════════════════════════════
+
+// ── Text ────────────────────────────────────────────────────────────────────
+// Every word Atrium shows, in English. Another language is a block with the same
+// keys, added to the ctx.i18n.register call in §8. It can leave any key out:
+// Hermes shows the English one. A message with a value in it is a function, so a
+// translation can put the value where its own word order wants it.
+// Not here, because they stay the same in every language: the names Hermes Atrium,
+// Gruvbox, Watzmann, Stalheim and Dresden, file names, the theme files and the
+// console. The plugin's own description is read by Hermes before register() runs.
+const EN = {
+  look: { custom: 'Custom 1', custom2: 'Custom 2', custom3: 'Custom 3', hermes: 'Hermes appearance' },
+  chip: 'Hermes Atrium appearance',
+  copy: 'Copy',
+  theme: 'Choose Gruvbox or a Custom look on the Hermes Atrium settings page. Press Ctrl+K (⌘K on a Mac) and choose Open Atrium settings.',
+  // `keywords` are words the command is found by, with spaces between them.
+  palette: { open: 'Open Atrium settings', keywords: 'theme look background picture wallpaper appearance' },
+  pages: { label: 'Hermes Atrium settings pages', looks: 'Look & picture', colours: 'Colours & opacity', conversation: 'Conversation' },
+  note: {
+    paused: 'Atrium is paused, because it needs the redesigned interface. Turn it on under Settings, Appearance, Redesigned interface, and your picture and settings come back as you left them. Until then a look only sets the theme colours.',
+    dark: name => `You are editing ${name} in dark mode. Colours and opacities are set separately for light and dark.`,
+    light: name => `You are editing ${name} in light mode. Colours and opacities are set separately for light and dark.`,
+    shared: name => `The selected look is ${name}. These settings apply to every look.`,
+    away: 'Hermes appearance is active, so these settings have no effect. Choose a look under Look & picture to use them.',
+    awayConversation: 'Hermes appearance is active, so Reading focus has no effect. Choose a look under Look & picture to use it. Reply panels work here too.'
+  },
+  header: {
+    about: 'Customizable themes for Hermes. Choose the painting it ships with or a photo of your own: the sidebar, cards and composer turn into tinted glass, and every reply sits on a panel that keeps the text easy to read.',
+    now: (look, picture, styling) => `Now: ${look}  ·  ${picture}  ·  ${styling}`,
+    nowAway: 'Now: Hermes appearance · Hermes Atrium appearance paused',
+    gruvbox: 'Gruvbox preset',
+    ownPicture: 'your own picture',
+    styled: 'Hermes Atrium styling',
+    unstyled: 'Hermes styling'
+  },
+  gallery: {
+    title: 'Looks',
+    label: 'Hermes Atrium looks',
+    gruvbox: 'The shipped painting & palette',
+    away: 'Hermes appearance is active. Choose a look above to resume Hermes Atrium styling.'
+  },
+  picture: {
+    title: name => `Picture for ${name}`,
+    show: 'Background',
+    showNote: 'Show the painting or picture behind the app. Off keeps the colours and Hermes Atrium styling.',
+    image: 'Image',
+    imageNote: 'A picture on this computer. Choose one, or type its path and press Enter.',
+    choose: 'Choose image…',
+    path: 'Picture path',
+    pathEmpty: 'path to a picture on this computer',
+    pathUploaded: '(uploaded image)',
+    webAddress: 'Web addresses are not used: Hermes Atrium makes no network requests. Use a picture on this computer.',
+    notSaved: 'This picture could not be saved. It shows until Hermes closes, and then the look has its previous picture again. Choose it once more to try again, or type the path of the file instead.',
+    notRead: 'Your uploaded picture could not be read. Atrium tries again the next time Hermes starts.',
+    fit: 'Fit',
+    fitNote: 'Cover fills the window; Contain shows the whole picture.',
+    cover: 'Cover',
+    contain: 'Contain',
+    posX: 'Horizontal position',
+    posY: 'Vertical position',
+    washDark: 'Darkens the whole picture, so the panels over it stay readable. To soften it behind a conversation, use Reading focus.',
+    washLight: 'Washes the whole picture toward the look’s ground. 0 leaves it as painted. To soften it behind a conversation, use Reading focus.'
+  },
+  styling: {
+    title: 'Styling and motion',
+    chrome: 'Hermes Atrium styling',
+    chromeNote: 'Atrium’s glass panels, cards, colours and type. Off keeps Hermes’s own look and only the picture you chose.',
+    motion: 'App animations',
+    motionNote: 'Short fades and slides on menus, the history list, the composer, and message actions. Off makes every interaction instant. Also follows your system’s reduced-motion setting.'
+  },
+  file: {
+    title: 'Theme file and reset',
+    file: 'Theme file',
+    fileNote: (name, file) => `Every colour, opacity and picture setting of ${name} in one file you can edit: ${file}`,
+    show: 'Show file'
+  },
+  reset: {
+    title: 'Reset look',
+    note: name => `Return ${name} to the picture, colours and opacities it started with, in light and dark. The other looks are untouched.`,
+    open: 'Reset…',
+    ask: name => `Reset ${name}?`,
+    body: name => `${name} goes back to the picture, colours and opacities it started with, in light and dark mode. Your changes to it are lost, in its theme file too.`,
+    bodyUploaded: name => `${name} goes back to the picture, colours and opacities it started with, in light and dark mode. Your changes to it are lost, in its theme file too. Your uploaded picture is moved to the trash.`,
+    confirm: 'Reset look'
+  },
+  opacity: { title: 'Opacity', scrim: 'Picture wash', card: 'Sessions panel and cards', bubble: 'Your messages', page: 'Pages', rail: 'Menu rail' },
+  // Each colour's name, and in its tooltip what it paints. The labels name what a
+  // colour paints because its key, which is stored, was named for an older layout.
+  colour: {
+    title: 'Colours',
+    surfaces: 'Surfaces',
+    text: 'Text & accent',
+    shades: 'Text shades',
+    shadesNote: 'Four steps below Text, from secondary down to the faintest. Hover a swatch to see what it paints.',
+    ground: { name: 'Ground', paints: 'The base of panes, the menu rail and status bar, and the reply panels.' },
+    deeper: { name: 'Shade', paints: 'The deepest colour. The picture is washed toward it, and menus, code blocks and text on accent buttons use it.' },
+    cardTint: { name: 'Card', paints: 'The sessions panel and cards.' },
+    bubbleTint: { name: 'Your messages', paints: 'The bubbles behind what you send.' },
+    edge: { name: 'Edges', paints: 'Borders, dividers and selected text.' },
+    accent: { name: 'Accent', paints: 'Buttons, switches, sliders and highlights.' },
+    ink: { name: 'Text', paints: 'Body text and headings.' },
+    ink2: { name: 'Secondary text', paints: 'Descriptions, sidebar rows and other second-rank text.' },
+    ink3: { name: 'Meta text', paints: 'Timestamps, list bullets, menu headings and shortcuts.' },
+    quiet: { name: 'Labels', paints: 'Small labels and muted text.' },
+    ink4: { name: 'Faintest text', paints: 'Placeholders and disabled text.' },
+    link: { name: 'Links', paints: 'Links in replies.' },
+    code: { name: 'Inline code', paints: 'Code inside a sentence.' },
+    quote: { name: 'Quotes', paints: 'Block quotes in replies.' }
+  },
+  // What each level does is said in the row's own note, so the choice does not
+  // need a manual.
+  focus: {
+    title: 'Reading focus',
+    off: { name: 'Off', note: 'The picture stays as sharp and bright in a conversation as everywhere else.' },
+    soft: { name: 'Soft', note: 'In a conversation, the picture softens a little so text reads over it.' },
+    medium: { name: 'Medium', note: 'In a conversation, the picture is blurred and quieter, toned toward the page (darker in dark mode, paler in light).' },
+    strong: { name: 'Strong', note: 'In a conversation, the picture is heavily blurred and mostly covered behind the text; the sides keep a little more.' },
+    solid: { name: 'Solid', note: 'Close to a solid page, with only a trace of the picture, and every reply on a fully opaque panel. Choosing it turns Reply panels on.' }
+  },
+  panel: {
+    title: 'Reply panels',
+    note: 'Give every reply a solid panel of its own, so the text never sits directly on the picture. Off leaves the prose bare.',
+    tune: 'Tune panel',
+    solid: { name: 'Solidity', note: 'The floor: a panel is never thinner than this.' },
+    max: { name: 'Maximum opacity', note: 'The ceiling, used only over a bright backdrop.' },
+    tone: { name: 'Panel tone', note: 'How far the panel steps away from the backdrop.' },
+    edge: { name: 'Edge definition', note: 'How visible the edge is against the picture.' },
+    pad: { name: 'Inner padding', note: 'Room between the text and the edge.' },
+    matches: 'matches',
+    held: 'Held at 100% while Reading focus is Solid.',
+    reset: 'Reset panel'
+  }
+}
+// Text for anything drawn: it follows a language switch. ctx.i18n.t reads once, so
+// it is only for what is handed to Hermes in words (publishText in §8).
+const useText = () => usePluginI18n('hermes-atrium')
 
 // Stored key strings are permanent: users have data under them. Each look has
 // its own record, so every look keeps an independent picture and palette.
@@ -177,42 +312,24 @@ const SKIN_DEFAULTS = {
   code: '#d3869b',
   quote: '#8ec07c'
 }
-// [key, label, min, max, step, readout]. The readout is what Settings prints
-// beside the slider; setSkin only reads the range.
+// [key, min, max, step, readout]. The readout is what Settings prints beside the
+// slider; setSkin only reads the range. The labels are in EN.opacity.
 const pct = v => `${Math.round(v * 100)}%`
 const SKIN_SLIDERS = [
-  ['scrim', 'Picture wash', 0, 0.9, 0.01, pct],
-  ['card', 'Sessions panel and cards', 0.4, 1, 0.01, pct],
-  ['bubble', 'Your messages', 0.4, 1, 0.01, pct],
+  ['scrim', 0, 0.9, 0.01, pct],
+  ['card', 0.4, 1, 0.01, pct],
+  ['bubble', 0.4, 1, 0.01, pct],
   // The floor is 0.5 rather than 0: a page carries dense small type with no
   // reply panel solving a tone for it, so a clear page would put labels
   // straight back on the picture, which is the bug this surface exists to fix.
   // 1 is a solid sheet for anyone who wants the pages opaque.
-  ['page', 'Pages', 0.5, 1, 0.01, pct],
+  ['page', 0.5, 1, 0.01, pct],
   // Zero is allowed: over a dark painting the rail can be clear glass, and the
   // ink is the user's to judge.
-  ['rail', 'Menu rail', 0, 1, 0.01, pct]
+  ['rail', 0, 1, 0.01, pct]
 ]
-// [key, label, what it paints]. The third entry is the swatch's tooltip in
-// Settings. The keys are stored and never change; the labels name what each
-// colour paints, because `ground` and `deeper` were named for an older layout's
-// chat and sidebar and no longer said where they show.
-const SKIN_COLORS = [
-  ['ground', 'Ground', 'The base of panes, the menu rail and status bar, and the reply panels.'],
-  ['deeper', 'Shade', 'The deepest colour. The picture is washed toward it, and menus, code blocks and text on accent buttons use it.'],
-  ['cardTint', 'Card', 'The sessions panel and cards.'],
-  ['bubbleTint', 'Your messages', 'The bubbles behind what you send.'],
-  ['edge', 'Edges', 'Borders, dividers and selected text.'],
-  ['accent', 'Accent', 'Buttons, switches, sliders and highlights.'],
-  ['ink', 'Text', 'Body text and headings.'],
-  ['ink2', 'Secondary text', 'Descriptions, sidebar rows and other second-rank text.'],
-  ['ink3', 'Meta text', 'Timestamps, list bullets, menu headings and shortcuts.'],
-  ['quiet', 'Labels', 'Small labels and muted text.'],
-  ['ink4', 'Faintest text', 'Placeholders and disabled text.'],
-  ['link', 'Links', 'Links in replies.'],
-  ['code', 'Inline code', 'Code inside a sentence.'],
-  ['quote', 'Quotes', 'Block quotes in replies.']
-]
+// The keys are stored and never change. Their names in Settings are in EN.colour.
+const SKIN_COLORS = ['ground', 'deeper', 'cardTint', 'bubbleTint', 'edge', 'accent', 'ink', 'ink2', 'ink3', 'quiet', 'ink4', 'link', 'code', 'quote']
 let SKIN = { ...SKIN_DEFAULTS }
 
 // ── Light and dark ──────────────────────────────────────────────────────────
@@ -220,7 +337,7 @@ let SKIN = { ...SKIN_DEFAULTS }
 // record are the dark set, which is what every earlier build wrote, and `light`
 // holds the light one. The picture, its fit and position are shared. Which set is
 // on screen follows the app's own Light, Dark or System setting.
-const MODE_KEYS = ['scrim', 'card', 'bubble', 'page', 'rail', ...SKIN_COLORS.map(c => c[0])]
+const MODE_KEYS = ['scrim', 'card', 'bubble', 'page', 'rail', ...SKIN_COLORS]
 const modeValues = source => Object.fromEntries(MODE_KEYS
   .filter(key => source?.[key] !== undefined && source[key] !== null && source[key] !== '')
   .map(key => [key, source[key]]))
@@ -276,7 +393,6 @@ const READING_FOCUS = {
   solid: { blur: 36, saturate: 0.35, brightness: 0.64, scrim: 0.6, band: 0.6, solid: true }
 }
 const READING_FOCUS_LEVELS = ['off', 'soft', 'medium', 'strong', 'solid']
-const READING_FOCUS_LABELS = { off: 'Off', soft: 'Soft', medium: 'Medium', strong: 'Strong', solid: 'Solid' }
 const READING_FOCUS_DEFAULT = 'medium'
 // The module-level copy every pure helper reads, kept in step with the setting
 // in §8 the same way `panel` is.
@@ -292,8 +408,10 @@ const focusLevel = () => READING_FOCUS[readingFocus] || READING_FOCUS[READING_FO
 // its picture and palette without a migration.
 const LOOK_IDS = ['gruvbox', 'custom', 'custom2', 'custom3']
 const CUSTOM_LOOKS = LOOK_IDS.filter(id => id !== 'gruvbox')
-const LOOK_LABELS = { gruvbox: 'Gruvbox', custom: 'Custom 1', custom2: 'Custom 2', custom3: 'Custom 3' }
+const LOOK_LABELS = { gruvbox: 'Gruvbox', ...EN.look }
+// In English, for the console and the sheet. On screen a look is named by lookName.
 const lookLabel = id => LOOK_LABELS[id] || LOOK_LABELS.custom
+const lookName = (t, id) => (id === 'gruvbox' ? LOOK_LABELS.gruvbox : t(`look.${id}`))
 const isCustomLook = id => id !== 'gruvbox'
 
 // ── What a Custom slot is born as ───────────────────────────────────────────
@@ -575,8 +693,8 @@ const skinValues = (record, mode) => {
       // A rail still at the first build's default was never chosen: every
       // record saved since then holds it. It follows the current default.
       if (key === 'rail' && n === RETIRED_RAIL[light ? 'light' : 'dark']) continue
-      if (Number.isFinite(n)) out[key] = Math.min(slider[3], Math.max(slider[2], n))
-    } else if (SKIN_COLORS.some(c => c[0] === key)) {
+      if (Number.isFinite(n)) out[key] = Math.min(slider[2], Math.max(slider[1], n))
+    } else if (SKIN_COLORS.includes(key)) {
       if (typeof v === 'string' && SKIN_HEX.test(v.trim())) out[key] = v.trim()
     } else if (key === 'fit') {
       if (v === 'contain' || v === 'cover') out[key] = v
@@ -2781,13 +2899,16 @@ const THEME_NAME = 'hermes-atrium'
 // one and be missing from the other. Only Gruvbox needs a drawn preview: every
 // Custom tile shows its own picture, and falls back to an empty material.
 //
-// The label names what a slot is, and the description says which designed look
-// it starts as, because "Your own picture and colours" told a new user nothing
+// The tile's label names what a slot is, and its description says which designed
+// look it starts as, because "Your own picture and colours" told a new user nothing
 // about the three looks waiting there. A slot you have changed still carries its
 // preset's name: it is the slot's identity, not a claim about its contents.
-const APPEARANCE_LOOKS = LOOK_IDS.map(id => id === 'gruvbox'
-  ? { id, label: lookLabel(id), description: 'The shipped painting & palette', preview: 'linear-gradient(165deg, #767b52 35%, #aa9a6d 36%, #aa9a6d 56%, #4d593c 57%, #353a2e)' }
-  : { id, label: lookLabel(id), description: LOOK_PRESETS[id]?.name || 'Your own picture & colours', preview: 'var(--ui-widget-surface-background)' })
+const APPEARANCE_LOOKS = LOOK_IDS.map(id => ({
+  id,
+  preview: id === 'gruvbox'
+    ? 'linear-gradient(165deg, #767b52 35%, #aa9a6d 36%, #aa9a6d 56%, #4d593c 57%, #353a2e)'
+    : 'var(--ui-widget-surface-background)'
+}))
 // What a look's tile paints: its picture, resolved through the assets marker, or
 // the look's own fallback. Takes the picture rather than a look id, because the
 // records live inside register() and this is a module-level helper.
@@ -2866,6 +2987,7 @@ const ensureSnippetStyle = () => {
 }
 
 function SnippetCard({ attrs, onCopy }) {
+  const t = useText()
   const title = attrs.title || ''
   const value = attrs.value || ''
   const note = attrs.note || ''
@@ -2886,10 +3008,10 @@ function SnippetCard({ attrs, onCopy }) {
             className: 'atr-snip-acts',
             children: [
               jsx('button', {
-                'aria-label': 'Copy',
+                'aria-label': t('copy'),
                 className: 'atr-snip-act',
                 onClick: event => onCopy(body, event.currentTarget),
-                title: 'Copy',
+                title: t('copy'),
                 type: 'button',
                 children: [
                   jsx('span', { className: 'atr-snip-idle', children: jsx(Codicon, { name: 'copy', size: '0.85rem' }) }),
@@ -2929,18 +3051,19 @@ function ShellMark(props) {
 // than a word.
 
 function PhaseChip({ appearance, onSelect, ...report }) {
+  const t = useText()
   const selected = useValue(appearance)
   // The classic layout takes the title bar away while Settings is open, which is
   // where themes and the layout are picked, so the chip reports as well.
   useHostReport(report)
-  const choices = [...LOOK_IDS.map(id => [id, lookLabel(id)]), ['hermes', 'Hermes appearance']]
+  const choices = [...LOOK_IDS, 'hermes'].map(id => [id, lookName(t, id)])
   return jsxs(Select, { value: selected, onValueChange: onSelect, children: [
     // 18px inside the status bar's 20px row (`h-5`). The control's default
     // `h-7` stood 4px proud of the bar at top and bottom. Sized inline rather
     // than by class: a plugin only gets the utilities the app's own sheet
     // already compiled, and the app ships no 18px height class.
     jsx(SelectTrigger, {
-      'aria-label': 'Hermes Atrium appearance',
+      'aria-label': t('chip'),
       className: 'w-auto text-xs',
       // Type matches the bar's own items (0.6875rem, regular, tertiary ink)
       // rather than the control's heavier default, so it reads as one of them.
@@ -3033,6 +3156,8 @@ export default {
       root.style.removeProperty('--atr-sun')
       for (const name of ['data-atr-motion', 'data-atr-chat', 'data-atr-scrolling']) root.removeAttribute(name)
     })
+
+    ctx.i18n.register({ en: EN })
 
     const stored = key => ctx.storage.get(key, undefined)
 
@@ -3209,7 +3334,7 @@ export default {
       if (document.hidden) return
       const key = [away, chromeOn.get(), backdropOn.get(), look.get(), replyPictureVersion, pictureRevision, panelsOn,
         JSON.stringify(panelSettings.get()), readingFocus, document.documentElement.dataset?.atrChat || '', focusPicture.url.length,
-        ...SKIN_SLIDERS.map(([k]) => SKIN[k]), ...SKIN_COLORS.map(([k]) => SKIN[k]), SKIN.fit, SKIN.posX, SKIN.posY,
+        ...SKIN_SLIDERS.map(([k]) => SKIN[k]), ...SKIN_COLORS.map(k => SKIN[k]), SKIN.fit, SKIN.posX, SKIN.posY,
         document.documentElement.className, window.innerWidth, window.innerHeight].join(':')
       if (key === replyRefreshKey) return
       replyRefreshKey = key
@@ -3293,16 +3418,17 @@ export default {
     function registerLive() {
       const record = skinOf(look.get())
       const light = skinValues(record, 'light'), dark = skinValues(record, 'dark')
-      const key = [light, dark].map(set => SKIN_COLORS.map(([k]) => set[k]).join()).join('|')
+      const key = [light, dark].map(set => SKIN_COLORS.map(k => set[k]).join()).join('|')
       if (liveFor === key) return
       recoloured = liveFor !== null
       liveFor = key
-      ctx.register({ id: 'hermes-atrium.theme', area: THEMES_AREA, order: 38, data: {
-        name: THEME_NAME, label: 'Hermes Atrium',
-        description: 'Choose Gruvbox or a Custom look on the Hermes Atrium settings page. Press Ctrl+K (⌘K on a Mac) and choose Open Atrium settings.',
-        colors: skinGrounds(light), darkColors: skinGrounds(dark)
-      } })
+      publishTheme(light, dark)
     }
+    const publishTheme = (light, dark) => ctx.register({ id: 'hermes-atrium.theme', area: THEMES_AREA, order: 38, data: {
+      name: THEME_NAME, label: 'Hermes Atrium',
+      description: ctx.i18n.t('theme'),
+      colors: skinGrounds(light), darkColors: skinGrounds(dark)
+    } })
     let liveFor = null
     const publishLook = () => { registerLive(); repaint(); askForTheme() }
 
@@ -3338,20 +3464,6 @@ export default {
       area: STATUSBAR_AREAS.right,
       order: 96,
       render: () => jsx(PhaseChip, { appearance, onSelect: selectAppearance, onTheme: reportTheme, onShell: reportShell })
-    })
-
-    // ── a command palette entry, straight to the settings page ──
-    // Hermes's plugin guide asks for no left menu row for settings, so the
-    // palette is the short way in.
-    ctx.register({
-      id: 'open-settings',
-      area: PALETTE_AREA,
-      data: {
-        id: 'hermes-atrium.open-settings',
-        label: 'Open Atrium settings',
-        keywords: ['atrium', 'theme', 'look', 'background', 'picture', 'wallpaper', 'appearance'],
-        run: () => host.navigate(pluginSettingsHref('hermes-atrium'))
-      }
     })
 
     // A titled group of rows on a settings page (the pages are at the end of §8).
@@ -3672,8 +3784,8 @@ export default {
     // look land in the order they were asked for. A picture can change while its
     // job waits, and Atrium can stop.
     const uploadFiles = which => [`${which}.txt`, `${which}-b.txt`]
-    const uploadNotes = atom({})   // look id -> what its picture settings say
-    const noteUpload = (which, text) => uploadNotes.set({ ...uploadNotes.get(), [which]: text })
+    const uploadNotes = atom({})   // look id -> the message its picture settings show
+    const noteUpload = (which, key) => uploadNotes.set({ ...uploadNotes.get(), [which]: key })
     let uploadJobs = Promise.resolve()
     const uploadJob = job => {
       uploadJobs = uploadJobs.then(() => (atrDisposed ? null : job())).catch(error => console.warn('[hermes-atrium] uploaded picture:', String(error)))
@@ -3709,7 +3821,7 @@ export default {
         console.warn(`[hermes-atrium] ${lookLabel(which)}'s picture could not be saved in the data folder:`, read.ok ? 'it did not read back the same' : read.message)
         // One from an older Atrium is still in the app's store, so nothing is lost
         // and the next start tries again.
-        if (before !== image) noteUpload(which, 'This picture could not be saved. It shows until Hermes closes, and then the look has its previous picture again. Choose it once more to try again, or type the path of the file instead.')
+        if (before !== image) noteUpload(which, 'picture.notSaved')
         await trashUpload(which, file)
       })
     }
@@ -3722,7 +3834,7 @@ export default {
         // The file is there. Falling back to the preset would make the next moved
         // slider store that as the choice, and throw the file away.
         console.warn(`[hermes-atrium] ${lookLabel(which)}'s picture could not be read from the data folder:`, read.message || 'the file holds no picture')
-        return noteUpload(which, 'Your uploaded picture could not be read. Atrium tries again the next time Hermes starts.')
+        return noteUpload(which, 'picture.notRead')
       }
       if (found) SENT_UPLOAD[which] = read.text
       holdSkin(which, { ...LOOK_SKINS[which], image: found ? read.text : presetSkin(which).image })
@@ -4237,13 +4349,14 @@ export default {
     // backdrop or the edge disappearing. `tone`/`edge` are what make the panel a
     // card; they are exposed because a Custom picture can need a nudge.
     const PANEL_SLIDERS = [
-      ['solid', 'Solidity', 0, 1, 0.01, pct, 'The floor: a panel is never thinner than this.'],
-      ['max', 'Maximum opacity', 0, 1, 0.01, pct, 'The ceiling, used only over a bright backdrop.'],
-      ['tone', 'Panel tone', 0, 1, 0.01, v => v === 0 ? 'matches' : pct(v), 'How far the panel steps away from the backdrop.'],
-      ['edge', 'Edge definition', 1, 3, 0.05, v => `${v.toFixed(2)}:1`, 'How visible the edge is against the picture.'],
-      ['pad', 'Inner padding', 0, 1.6, 0.05, v => `${v.toFixed(2)} rem`, 'Room between the text and the edge.']
+      ['solid', 0, 1, 0.01, pct],
+      ['max', 0, 1, 0.01, pct],
+      ['tone', 0, 1, 0.01, (v, t) => v === 0 ? t('panel.matches') : pct(v)],
+      ['edge', 1, 3, 0.05, v => `${v.toFixed(2)}:1`],
+      ['pad', 0, 1.6, 0.05, v => `${v.toFixed(2)} rem`]
     ]
     const PanelTuning = () => {
+      const t = useText()
       const cfg = useValue(panelSettings)
       // Reading focus Solid holds the floor and the ceiling at 100% (syncPanel),
       // so those two dials would move without changing anything.
@@ -4256,14 +4369,15 @@ export default {
       return jsxs('div', {
         className: 'mt-1 mb-2',
         children: [
-          ...PANEL_SLIDERS.map(([key, label, min, max, step, format, note]) => {
+          ...PANEL_SLIDERS.map(([key, min, max, step, format]) => {
+            const label = t(`panel.${key}.name`)
             const off = held && (key === 'solid' || key === 'max')
-            return Row(label, Range({ label, value: off ? 1 : cfg[key], min, max, step, format, disabled: off, onChange: v => push({ ...panelSettings.get(), [key]: v }) }),
-              { note: off ? 'Held at 100% while Reading focus is Solid.' : note, disabled: off })
+            return Row(label, Range({ label, value: off ? 1 : cfg[key], min, max, step, format: v => format(v, t), disabled: off, onChange: v => push({ ...panelSettings.get(), [key]: v }) }),
+              { note: off ? t('panel.held') : t(`panel.${key}.note`), disabled: off })
           }),
           jsx('div', {
             className: 'flex justify-end pt-1',
-            children: jsx(Button, { type: 'button', size: 'sm', variant: 'outline', onClick: () => push({ ...PANEL_DEFAULTS }), children: 'Reset panel' })
+            children: jsx(Button, { type: 'button', size: 'sm', variant: 'outline', onClick: () => push({ ...PANEL_DEFAULTS }), children: t('panel.reset') })
           })
         ]
       })
@@ -4276,22 +4390,22 @@ export default {
     const resetAsk = atom({ which: look.get(), open: false })
     const closeReset = () => resetAsk.set({ ...resetAsk.get(), open: false })
     const ResetDialog = () => {
+      const t = useText()
       const { which, open } = useValue(resetAsk)
       useValue(skin)
       // Leaving the page with the dialog up must not bring it back next time.
       useEffect(() => closeReset, [])
       return jsx(ConfirmDialog, {
         open, destructive: true, dismissOnConfirm: true,
-        title: `Reset ${lookLabel(which)}?`,
-        description: `${lookLabel(which)} goes back to the picture, colours and opacities it started with, in light and dark mode. Your changes to it are lost, in its theme file too.`
-          + (isUpload(skinOf(which).image) ? ' Your uploaded picture is moved to the trash.' : ''),
-        confirmLabel: 'Reset look',
+        title: t('reset.ask', lookName(t, which)),
+        description: t(isUpload(skinOf(which).image) ? 'reset.bodyUploaded' : 'reset.body', lookName(t, which)),
+        confirmLabel: t('reset.confirm'),
         onClose: closeReset,
         onConfirm: () => { pictureRefusal.set(''); resetSkin(which) }
       })
     }
 
-    // What the path box says when it refuses a value. Kept in an atom so the
+    // The message the path box shows when it refuses a value. Kept in an atom so the
     // message survives the re-render the refusal itself does not cause.
     const pictureRefusal = atom('')
     // The box commits on Enter or when focus leaves it, never per keystroke: a
@@ -4302,21 +4416,23 @@ export default {
       const t = String(raw || '').trim()
       if (!t || t === UPLOADED || t === urlToPath(skin.get().image)) { pictureRefusal.set(''); return }
       if (remotePicture(t)) {
-        pictureRefusal.set('Web addresses are not used: Hermes Atrium makes no network requests. Use a picture on this computer.')
+        pictureRefusal.set('picture.webAddress')
         return
       }
       pictureRefusal.set('')
       pushSkin({ image: /^assets[\\/]/i.test(t) ? t : pathToUrl(t) })
     }
 
-    const SkinSlider = (cfg, key, opts) => {
-      const [, label, min, max, step, format] = SKIN_SLIDERS.find(s => s[0] === key)
+    const SkinSlider = (t, cfg, key, opts) => {
+      const [, min, max, step, format] = SKIN_SLIDERS.find(s => s[0] === key)
+      const label = t(`opacity.${key}`)
       return Row(label, Range({ label, value: cfg[key], min, max, step, format, onChange: v => pushSkin({ [key]: v }) }), opts)
     }
 
     // The picture: where it comes from, how it sits in the window, and how much
     // it is held back. Softening it in a conversation is Reading focus's job.
     const SkinPicture = () => {
+      const t = useText()
       const cfg = skinValues(useValue(skin), useValue(uiMode))
       const lookNow = useValue(look)
       const refusal = useValue(pictureRefusal)
@@ -4326,14 +4442,14 @@ export default {
       const fileInput = useRef(null)
       const uploaded = isUpload(cfg.image)
       const shown = uploaded ? '' : urlToPath(cfg.image)
-      const position = (key, label, start) => Row(label, Range({ label, value: skinNumber(cfg[key], start), min: 0, max: 100, step: 1, format: v => `${v}%`, onChange: v => pushSkin({ [key]: v }) }))
+      const position = (key, start, label = t(`picture.${key}`)) => Row(label, Range({ label, value: skinNumber(cfg[key], start), min: 0, max: 100, step: 1, format: v => `${v}%`, onChange: v => pushSkin({ [key]: v }) }))
       return jsxs('div', { children: [
         jsx(ListRow, {
           wide: true,
-          title: 'Image',
-          description: 'A picture on this computer. Choose one, or type its path and press Enter.',
+          title: t('picture.image'),
+          description: t('picture.imageNote'),
           action: jsxs(Fragment, { children: [
-            jsx(Button, { type: 'button', size: 'sm', variant: 'outline', onClick: () => fileInput.current?.click(), children: 'Choose image…' }),
+            jsx(Button, { type: 'button', size: 'sm', variant: 'outline', onClick: () => fileInput.current?.click(), children: t('picture.choose') }),
             jsx('input', {
               ref: fileInput, type: 'file', accept: 'image/*', style: { display: 'none' },
               onChange: event => {
@@ -4351,79 +4467,72 @@ export default {
             jsx(Input, {
               type: 'text',
               defaultValue: shown,
-              placeholder: uploaded ? '(uploaded image)' : 'path to a picture on this computer',
-              'aria-label': 'Picture path',
+              placeholder: t(uploaded ? 'picture.pathUploaded' : 'picture.pathEmpty'),
+              'aria-label': t('picture.path'),
               onKeyDown: event => { if (event.key === 'Enter') commitPicturePath(event.currentTarget.value) },
               onBlur: event => commitPicturePath(event.currentTarget.value)
             }, `${lookNow}|${shown}`),
-            ...[refusal, uploadNote].filter(Boolean).map(text => jsx('p', { role: 'alert', className: 'mt-1 text-[0.75rem]', style: { color: destructiveFor() }, children: text }, text))
+            ...[refusal, uploadNote].filter(Boolean).map(key => jsx('p', { role: 'alert', className: 'mt-1 text-[0.75rem]', style: { color: destructiveFor() }, children: t(key) }, key))
           ] })
         }),
-        Row('Fit', Choice('Fit', { value: cfg.fit === 'contain' ? 'contain' : 'cover', options: [{ id: 'cover', label: 'Cover' }, { id: 'contain', label: 'Contain' }], onChange: fit => pushSkin({ fit }) }),
-          { note: 'Cover fills the window; Contain shows the whole picture.' }),
-        position('posX', 'Horizontal position', 46),
-        position('posY', 'Vertical position', 45),
-        SkinSlider(cfg, 'scrim', { note: (isPaleSkin() ? 'Washes the whole picture toward the look\u2019s ground. 0 leaves it as painted.' : 'Darkens the whole picture, so the panels over it stay readable.') + ' To soften it behind a conversation, use Reading focus.' })
+        Row(t('picture.fit'), Choice(t('picture.fit'), { value: cfg.fit === 'contain' ? 'contain' : 'cover', options: [{ id: 'cover', label: t('picture.cover') }, { id: 'contain', label: t('picture.contain') }], onChange: fit => pushSkin({ fit }) }),
+          { note: t('picture.fitNote') }),
+        position('posX', 46),
+        position('posY', 45),
+        SkinSlider(t, cfg, 'scrim', { note: t(isPaleSkin() ? 'picture.washLight' : 'picture.washDark') })
       ] })
     }
 
     // How much of the picture each kind of surface lets through.
     const SkinOpacity = () => {
+      const t = useText()
       const cfg = skinValues(useValue(skin), useValue(uiMode))
-      return jsxs('div', { children: ['card', 'bubble', 'page', 'rail'].map(key => SkinSlider(cfg, key)) })
+      return jsxs('div', { children: ['card', 'bubble', 'page', 'rail'].map(key => SkinSlider(t, cfg, key)) })
     }
 
     // The palette, as a grid of swatches in groups rather than one long list.
-    // The keys, labels and notes are SKIN_COLORS'; this only arranges them.
+    // The names and notes are in EN.colour; this only arranges them.
     // The four text shades sit in a fold of their own: they are steps of one
     // ladder below Text, tuned once if at all, and side by side with the
     // surfaces they read as four more colours nobody could tell apart.
     const COLOR_GROUPS = [
-      ['Surfaces', ['ground', 'deeper', 'cardTint', 'bubbleTint', 'edge']],
-      ['Text & accent', ['ink', 'accent', 'link', 'code', 'quote']],
-      ['Text shades', ['ink2', 'ink3', 'quiet', 'ink4'], 'Four steps below Text, from secondary down to the faintest. Hover a swatch to see what it paints.']
+      ['surfaces', ['ground', 'deeper', 'cardTint', 'bubbleTint', 'edge']],
+      ['text', ['ink', 'accent', 'link', 'code', 'quote']],
+      ['shades', ['ink2', 'ink3', 'quiet', 'ink4'], 'shadesNote']
     ]
     const SkinColors = () => {
+      const t = useText()
       const cfg = skinValues(useValue(skin), useValue(uiMode))
-      const colorOf = key => SKIN_COLORS.find(c => c[0] === key) || [key, key, '']
       const grid = keys => jsx('div', {
           style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(10rem, 1fr))', gap: '0.375rem 0.75rem' },
           children: keys.map(key => jsxs('label', {
-            title: colorOf(key)[2],
+            title: t(`colour.${key}.paints`),
             className: 'flex cursor-pointer items-center gap-2 text-[length:var(--conversation-text-font-size)] text-(--ui-text-secondary)',
             children: [
               jsx('input', {
-                type: 'color', value: cfg[key], 'aria-label': colorOf(key)[1],
+                type: 'color', value: cfg[key], 'aria-label': t(`colour.${key}.name`),
                 style: { width: '2rem', height: '1.375rem', flex: 'none', padding: '0', border: '1px solid var(--atr-edge, var(--ui-stroke-tertiary, rgba(255,255,255,0.16)))', borderRadius: '0.375rem', background: 'transparent', cursor: 'pointer' },
                 onChange: event => pushSkin({ [key]: event.target.value })
               }),
-              jsx('span', { className: 'min-w-0 truncate', children: colorOf(key)[1] })
+              jsx('span', { className: 'min-w-0 truncate', children: t(`colour.${key}.name`) })
             ]
           }, key))
         })
-      return jsxs('div', { className: 'flex flex-col gap-3 pt-1 pb-2', children: COLOR_GROUPS.map(([title, keys, fold]) => fold
+      return jsxs('div', { className: 'flex flex-col gap-3 pt-1 pb-2', children: COLOR_GROUPS.map(([group, keys, fold]) => fold
         ? jsxs('details', { children: [
-            jsx('summary', { className: 'cursor-pointer pb-1 text-[0.75rem] text-(--ui-text-tertiary)', children: title }),
-            Note(fold),
+            jsx('summary', { className: 'cursor-pointer pb-1 text-[0.75rem] text-(--ui-text-tertiary)', children: t(`colour.${group}`) }),
+            Note(t(`colour.${fold}`)),
             grid(keys)
-          ]}, title)
-        : jsxs('div', { children: [Note(title), grid(keys)] }, title)) })
+          ]}, group)
+        : jsxs('div', { children: [Note(t(`colour.${group}`)), grid(keys)] }, group)) })
     }
 
-    // What each level does, said in the row's own note so the choice does not need
-    // a manual.
-    const FOCUS_NOTES = {
-      off: 'The picture stays as sharp and bright in a conversation as everywhere else.',
-      soft: 'In a conversation, the picture softens a little so text reads over it.',
-      medium: 'In a conversation, the picture is blurred and quieter, toned toward the page (darker in dark mode, paler in light).',
-      strong: 'In a conversation, the picture is heavily blurred and mostly covered behind the text; the sides keep a little more.',
-      solid: 'Close to a solid page, with only a trace of the picture, and every reply on a fully opaque panel. Choosing it turns Reply panels on.'
-    }
     const ReadingFocus = () => {
+      const t = useText()
       const value = useValue(focusSetting)
-      return Row('Reading focus', Choice('Reading focus', {
+      return Row(t('focus.title'), Choice(t('focus.title'), {
         value,
-        options: READING_FOCUS_LEVELS.map(id => ({ id, label: READING_FOCUS_LABELS[id] })),
+        options: READING_FOCUS_LEVELS.map(id => ({ id, label: t(`focus.${id}.name`) })),
         onChange: level => {
           focusSetting.set(level)
           setReadingFocus(level)
@@ -4436,19 +4545,20 @@ export default {
           persist()
           repaint()
         }
-      }), { note: FOCUS_NOTES[value] })
+      }), { note: t(`focus.${value}.note`) })
     }
     const ReplyPanels = () => {
+      const t = useText()
       const on = useValue(replyGround)
       return jsxs('div', { children: [
         jsx(ToggleRow, {
           checked: on,
-          description: 'Give every reply a solid panel of its own, so the text never sits directly on the picture. Off leaves the prose bare.',
-          label: 'Reply panels',
+          description: t('panel.note'),
+          label: t('panel.title'),
           onChange: next => { replyGround.set(next); persist(); repaint() }
         }),
         on ? jsxs('details', { className: 'mb-3', children: [
-          jsx('summary', { className: 'mb-1 cursor-pointer pt-2 text-[length:var(--conversation-text-font-size)] font-medium', children: 'Tune panel' }),
+          jsx('summary', { className: 'mb-1 cursor-pointer pt-2 text-[length:var(--conversation-text-font-size)] font-medium', children: t('panel.tune') }),
           jsx(PanelTuning, {})
         ] }) : null
       ] })
@@ -4457,16 +4567,16 @@ export default {
     // The redesign draws no settings menu, so nothing in Hermes leads to a
     // plugin's sub-pages: every page carries the way to the others. The classic
     // layout lists them itself, and Atrium is paused there.
-    const PAGES = [{ id: 'looks', label: 'Look & picture' }, { id: 'colours', label: 'Colours & opacity' }, { id: 'conversation', label: 'Conversation' }]
+    const PAGES = ['looks', 'colours', 'conversation']
     // Hermes draws the next page anew, and the pressed button goes with the old
     // one. The new switcher takes the focus, so the keyboard stays where it was.
     let switchedTo = ''
-    const PageSwitch = page => jsx('div', {
-      className: 'mb-4', role: 'group', 'aria-label': 'Hermes Atrium settings pages', tabIndex: -1,
+    const PageSwitch = (t, page) => jsx('div', {
+      className: 'mb-4', role: 'group', 'aria-label': t('pages.label'), tabIndex: -1,
       style: { overflowX: 'auto', outline: 'none' },
       ref: node => { if (node && switchedTo === page) { switchedTo = ''; node.focus() } },
       children: jsx(SegmentedControl, {
-        sizing: 'content', value: page, options: PAGES,
+        sizing: 'content', value: page, options: PAGES.map(id => ({ id, label: t(`pages.${id}`) })),
         onChange: id => {
           if (id === page) return
           switchedTo = id
@@ -4474,43 +4584,46 @@ export default {
         }
       })
     })
-    const PAUSED = 'Atrium is paused, because it needs the redesigned interface. Turn it on under Settings, Appearance, Redesigned interface, and your picture and settings come back as you left them. Until then a look only sets the theme colours.'
-    const PausedNote = () => jsx('p', { role: 'note', className: 'mb-4 text-sm text-foreground', children: PAUSED })
+    const PausedNote = t => jsx('p', { role: 'note', className: 'mb-4 text-sm text-foreground', children: t('note.paused') })
     // A sub-page says which look is selected before its controls. While Hermes's
     // own appearance is on it explains instead, and `hermes` is what still works.
-    const SubPage = ({ page, line, children, hermesLine = 'Hermes appearance is active, so these settings have no effect. Choose a look under Look & picture to use them.', hermes = null }) => {
+    // `line` and `hermesLine` name the messages.
+    const SubPage = ({ page, line, children, hermesLine = 'note.away', hermes = null }) => {
+      const t = useText()
       const paused = !usePortalShell()
       const away = useValue(appearance) === 'hermes'
-      const name = lookLabel(useValue(look))
-      if (paused) return PausedNote()
+      const name = lookName(t, useValue(look))
+      if (paused) return PausedNote(t)
       return jsxs('div', { children: [
-        PageSwitch(page),
-        jsx('p', { role: 'note', className: 'mb-2 text-sm text-muted-foreground', children: away ? hermesLine : line(name) }),
+        PageSwitch(t, page),
+        jsx('p', { role: 'note', className: 'mb-2 text-sm text-muted-foreground', children: away ? t(hermesLine) : t(line, name) }),
         away ? hermes : children
       ] })
     }
 
     const ColoursPage = () => {
+      const t = useText()
       const mode = useValue(uiMode)
       return jsx(SubPage, {
         page: 'colours',
-        line: name => `You are editing ${name} in ${mode} mode. Colours and opacities are set separately for light and dark.`,
+        line: mode === 'light' ? 'note.light' : 'note.dark',
         children: jsxs(Fragment, { children: [
-          section('layers', 'Opacity', [jsx(SkinOpacity, {})]),
-          section('symbol-color', 'Colours', [jsx(SkinColors, {})])
+          section('layers', t('opacity.title'), [jsx(SkinOpacity, {})]),
+          section('symbol-color', t('colour.title'), [jsx(SkinColors, {})])
         ] })
       })
     }
     // These two are not kept per look, and reply panels work without one.
     const ConversationPage = () => jsx(SubPage, {
       page: 'conversation',
-      line: name => `The selected look is ${name}. These settings apply to every look.`,
-      hermesLine: 'Hermes appearance is active, so Reading focus has no effect. Choose a look under Look & picture to use it. Reply panels work here too.',
+      line: 'note.shared',
+      hermesLine: 'note.awayConversation',
       hermes: jsx(ReplyPanels, {}),
       children: jsxs(Fragment, { children: [jsx(ReadingFocus, {}), jsx(ReplyPanels, {})] })
     })
 
     const LooksPage = () => {
+      const t = useText()
       const paused = !usePortalShell()
       useValue(appearanceAssets)
       const activeSkin = useValue(skin)
@@ -4527,11 +4640,12 @@ export default {
       const ownPicture = isUpload(activeSkin.image)
       const presetPicture = /^assets[\\/]([^\\/]+)$/i.exec(String(activeSkin.image || ''))
       const pictureNote = ownPicture
-        ? 'your own picture'
+        ? t('header.ownPicture')
         : presetPicture ? presetPicture[1] : `${PAINTING_FILE} · 4096 x 2428`
+      const name = lookName(t, lookNow)
       const status = away
-        ? 'Hermes appearance · Hermes Atrium appearance paused'
-        : [lookNow === 'gruvbox' ? 'Gruvbox preset' : lookLabel(lookNow), pictureNote, isChrome ? 'Hermes Atrium styling' : 'Hermes styling'].join('  ·  ')
+        ? t('header.nowAway')
+        : t('header.now', lookNow === 'gruvbox' ? t('header.gruvbox') : name, pictureNote, t(isChrome ? 'header.styled' : 'header.unstyled'))
 
       const header = jsxs('div', {
         className: 'mb-6 flex items-start gap-4 rounded-[0.9rem] p-4',
@@ -4549,83 +4663,106 @@ export default {
               jsx('div', { className: 'text-[1.05rem] font-semibold text-foreground', children: 'Hermes Atrium' }),
               jsx('p', {
                 className: 'mt-1 text-[0.8125rem] leading-5 text-(--ui-text-secondary)',
-                children: 'Customizable themes for Hermes. Choose the painting it ships with or a '
-                  + 'photo of your own: the sidebar, cards and composer turn into tinted glass, and every reply '
-                  + 'sits on a panel that keeps the text easy to read.'
+                children: t('header.about')
               }),
-              paused ? null : jsx('p', { className: 'mt-2 text-[0.75rem] text-(--ui-text-tertiary)', children: `Now: ${status}` })
+              paused ? null : jsx('p', { className: 'mt-2 text-[0.75rem] text-(--ui-text-tertiary)', children: status })
             ]
           })
         ]
       })
 
-      const gallery = section('paintcan', 'Looks', [
+      const gallery = section('paintcan', t('gallery.title'), [
         jsx('div', {
-          role: 'group', 'aria-label': 'Hermes Atrium looks',
+          role: 'group', 'aria-label': t('gallery.label'),
           style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.75rem', margin: '1rem 0' },
           children: APPEARANCE_LOOKS.map(item => jsx(Button, {
             variant: selectedLook === item.id ? 'secondary' : 'outline',
-            'aria-pressed': selectedLook === item.id, 'aria-label': item.label,
+            'aria-pressed': selectedLook === item.id, 'aria-label': lookName(t, item.id),
             style: { height: 'auto', minWidth: 0, padding: '0.5rem', display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: '0.5rem', whiteSpace: 'normal', textAlign: 'left', ...(selectedLook === item.id ? { outline: '2px solid var(--ui-accent)', outlineOffset: '2px' } : {}) },
             onClick: () => selectAppearance(item.id),
             children: [
               jsx('span', { 'aria-hidden': true, style: { display: 'block', height: '4rem', borderRadius: 'var(--atr-r-control, 8px)', cornerShape: 'var(--atr-corner, round)', background: lookPreview(skinOf(item.id).image, item.preview) } }),
-              jsxs('span', { style: { display: 'flex', justifyContent: 'space-between' }, children: [item.label, selectedLook === item.id ? jsx(Codicon, { name: 'check', size: '1rem' }) : null] }),
-              jsx('span', { className: 'text-xs text-muted-foreground', children: item.description })
+              jsxs('span', { style: { display: 'flex', justifyContent: 'space-between' }, children: [lookName(t, item.id), selectedLook === item.id ? jsx(Codicon, { name: 'check', size: '1rem' }) : null] }),
+              jsx('span', { className: 'text-xs text-muted-foreground', children: item.id === 'gruvbox' ? t('gallery.gruvbox') : LOOK_PRESETS[item.id].name })
             ]
           }, item.id))
         }),
-        !paused && away ? jsx('p', { className: 'text-sm text-muted-foreground', children: 'Hermes appearance is active. Choose a look above to resume Hermes Atrium styling.' }) : null
+        !paused && away ? jsx('p', { className: 'text-sm text-muted-foreground', children: t('gallery.away') }) : null
       ])
-      if (paused) return jsxs('div', { children: [header, PausedNote(), gallery] })
+      if (paused) return jsxs('div', { children: [header, PausedNote(t), gallery] })
 
       // What the look shows, then how it is drawn, then the look as a whole. Under
       // Hermes's own appearance only the animations still do something.
       return jsxs('div', { children: [
-        PageSwitch('looks'),
+        PageSwitch(t, 'looks'),
         header,
         gallery,
-        away ? null : section('file-media', `Picture for ${lookLabel(lookNow)}`, [
+        away ? null : section('file-media', t('picture.title', name), [
           jsx(ToggleRow, {
-            checked: isBackdrop, label: 'Background', description: 'Show the painting or picture behind the app. Off keeps the colours and Hermes Atrium styling.',
+            checked: isBackdrop, label: t('picture.show'), description: t('picture.showNote'),
             onChange: on => { backdropOn.set(on); persist(); repaint() }
           }),
           jsx(SkinPicture, {})
         ]),
-        section('layout', 'Styling and motion', [
+        section('layout', t('styling.title'), [
           away ? null : jsx(ToggleRow, {
             checked: isChrome,
-            description: 'Atrium’s glass panels, cards, colours and type. Off keeps Hermes’s own look and only the picture you chose.',
-            label: 'Hermes Atrium styling',
+            description: t('styling.chromeNote'),
+            label: t('styling.chrome'),
             onChange: on => { chromeOn.set(on); persist(); repaint() }
           }),
           jsx(ToggleRow, {
             checked: isMotion,
-            description: 'Short fades and slides on menus, the history list, the composer, and message actions. Off makes every interaction instant. Also follows your system’s reduced-motion setting.',
-            label: 'App animations',
+            description: t('styling.motionNote'),
+            label: t('styling.motion'),
             onChange: on => { motion.set(on); persist(); applyMotion(on) }
           })
         ]),
-        away ? null : section('file', 'Theme file and reset', [
+        away ? null : section('file', t('file.title'), [
           // Every look has a theme file of its own.
-          Row('Theme file', jsx(Button, { type: 'button', size: 'sm', variant: 'outline', onClick: () => { openConfig(lookNow) }, children: 'Show file' }),
-            { note: `Every colour, opacity and picture setting of ${lookLabel(lookNow)} in one file you can edit: ${SKIN_STORES[lookNow].file}` }),
-          Row('Reset look', jsx(Button, { type: 'button', size: 'sm', variant: 'outline', onClick: () => resetAsk.set({ which: lookNow, open: true }), children: 'Reset…' }),
-            { note: `Return ${lookLabel(lookNow)} to the picture, colours and opacities it started with, in light and dark. The other looks are untouched.` })
+          Row(t('file.file'), jsx(Button, { type: 'button', size: 'sm', variant: 'outline', onClick: () => { openConfig(lookNow) }, children: t('file.show') }),
+            { note: t('file.fileNote', name, SKIN_STORES[lookNow].file) }),
+          Row(t('reset.title'), jsx(Button, { type: 'button', size: 'sm', variant: 'outline', onClick: () => resetAsk.set({ which: lookNow, open: true }), children: t('reset.open') }),
+            { note: t('reset.note', name) })
         ]),
         jsx(ResetDialog, {})
       ] })
     }
 
-    ctx.registerSettingsPage({
-      id: 'hermes-atrium',
-      title: 'Hermes Atrium',
-      icon: 'atrium',
-      render: LooksPage,
-      children: [
-        { id: 'colours', title: 'Colours & opacity', render: ColoursPage },
-        { id: 'conversation', title: 'Conversation', render: ConversationPage }
-      ]
+    // ── what Hermes is handed in words ───────────────────────────────────────
+    // The command palette entry and the page titles are read once, so they are
+    // registered again when the language changes. Hermes puts each in the place of
+    // the one with the same id. Hermes's plugin guide asks for no left menu row for
+    // settings, so the palette is the short way in.
+    const publishText = () => {
+      ctx.register({
+        id: 'open-settings',
+        area: PALETTE_AREA,
+        data: {
+          id: 'hermes-atrium.open-settings',
+          label: ctx.i18n.t('palette.open'),
+          keywords: ['atrium', ...ctx.i18n.t('palette.keywords').split(' ')],
+          run: () => host.navigate(pluginSettingsHref('hermes-atrium'))
+        }
+      })
+      ctx.registerSettingsPage({
+        id: 'hermes-atrium',
+        title: 'Hermes Atrium',
+        icon: 'atrium',
+        render: LooksPage,
+        children: [
+          { id: 'colours', title: ctx.i18n.t('pages.colours'), render: ColoursPage },
+          { id: 'conversation', title: ctx.i18n.t('pages.conversation'), render: ConversationPage }
+        ]
+      })
+    }
+    publishText()
+    ctx.i18n.onLocaleChange(() => {
+      publishText()
+      // The theme goes with its description. Not through registerLive: that counts as
+      // new colours, and asking for the theme again drops an accent set in chat.
+      const record = skinOf(look.get())
+      publishTheme(skinValues(record, 'light'), skinValues(record, 'dark'))
     })
   }
 }
