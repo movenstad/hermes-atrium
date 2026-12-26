@@ -69,6 +69,11 @@ nothing, a pick pauses Atrium, and an accent set in chat stays until a look or a
 colour changes. It also reads the source for code that searches or observes
 the app's page.
 
+Every state that words something differently is read twice, once in English and
+once in a made-up language with each message in marks, so text left in the code
+stands out. The English text lands in `.work/text.json`: compare it before and
+after a change that should not alter any wording.
+
 The stubs matter. The SDK ones must return real DOM nodes: a stub returning
 `null` or a plain object renders an empty tree, and every control assertion then
 fails for the wrong reason. The bridge must carry the full shape
