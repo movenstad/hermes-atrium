@@ -1,11 +1,9 @@
 name: hermes-atrium
 manifest_version: 2
-version: "1.0.0"
-description: "Customizable themes for Hermes: a painting or your own picture behind the app, tinted glass surfaces, and a panel behind every reply"
+version: "2.0.0"
+description: "Four themes for Hermes with a painting behind the app, in light and dark, or your own picture"
 license: "MIT"
 requires_hermes: ">=1.0.0"
 tags:
   - desktop
   - themes
-  - glass
-  - customizable
