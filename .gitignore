@@ -27,3 +27,6 @@ tests/package-lock.json
 *.pem
 *.key
 .claude/
+
+# Temporary development folders
+scratch/
