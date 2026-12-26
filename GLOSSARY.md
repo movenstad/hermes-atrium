@@ -1,0 +1,33 @@
+# Glossary
+
+Words this project uses with one meaning. Code, tests, docs and issues use them this way.
+
+**Look**: one of Atrium's four themes, with its colours for light and dark and its painting. An
+entry in `LOOKS`. To Hermes it is an ordinary theme.
+_Avoid_: preset, skin.
+
+**Painting**: the picture a look ships with, in `desktop/assets/`.
+
+**Picture**: what a look shows behind the window. The painting, or a file the user chose.
+_Avoid_: background (Hermes uses it for a colour), wallpaper.
+
+**Artwork layer**: the layer Hermes draws behind its own panels. A look fills it with the picture.
+
+**Veil**: how much of the look's own colour covers the picture where there is text, in percent.
+Only in the code. The user sees it as picture visibility.
+
+**Picture visibility**: the setting that picks the veil. Low is 94, Medium is 88, High is 77.
+_Avoid_: painting strength, opacity.
+
+**Scrim**: a tint of the sidebar colour over the whole picture, in percent. Set per look and mode,
+and not a setting.
+
+**Choice**: a setting with a few fixed steps. An entry in `CHOICES`.
+
+**Saved record**: the settings of one look, under its theme name in `looks` in the plugin's storage.
+
+**Accent**: the colour of buttons, links and highlights. The look's own, or one from the settings
+page.
+
+**Chat accent**: an accent the user asked Hermes for in chat. Hermes saves it as a copy of the
+theme, named `<theme>-accent-<hex>`. The settings page moves it into the saved record.
