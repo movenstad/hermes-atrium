@@ -666,29 +666,39 @@ const skinImage = () => assetImage(SKIN.image) || PAINTING_URL
 // one stray `;` or `}` would break every rule after it. Colours must be hex and
 // numbers are clamped to what the sliders allow; anything else keeps its default.
 const SKIN_HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i
+// Windows hands us `C:\Users\...`; a file URL needs `file:///C:/Users/...`.
+const fileUrl = p => {
+  let s = String(p || '').replace(/\\/g, '/')
+  if (!s) return s
+  if (!s.startsWith('/')) s = '/' + s
+  return 'file://' + encodeURI(s)
+}
 // The one place that says what a look's picture may be: `uploaded`, a shipped
 // `assets/<file>`, a full path on this computer, a file: URL without a host, or
 // base64 data. The app fetches what a look paints, and the plugin promises it
 // makes no network requests. Two slashes in front, whichever way they lean, name a
 // share on the network, so a path is checked again as the URL parser and the
-// system will read it: `/a/..//host` and `file:///%2Fhost` are shares too.
-const DATA_URL = /^data:[\w.+/-]*(?:;[\w.+=-]+)*;base64,/
+// system will read it: `/a/..//host` and `file:///%2Fhost` are shares too. No real
+// path needs an encoded slash, so none is taken.
 let checkedData = ''   // the last good upload, so a slider drag does not read megabytes again
-const localPicture = v => {
+const isLocalPicture = v => {
   if (typeof v !== 'string') return false
   if (v === checkedData && v) return true
   if (v.startsWith('data:')) {
-    const head = DATA_URL.exec(v)
-    if (!head || /[^a-z0-9+/=]/i.test(v.slice(head[0].length))) return false
+    const comma = v.indexOf(','), head = v.slice(0, Math.max(0, comma))
+    if (!head.endsWith(';base64') || /[^\w.+/;=%:-]/.test(head) || /[^a-z0-9+/=]/i.test(v.slice(comma + 1))) return false
     checkedData = v
     return true
   }
   if (/[\x00-\x1f\x7f]/.test(v)) return false
   if (v === UPLOADED || /^assets[\\/][^\\/]+$/i.test(v)) return true
-  if (!/^file:/i.test(v)) return /^(?:(?:[a-z]:|~)[\\/]|\/(?![\\/]))/i.test(v)
-  if (!/^file:(?:\/\/)?\/(?!\/)[^\\]*$/i.test(v)) return false
-  // A stray % cannot be decoded, and the settings page shows the decoded path.
-  try { return !/^[\\/]{2}/.test(decodeURIComponent(new URL(v).pathname)) } catch { return false }
+  const isUrl = /^file:/i.test(v)
+  if (!(isUrl ? /^file:(?:\/\/)?\/(?!\/)[^\\]*$/i : /^(?:(?:[a-z]:|~)[\\/]|\/(?![\\/]))/i).test(v)) return false
+  try {
+    const url = isUrl ? v : fileUrl(v)
+    decodeURI(url)   // the settings page shows it decoded, and a stray % throws there
+    return !/%(?:2f|5c)/i.test(url) && !new URL(url).pathname.startsWith('//')
+  } catch { return false }
 }
 // A second guard, for the places that write a picture into CSS: nothing in the
 // value can end the string.
@@ -720,7 +730,7 @@ const skinValues = (record, mode) => {
       const n = Number(v)
       if (Number.isFinite(n)) out[key] = Math.min(100, Math.max(0, n))
     } else if (key === 'image') {
-      if (localPicture(v)) out[key] = v
+      if (isLocalPicture(v)) out[key] = v
     }
   }
   return out
@@ -3572,13 +3582,13 @@ export default {
       const picture = stored(keys.image)
       if (typeof picture === 'string' && picture.length > 32) STORED_PICTURE[which] = picture
       // A value that is refused is no choice: an upload stays, and without one the
-      // shipped painting shows, whose path replaces it in the store.
-      const named = localPicture(picture) ? picture : ''
-      if (!localPicture(out.image)) out.image = uploadOf(which) ? preset.image : SKIN_DEFAULTS.image
+      // shipped painting shows.
+      const refused = Boolean(picture) && !isLocalPicture(picture)
+      if (!isLocalPicture(out.image)) out.image = uploadOf(which) ? preset.image : SKIN_DEFAULTS.image
       // Someone who went back to an older Atrium for a while may have chosen
       // another picture there, and that one wins.
-      if (uploadOf(which) && isPresetPicture(which, named || out.image) && isPresetPicture(which, out.image)) out.image = UPLOADED
-      else if (STORED_PICTURE[which]) out.image = named || SKIN_DEFAULTS.image
+      if (uploadOf(which) && (refused || (isPresetPicture(which, picture || out.image) && isPresetPicture(which, out.image)))) out.image = UPLOADED
+      else if (STORED_PICTURE[which]) out.image = refused ? SKIN_DEFAULTS.image : picture
       // The record is healed here; the picture is not. Whether the value under
       // the picture key is this plugin's own default or a picture the user
       // chose cannot be known until the assets folder resolves, so the decision
@@ -3851,7 +3861,7 @@ export default {
       if (LOOK_SKINS[which].image !== UPLOADED) return
       const read = await ctx.files.readText('data', uploadOf(which))
       if (atrDisposed || LOOK_SKINS[which].image !== UPLOADED) return
-      const found = read.ok && isPictureData(read.text) && localPicture(read.text)
+      const found = read.ok && isPictureData(read.text) && isLocalPicture(read.text)
       if (!found && read.error !== 'not-found') {
         // The file is there. Falling back to the preset would make the next moved
         // slider store that as the choice, and throw the file away.
@@ -3889,22 +3899,15 @@ export default {
     // no file to read or write.
     const CONFIG_PATHS = {}
     let homeDir = ''
-    // Windows hands us `C:\Users\...`; a file URL needs `file:///C:/Users/...`.
-    const fileUrl = p => {
-      let s = String(p || '').replace(/\\/g, '/')
-      if (!s) return s
-      if (!s.startsWith('/')) s = '/' + s
-      return 'file://' + encodeURI(s)
-    }
     // What was typed or written in a theme file, as a look holds it, or '' when it is
     // refused. A path is checked again as a URL: ~ can lead to a share.
     const takePicture = v => {
       const t = typeof v === 'string' ? v.trim() : ''
-      if (!localPicture(t)) return ''
+      if (!isLocalPicture(t)) return ''
       if (t === UPLOADED || /^(?:assets[\\/]|file:|data:)/i.test(t)) return t
       try {
         const url = fileUrl(t.startsWith('~') ? homeDir + t.slice(1) : t)
-        return localPicture(url) ? url : ''
+        return isLocalPicture(url) ? url : ''
       } catch { return '' }   // half a character, which no URL can hold
     }
     const urlToPath = v => {
@@ -4252,7 +4255,7 @@ export default {
       const which = look.get()
       const turn = nextPicture(which)
       const raw = await readAsDataUrl(file)
-      if (!localPicture(raw)) return
+      if (!isLocalPicture(raw)) return
       const image = raw.length > PICTURE_MAX ? await shrinkDataUrl(raw) : raw
       if (atrDisposed || turn !== PICTURE_TURN[which]) return
       delete SENT_UPLOAD[which]   // choosing the same picture again is another try

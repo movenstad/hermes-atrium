@@ -100,7 +100,7 @@ at the top of each one.
 ![The Hermes Atrium settings page](docs/images/settings.png)
 
 The picture's path box takes a file on your computer (`~/Pictures/x.jpg`) and
-applies it on Enter or when you leave the box. It has to be a full path. Web
+applies it on Enter or when you leave the box. A file needs its full path. Web
 addresses and network shares such as `\\server\pictures\x.jpg` are refused. A
 picture on a drive with a letter of its own works, on a mapped drive too.
 
@@ -233,8 +233,9 @@ the full list of what Atrium does outside drawing the window.
 - **Network**: none. No request of any kind, no telemetry, no fonts or images
   from the web. A picture has to be a file on this computer, an upload or a
   shipped one. A web address or a network share given instead, in Settings or in
-  a theme file, is refused. Atrium cannot tell a mapped network drive from a disk,
-  so a picture you choose there is read over your network.
+  a theme file, is refused. Atrium cannot tell a mapped or mounted network drive
+  from a disk, so a picture there, named by you or by a theme file, is read over
+  your network.
 - **Its own folder**: it lists `desktop-plugins/hermes-atrium/assets/` to find
   the shipped pictures. It opens no other plugin's folder.
 - **Four theme files outside its folder**: `hermes-atrium-theme.json`,

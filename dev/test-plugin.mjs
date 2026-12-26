@@ -2092,7 +2092,8 @@ async function main() {
     '//nas.example/s/a.png', '\\/nas.example/s/a.png', 'file:////nas.example/s/a.png', 'file:\\\\nas.example\\s\\a.png', 'FILE://nas.example/s/a.png',
     'file:///%2Fnas.example/s/a.png', 'file:///%5Cnas.example/s/a.png', 'file:///a/..//nas.example/s/a.png', '/a/..//nas.example/s/a.png', '/.//nas.example/s/a.png',
     '~/../../..//nas.example/s/a.png', 'file:nas.example/a.png', 'https:\\\\nas.example/a.png', 'nas.example/a.png', 'assets/../nas.example/a.png',
-    'data:image/svg+xml,<svg/>', 'data:image/png;base64,AA"', 'DATA:image/png;base64,AAAA', 'file:///100%.png', '/a\ud800.png', '/a\tb.png'
+    'data:image/svg+xml,<svg/>', 'data:image/png;base64,AA"', 'DATA:image/png;base64,AAAA', 'file:///100%.png', '/a\ud800.png', '/a\tb.png',
+    'file:///a/..%2F%2Fnas.example/s/a.png', 'file:///a/..%5c%5cnas.example/s/a.png', 'file:///mnt/x.png?50%', 'file:///mnt/x.png#50%', 'file:///a/%zz/../b.png'
   ]
   const PICTURE = { gruvbox: 'gruvboxSkinImage', custom2: 'skinImage2' }
   const own = 'file:///fake/home/Pictures/mine-and-long-enough.jpg'
@@ -2154,6 +2155,20 @@ async function main() {
       check('and its file', folder.files.get(`data/${look}.txt`) === red && !folder.trashed.size)
     }
   }
+  // Not even beside another shipped picture in the record.
+  await fresh({ ...MARK, skin2: { card: 0.9, image: watzmann }, skinImage2: '\\\\nas.example\\share\\pictures\\mine.png' })
+  folder.files.set(FILE, red)
+  await open()
+  check('a refused stored value beside a shipped picture leaves the upload', (await shownPicture()) === red && folder.files.get(FILE) === red && !folder.trashed.size, brief(await shownPicture()))
+  // A stored path is painted as it is, so it is read as a URL here too. The looks
+  // that are not on screen show theirs in the gallery.
+  const later = '/a/..//nas.example/share/pictures/mine.png'
+  for (const [where, seed] of [['picture', { skinImage2: later }], ['record', { skin2: { card: 0.9, image: later } }], ['look off screen', { look: 'gruvbox', skinImage2: later, skin3: { card: 0.9, image: '\\\\nas.example\\a.png' } }]]) {
+    await fresh(seed)
+    await open()
+    const left = await traceless()
+    check(`a stored path that becomes a share as a URL is refused (${where})`, !left && !(await view.evaluate(() => /nas\.example/.test(Object.values(localStorage).join()))), left)
+  }
   await fresh(MARK)
   folder.files.set(FILE, 'data:image/png;base64,AA' + CSS)
   await open()
@@ -2180,7 +2195,7 @@ async function main() {
   for (const [image, want, root] of [
     [String.raw`H:\Pictures\x.jpg`, 'file:///H:/Pictures/x.jpg', winRoot],
     ['~/Pictures/' + odd, 'file:///C:/Users/me/Pictures/' + odd, winRoot], ['~/Pictures/' + odd, 'file:///fake/home/Pictures/' + odd],
-    ['/mnt/' + odd, 'file:///mnt/' + odd], ['file:///mnt/' + odd, 'file:///mnt/' + odd], [red, red]
+    ['/mnt/' + odd, 'file:///mnt/' + odd], ['file:///mnt/' + odd, 'file:///mnt/' + odd], [red, red], [red.replace(';', ';name=a%20b.png;'), decodeURI(red.replace(';', ';name=a%20b.png;'))]
   ]) {
     // Read from the page, where the picture has been through the CSS parser.
     const painted = () => view.evaluate(() => {
