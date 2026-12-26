@@ -48,7 +48,10 @@ const CHOICES = [
     options: [{ id: '', label: 'Auto' }, { id: '0% 0%', label: 'Top left' }, { id: '50% 50%', label: 'Centre' }, { id: '100% 100%', label: 'Bottom right' }] }
 ]
 
-const ACCENTS = ['#d6453d', '#e0762f', '#d9a514', '#4f9e5e', '#1f9e9a', '#3b82f6', '#5b6ee1', '#8b5cf6', '#b04fc4', '#d9468f', '#a0673c', '#7a8794']
+const ACCENTS = {
+  '#d6453d': 'Red', '#e0762f': 'Orange', '#d9a514': 'Yellow', '#4f9e5e': 'Green', '#1f9e9a': 'Teal', '#3b82f6': 'Blue',
+  '#5b6ee1': 'Indigo', '#8b5cf6': 'Violet', '#b04fc4': 'Purple', '#d9468f': 'Pink', '#a0673c': 'Brown', '#7a8794': 'Slate'
+}
 
 const PANELS = { '#777777': 'Grey', '#7e5a42': 'Brown', '#68653c': 'Olive', '#476e54': 'Green', '#4c6585': 'Blue', '#775774': 'Plum' }
 
@@ -69,6 +72,20 @@ const palette = ([ground, side, card, bubble, edge, accent, text, soft, quiet], 
   destructive: danger, destructiveForeground: side, sidebarBackground: side, sidebarBorder: edge,
   userBubble: bubble, userBubbleBorder: edge
 })
+
+// A look's colours for both modes. Hermes gets one palette at a time, as it does for an accent set in chat. Given both,
+// it moves the dark accent by the look's own light to dark difference, which is near white here.
+// It makes an accent readable on the side panel. Links sit on the conversation, so that colour takes its place meanwhile.
+const paint = (look, { panel, accent }) => {
+  const fit = colors => accent
+    ? { ...retintTheme({ colors: { ...colors, sidebarBackground: colors.background } }, accent).colors, sidebarBackground: colors.sidebarBackground }
+    : colors
+  return {
+    // Light panels turn pink or peach at full strength.
+    colors: fit(palette(tint(look.light.colors, panel, 0.5), '#b3293d')),
+    darkColors: fit(palette(tint(look.dark.colors, panel, 1), '#f0949e'))
+  }
+}
 
 // A file on this computer as a CSS url, or '' for a network share or a relative path.
 const cssFile = path => {
@@ -129,21 +146,19 @@ export default {
     // Registering an id again replaces it, and Hermes repaints the theme in use.
     const publish = () => {
       ctx.registerMany(Object.entries(LOOKS).map(([name, look]) => {
-        const { picture, panel, accent, at, veil = '94' } = saved.get()[name] ?? {}
+        const settings = saved.get()[name] ?? {}
+        const { picture, at, veil = '94' } = settings
         const mine = cssFile(picture || '')
         const image = mine || cssFile(assets + look.file) || 'linear-gradient(transparent)'
-        const theme = {
-          name, label: look.label, description: look.about,
-          // Light panels turn pink or peach at full strength.
-          colors: palette(tint(look.light.colors, panel, 0.5), '#b3293d'), darkColors: palette(tint(look.dark.colors, panel, 1), '#f0949e'),
+        return { id: name, area: THEMES_AREA, data: {
+          name, label: look.label, description: look.about, ...paint(look, settings),
           customCSS: css(look, image, at || (mine ? '50% 50%' : look.at), veil)
-        }
-        return { id: name, area: THEMES_AREA, data: accent ? retintTheme(theme, accent) : theme }
+        } }
       }))
     }
 
     const Settings = () => {
-      const { themeName } = useTheme(), all = useValue(saved)
+      const { themeName, renderedMode } = useTheme(), all = useValue(saved)
       // Hermes saves an accent set in chat as a copy of the theme, with the CSS it had then.
       const [name, chatAccent] = themeName.split('-accent-')
       const fromChat = chatAccent && { accent: `#${chatAccent}` }
@@ -161,6 +176,27 @@ export default {
       }
       const segments = (value, options, onChange) => jsx(SegmentedControl, { value, options, onChange })
       const row = (title, description, action) => jsx(ListRow, { title, description, action }, title)
+      // Every swatch shows what the look makes of the colour in the mode on screen. `slot` is where that is seen best.
+      const colour = (key, slot, title, description, names) => {
+        const shown = hex => paint(LOOKS[name], { ...mine, [key]: hex })[renderedMode === 'dark' ? 'darkColors' : 'colors'][slot]
+        const byShown = Object.fromEntries(Object.keys(names).map(hex => [shown(hex), hex])), now = shown(mine[key])
+        return row(title, description, jsxs('div', { children: [
+          jsx(ColorSwatches, {
+            swatches: Object.keys(byShown), swatchLabel: hex => names[byShown[hex]], value: mine[key] ? now : null,
+            clearLabel: 'Use the look\'s own', onChange: hex => change({ [key]: hex && byShown[hex] })
+          }),
+          jsxs('label', {
+            className: 'relative flex w-full items-center justify-center gap-1.5 rounded-md py-1 text-xs text-(--ui-text-tertiary) transition hover:bg-(--ui-control-hover-background) hover:text-foreground focus-within:outline-2 focus-within:outline-ring',
+            children: [
+              jsx('span', { className: 'size-3 rounded-full', style: { backgroundColor: now } }), 'Choose your own…',
+              jsx('input', {
+                type: 'color', 'aria-label': `Choose your own: ${title}`, className: 'absolute inset-0 size-full cursor-pointer opacity-0',
+                value: typeof mine[key] === 'string' && hexToOklch(mine[key]) ? mine[key] : now, onChange: event => change({ [key]: event.target.value })
+              })
+            ]
+          })
+        ] }))
+      }
       const looks = Object.entries(LOOKS).map(([id, { label }]) => ({ id, label: label.replace('Atrium ', '') }))
       return jsxs('div', { children: [
         row('Look', 'Also under Settings, Appearance, with Hermes\'s own themes.', segments(name, looks, requestTheme)),
@@ -171,12 +207,8 @@ export default {
           ] })),
           ...CHOICES.map(({ key, title, description, options }) =>
             row(title, description, segments(mine[key] ?? options[0].id, options, id => change({ [key]: id })))),
-          row('Panel colour', 'A tint for panels, edges and text, in light and dark.', jsx(ColorSwatches, {
-            swatches: Object.keys(PANELS), swatchLabel: hex => PANELS[hex], value: mine.panel || null, clearLabel: 'Use the look\'s own', onChange: panel => change({ panel })
-          })),
-          row('Accent', 'The colour of buttons, links and highlights.', jsx(ColorSwatches, {
-            swatches: ACCENTS, value: mine.accent || null, clearLabel: 'Use the look\'s own', onChange: accent => change({ accent })
-          }))
+          colour('panel', 'border', 'Panel colour', 'Tints panels, edges and text, which stay as light or dark as they are. The swatches show the edges.', PANELS),
+          colour('accent', 'primary', 'Accent', 'The colour of buttons, links and highlights, made lighter or darker where it would be hard to read.', ACCENTS)
         ]
       ] })
     }

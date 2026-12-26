@@ -40,13 +40,24 @@ export const oklchToHex = color => {
     .map(c => Math.max(0, Math.min(255, Math.round(c * 255))).toString(16).padStart(2, '0')).join('')
 }
 
-export const load = async ({ stored = {}, root = '/plugins', theme = 'hermes-atrium', picked = null } = {}) => {
+// A rough copy of Hermes's: the accent moves until it can be read on the side panel, and darkColors first
+// move by the difference between the theme's own two accents, which washes them out in Atrium's looks.
+const retintTheme = ({ colors, darkColors, ...theme }, accent) => {
+  const seed = hexToOklch(accent), own = c => hexToOklch(c.primary).l
+  const fit = (c, l) => {
+    const side = hexToOklch(c.sidebarBackground).l
+    return { ...c, primary: oklchToHex({ ...seed, l: side < 0.5 ? Math.max(l, side + 0.3) : Math.min(l, side - 0.4) }) }
+  }
+  return { ...theme, colors: fit(colors, seed.l), ...darkColors && { darkColors: fit(darkColors, Math.min(1, seed.l + own(darkColors) - own(colors))) } }
+}
+
+export const load = async ({ stored = {}, root = '/plugins', theme = 'hermes-atrium', mode = 'dark', picked = null } = {}) => {
   const out = { themes: {}, stored: { ...stored }, requested: [] }
   const sdk = {
     THEMES_AREA: 'themes', Button: 'Button', ColorSwatches: 'ColorSwatches', ListRow: 'ListRow', SegmentedControl: 'SegmentedControl',
-    hexToOklch, oklchToHex, retintTheme: (data, accent) => ({ ...data, accent }),
+    hexToOklch, oklchToHex, retintTheme,
     atom: v => ({ get: () => v, set: n => { v = n } }),
-    useValue: a => a.get(), useTheme: () => ({ themeName: theme }),
+    useValue: a => a.get(), useTheme: () => ({ themeName: theme, renderedMode: mode }),
     requestTheme: name => out.requested.push(name)
   }
   const jsx = (type, props) => ({ type, props })

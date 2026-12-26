@@ -12,7 +12,7 @@ sitting.
 |---|---|
 | 1.0.0 | Development version, never released. Its own style sheets, settings pages, theme files, uploads and animations |
 | 2.0.0 | Rebuilt as four ordinary Hermes themes and one settings page: look, picture, picture visibility, picture position and accent. `desktop/plugin.js` went from 4,800 lines to 177. Settings from 1.0.0 are not carried over. Contrast measured for every look and step over the style sheets of Hermes 1.0.0 and 1.1.1 |
-| 2.1.0 | Panel colour: six colours that tint a look's panels, edges and text in light and dark (#48). Contrast measured for every one, on every look, over the style sheets of Hermes 1.0.0 and 1.1.1 |
+| 2.1.0 | Panel colour: six swatches that tint a look's panels, edges and text in light and dark (#48). Panel colour and Accent also take any colour the user picks. The swatches show the colour the look gets. Accents are no longer washed out in dark mode. Contrast measured for every panel swatch and the six strongest colours, on every look, over the style sheets of Hermes 1.0.0 and 1.1.1 |
 
 ## Next
 
@@ -24,7 +24,9 @@ Decide which settings stay, change or are missing, after using 2.0.0 for a while
 
 Decided: Panel colour and Accent are the only two colour settings (#48).
 
-- No free colour pickers. The SDK has none, and only fixed colours can be measured ahead.
+- Both take any colour, through the browser's own colour input, as Hermes's own accent picker does.
+  Text stays readable because a panel colour only changes hue and strength, and an accent is made
+  lighter or darker until it can be read on the conversation.
 - No separate settings for text shades or messages. In the redesigned interface Hermes makes its
   paler text and the user's own messages from the one text colour, so they would change little or
   nothing.
@@ -40,5 +42,6 @@ The owner submits the entry once the README is ready.
 
 ## Smaller items
 
-- Measure how readable the 12 accent colours are as text, in light and dark.
+- Measure how readable accents are as text over a picture. On a plain panel any accent reaches 4.5:1 on
+  the conversation and 4.2:1 on the side panel.
 - The plugin asks the app's own bridge where its paintings are. Use the SDK when it can tell.

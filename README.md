@@ -35,10 +35,12 @@ Atrium's page changes the look you have on. Each look keeps its own settings.
 | Picture | **Choose picture…** takes a JPEG, PNG, WebP or AVIF file. **Use the painting** goes back. |
 | Picture visibility | How much of the picture shows behind conversations and panels: **Low**, **Medium** or **High**. |
 | Picture position | Which part stays in view when the window has another shape than the picture. |
-| Panel colour | Tints the panels, edges and text in light and dark: grey, brown, olive, green, blue or plum. **Use the look's own** goes back. |
-| Accent | The colour of buttons, links and highlights. **Use the look's own** goes back. |
+| Panel colour | Tints the panels, edges and text, which stay as light or dark as they are. Pick a swatch or **Choose your own…**. **Use the look's own** goes back. |
+| Accent | The colour of buttons, links and highlights. Pick a swatch or **Choose your own…**. **Use the look's own** goes back. |
 
-Text is meant to stay readable at every step, over any picture.
+The swatches show the colour you get in the mode you are in, so they change between light and dark. A panel swatch shows the edges.
+
+Text is meant to stay readable at every step, over any picture. An accent that would be hard to read is made lighter or darker.
 
 Hermes reads your picture from where it is, so if you move or delete it, the theme shows a plain background until you choose again.
 
