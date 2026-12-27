@@ -334,7 +334,8 @@ test('terminal text, cursor and selection follow the panel colour and the accent
 })
 
 test("a terminal is as strong as its look's accent, within limits", async () => {
-  const strength = theme => hexToOklch(theme.darkTerminal.blue).c, { themes } = await load()
+  // Green, since a screen shows no stronger blue than this at that lightness.
+  const strength = theme => hexToOklch(theme.darkTerminal.green).c, { themes } = await load()
   assert.ok(Math.abs(strength(themes['hermes-atrium-nocturne']) - 0.1) < 0.004)
   assert.ok(Math.abs(strength(themes['hermes-atrium-watzmann']) - 0.14) < 0.004)
 })
