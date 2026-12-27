@@ -3,8 +3,12 @@ import fs from 'node:fs'
 import test from 'node:test'
 import { hexToOklch, load } from './load.mjs'
 
-const names = ['hermes-atrium', 'hermes-atrium-watzmann', 'hermes-atrium-stalheim', 'hermes-atrium-dresden',
-  'hermes-atrium-nocturne', 'hermes-atrium-bognor', 'hermes-atrium-seashore', 'hermes-atrium-calm-sea', 'hermes-atrium-passing-storm', 'hermes-atrium-hills']
+const names = ['hermes-atrium-bognor', 'hermes-atrium-nocturne', 'hermes-atrium-seashore', 'hermes-atrium-dresden', 'hermes-atrium-stalheim',
+  'hermes-atrium', 'hermes-atrium-calm-sea', 'hermes-atrium-passing-storm', 'hermes-atrium-watzmann', 'hermes-atrium-hills']
+// A card is a button with the thumbnail and three lines of text.
+const cards = p => p.rows().Look.below.props.children.map(({ type, props: { children: [image, ...lines], ...props } }) =>
+  ({ type, ...props, image: image.props.style.background, text: lines.map(line => line.props.children) }))
+const marked = p => cards(p).flatMap((card, i) => card['aria-pressed'] ? names[i] : [])
 const buttons = p => p.rows().Picture.action.props.children.filter(Boolean).map(b => b.props.onClick)
 // The colours each look ships with, dark and light, in the order of `slots`.
 const slots = ['background', 'sidebarBackground', 'card', 'userBubble', 'border', 'primary', 'foreground', 'secondaryForeground', 'mutedForeground']
@@ -203,7 +207,6 @@ test('a saved accent that cannot be read gives the look its own, and the picker 
 
 test('a change keeps an accent set in chat and leaves the copy Hermes made for it', async () => {
   const p = await load({ theme: 'hermes-atrium-dresden-accent-ff00aa' })
-  assert.equal(p.rows().Look.action.props.value, 'hermes-atrium-dresden')
   assert.equal(own(p, 'Accent').value, '#ff00aa')
   set(p, 'Picture visibility', '88')
   assert.deepEqual(p.stored.looks, { 'hermes-atrium-dresden': { accent: '#ff00aa', veil: '88' } })
@@ -218,9 +221,62 @@ test('a change keeps an accent set in chat and leaves the copy Hermes made for i
 test("with one of Hermes's own themes on, the page only offers the looks", async () => {
   const p = await load({ theme: 'nous' })
   assert.deepEqual(Object.keys(p.rows()), ['Look'])
-  const { value, onValueChange, children: [, list] } = p.rows().Look.action.props
-  assert.equal(value, '')
-  assert.deepEqual(list.props.children.map(item => item.props.value), names)
-  onValueChange('hermes-atrium-stalheim')
-  assert.deepEqual(p.requested, ['hermes-atrium-stalheim'])
+  assert.deepEqual(marked(p), [])
+  cards(p).forEach(card => card.onClick())
+  assert.deepEqual(p.requested, names)
+  assert.deepEqual(p.stored, {})
+})
+
+test('the gallery shows every look with its painting, from night to day', async () => {
+  const p = await load()
+  assert.deepEqual(cards(p).map(card => card.text), [
+    ['Bognor', 'Nocturne: Blue and Silver, Bognor', 'James McNeill Whistler, 1870s'],
+    ['Nocturne', 'Nocturne in Blue and Silver', 'James McNeill Whistler, 1870s'],
+    ['Seashore', 'Sea Shore in Moonlight', 'Caspar David Friedrich, 1835-36'],
+    ['Dresden', 'View of Dresden by Moonlight', 'Johan Christian Dahl, 1839'],
+    ['Stalheim', 'Stalheim', 'Johan Christian Dahl, 1842'],
+    ['Backwater', 'The Backwater', 'Charles William Wyllie, 1903'],
+    ['Calm Sea', 'Calm Sea', 'Gustave Courbet, 1866'],
+    ['Passing Storm', 'Passing Off of the Storm', 'John Frederick Kensett, 1872'],
+    ['Watzmann', 'The Watzmann', 'Johan Christian Dahl, 1825'],
+    ['Hills', 'Landscape', 'Vilhelm Hammershøi, 1900']
+  ])
+  for (const [i, { type, image }] of cards(p).entries()) {
+    assert.equal(type, 'button')
+    // The thumbnail is of the painting the theme shows, at the same position.
+    const [, file, at] = p.themes[names[i]].customCSS.match(/assets\/([^"]+)"\) (\S+ \S+) \/ cover/)
+    assert.ok(image.startsWith(`url("file:///plugins/hermes-atrium/assets/thumbnails/${file}") ${at} / cover #`), image)
+    assert.ok(fs.statSync(new URL(`../desktop/assets/thumbnails/${file}`, import.meta.url)).size < 60_000, file)
+  }
+})
+
+test('a card turns its look on, and the card in use does nothing', async () => {
+  for (const [i, look] of names.entries()) for (const theme of [look, `${look}-accent-ff00aa`]) {
+    const p = await load({ theme })
+    assert.deepEqual(marked(p), [look])
+    cards(p)[i].onClick()
+    assert.deepEqual(p.requested, [], 'an accent set in chat is kept')
+    cards(p).forEach(card => card.onClick())
+    assert.deepEqual(p.requested, names.filter(name => name !== look))
+    assert.deepEqual(p.stored, {})
+  }
+})
+
+test("a card keeps the painting when the look has the user's picture and position", async () => {
+  const p = await load({ stored: { looks: { 'hermes-atrium': { picture: '/home/me/cat.jpg', at: '0% 0%' } } } })
+  assert.deepEqual(cards(p).map(card => card.image), cards(await load()).map(card => card.image))
+})
+
+test("cards have the look's own colour until the thumbnails are found, also on an open page", async () => {
+  let found
+  for (const [mode, colour] of [['dark', '#282828'], ['light', '#fbf1c7']]) {
+    const p = await load({ mode, root: new Promise(done => { found = done }) }), card = () => cards(p)[names.indexOf('hermes-atrium')]
+    assert.equal(card().image, ` 46% 45% / cover ${colour}`)
+    assert.equal(card().text[0], 'Backwater')
+    assert.equal(p.redraws, 0)
+    found('/plugins')
+    await new Promise(done => setTimeout(done))
+    assert.equal(p.redraws, 1)
+    assert.match(card().image, /thumbnails.*the-backwater\.jpg/)
+  }
 })

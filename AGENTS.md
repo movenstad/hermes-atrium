@@ -13,7 +13,7 @@ build step and no dependencies. Hermes copies `desktop/` to
 |---|---|
 | `plugin.yaml` | Manifest: version and the oldest Hermes it works with |
 | `desktop/plugin.js` | The whole plugin: `LOOKS`, `CHOICES`, `css()` and the settings page |
-| `desktop/assets/` | The ten paintings |
+| `desktop/assets/` | The ten paintings, and a small copy of each in `thumbnails/` |
 | `tests/load.mjs` | Runs `plugin.js` outside Hermes, with stand-ins for the SDK |
 | `tests/plugin.test.mjs` | Behaviour tests |
 | `tests/look.mjs` | Draws every look over Hermes's real style sheets and measures the contrast |
@@ -119,8 +119,10 @@ The catalog pins one commit and a reviewer reads it by hand.
   `<theme>-accent-<hex>`, with the CSS it had then. After a change to `css()`, pick
   the theme again before judging what you see. The settings page moves such an
   accent into the look's own record.
-- `hermes-atrium` is both the plugin id and the first theme's name, and existing
-  installs have it stored. Don't rename it, or any other published theme name.
+- `hermes-atrium` is both the plugin id and the theme name of the Backwater look, and
+  existing installs have it stored. Don't rename it, or any other published theme name.
+- A Tailwind class works only when Hermes itself uses it, in the oldest supported version
+  and the newest. A plugin cannot add any, and a class that is missing does nothing.
 - The app's local storage is shared with Hermes and every plugin. Store paths
   there, never pictures.
 
@@ -133,9 +135,14 @@ The catalog pins one commit and a reviewer reads it by hand.
 
 ## Adding a look
 
-Add an entry to `LOOKS`, put its painting in `desktop/assets/`, add a
-`!desktop/assets/<file>` line to `.gitignore` and a credit to the README, and add
-its name and colours to `tests/plugin.test.mjs`. The painting's licence must allow redistribution.
+- Add an entry to `LOOKS`, at its place from night to day, with the painting's title, painter
+  and year. The painting's name, or part of it, goes in the description too.
+- Put the painting in `desktop/assets/` and add a `!desktop/assets/<file>` line to `.gitignore`.
+  Its licence must allow redistribution.
+- Make the thumbnail, whole and not cropped:
+  `magick <file> -resize 560x -strip -quality 82 thumbnails/<file>`, run in `desktop/assets/`.
+- Add a row and a credit to the README, and the name, card text and colours to
+  `tests/plugin.test.mjs`.
 
 ## Agent skills
 

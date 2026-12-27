@@ -54,13 +54,13 @@ const retintTheme = (whole, accent) => {
 }
 
 export const load = async ({ stored = {}, root = '/plugins', theme = 'hermes-atrium', mode = 'dark', picked = null } = {}) => {
-  const out = { themes: {}, stored: { ...stored }, requested: [] }
+  const out = { themes: {}, stored: { ...stored }, requested: [], redraws: 0 }, watched = new Set()
   const sdk = {
     THEMES_AREA: 'themes', Button: 'Button', ColorSwatches: 'ColorSwatches', ListRow: 'ListRow', SegmentedControl: 'SegmentedControl',
-    Select: 'Select', SelectContent: 'SelectContent', SelectItem: 'SelectItem', SelectTrigger: 'SelectTrigger', SelectValue: 'SelectValue',
     hexToOklch, oklchToHex, retintTheme,
-    atom: v => ({ get: () => v, set: n => { v = n } }),
-    useValue: a => a.get(), useTheme: () => ({ themeName: theme, renderedMode: mode }),
+    // As in Hermes, an open page is drawn again only when a value it read through useValue is set.
+    atom: v => { const a = { get: () => v, set: n => { v = n; if (watched.has(a)) out.redraws++ } }; return a },
+    useValue: a => { watched.add(a); return a.get() }, useTheme: () => ({ themeName: theme, renderedMode: mode }),
     requestTheme: name => out.requested.push(name)
   }
   const jsx = (type, props) => ({ type, props })
@@ -77,7 +77,7 @@ export const load = async ({ stored = {}, root = '/plugins', theme = 'hermes-atr
     registerSettingsPage: page => { out.page = page }
   })
   await new Promise(done => setTimeout(done))
-  // The settings page as { row title: { description, action } }, drawn from the current state.
+  // The settings page as { row title: { description, action, below } }, drawn from the current state.
   out.rows = () => {
     const { type, props } = out.page.render()
     return Object.fromEntries(type(props).props.children.flat().filter(Boolean).map(row => [row.props.title, row.props]))

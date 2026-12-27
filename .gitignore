@@ -1,7 +1,7 @@
 # Pictures used for testing. Not part of the plugin.
 #
-# Ten pictures ship, one for each look. Anything else in here is for trying
-# things out, and is not committed.
+# Ten pictures ship, one for each look, and a small copy of each in thumbnails/.
+# Any other picture next to the ten is for trying things out, and is not committed.
 desktop/assets/*
 !desktop/assets/charles-william-wyllie-the-backwater.jpg
 !desktop/assets/johan-christian-dahl-the-watzmann.jpg
@@ -13,6 +13,7 @@ desktop/assets/*
 !desktop/assets/gustave-courbet-calm-sea.jpg
 !desktop/assets/john-frederick-kensett-passing-off-of-the-storm.jpg
 !desktop/assets/vilhelm-hammershoi-landscape.jpg
+!desktop/assets/thumbnails/
 
 # What the dev checks generate, and their one dependency.
 tests/.work/

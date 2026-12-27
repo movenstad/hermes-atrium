@@ -5,70 +5,80 @@
  * layer with the painting and sets how solid Hermes's own panels are over it.
  * One page under Settings, Plugins changes what goes into that theme.
  */
-import { atom, Button, ColorSwatches, hexToOklch, ListRow, oklchToHex, requestTheme, retintTheme, SegmentedControl, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, THEMES_AREA, useTheme, useValue } from '@hermes/plugin-sdk'
+import { atom, Button, ColorSwatches, hexToOklch, ListRow, oklchToHex, requestTheme, retintTheme, SegmentedControl, THEMES_AREA, useTheme, useValue } from '@hermes/plugin-sdk'
 import { jsx, jsxs } from 'react/jsx-runtime'
 
 // A palette is ground, sidebar, card, bubble, edge, accent, text, soft text, quiet text.
+// The looks go from night to day, and Hermes lists them in this order. `title` is the painting's, `by` its painter and year.
 // `scrim` is a tint of the sidebar colour over the whole painting, in percent.
 const LOOKS = {
-  // This id is the theme name existing installs have stored.
-  'hermes-atrium': {
-    label: 'Atrium Gruvbox', about: 'The Backwater in Gruvbox colours',
-    file: 'charles-william-wyllie-the-backwater.jpg', at: '46% 45%',
-    dark: { scrim: 31, colors: ['#282828', '#1d2021', '#3c3836', '#504945', '#665c54', '#fe8019', '#fbf1c7', '#ebdbb2', '#bdae93'] },
-    light: { scrim: 0, colors: ['#fbf1c7', '#f9f5d7', '#f2e5bc', '#ebdbb2', '#bdae93', '#af3a03', '#282828', '#3c3836', '#5a524c'] }
-  },
-  'hermes-atrium-watzmann': {
-    label: 'Atrium Watzmann', about: 'Alpine snow and midnight blue',
-    file: 'johan-christian-dahl-the-watzmann.jpg', at: '50% 0%',
-    dark: { scrim: 0, colors: ['#0d1117', '#0d1117', '#161b22', '#21262d', '#3d444d', '#f0883e', '#f0f6fc', '#d1d9e0', '#aab4bf'] },
-    light: { scrim: 0, colors: ['#ffffff', '#f6f8fa', '#f6f8fa', '#eaeef2', '#d0d7de', '#a04100', '#1f2328', '#31373d', '#464e57'] }
-  },
-  'hermes-atrium-stalheim': {
-    label: 'Atrium Stalheim', about: 'Storm and meadow in olive and gold',
-    file: 'johan-christian-dahl-stalheim.jpg', at: '50% 20%',
-    dark: { scrim: 26, colors: ['#2f2b22', '#17150f', '#3d382c', '#4c4636', '#7a6f55', '#d9b45a', '#f6f1e4', '#e6dcc6', '#bfb193'] },
-    light: { scrim: 0, colors: ['#f7f3e8', '#fbf8f0', '#efe9da', '#e6dfcb', '#cfc5a8', '#735408', '#24211a', '#37322a', '#4b4437'] }
-  },
-  'hermes-atrium-dresden': {
-    label: 'Atrium Dresden', about: 'Moonlight and lantern amber',
-    file: 'johan-christian-dahl-view-of-dresden-by-moonlight.jpg', at: '50% 100%',
-    dark: { scrim: 9, colors: ['#0d1117', '#0d1117', '#151b23', '#1c232d', '#2a313c', '#e3b341', '#e6edf3', '#ccd6e0', '#a2adba'] },
-    light: { scrim: 0, colors: ['#eef2f7', '#f6f8fb', '#e4eaf2', '#dae2ec', '#c2ccd9', '#7a5000', '#161d27', '#2a3441', '#414c59'] }
-  },
-  // The looks from here on have quiet paintings, and light panels well below white.
-  'hermes-atrium-nocturne': {
-    label: 'Atrium Nocturne', about: 'Grey-green fog on the river',
-    file: 'james-mcneill-whistler-nocturne-in-blue-and-silver.jpg', at: '50% 50%',
-    dark: { scrim: 40, colors: ['#141a1b', '#0f1415', '#1c2425', '#253031', '#374445', '#9cc3bd', '#e6ecea', '#cbd5d2', '#a3b0ad'] },
-    light: { scrim: 0, colors: ['#dfe5e3', '#d5dcda', '#cfd7d4', '#c3cdca', '#a5b2ae', '#1f5a54', '#1a2221', '#2d3736', '#3e4947'] }
-  },
   'hermes-atrium-bognor': {
-    label: 'Atrium Bognor', about: 'Sails on a deep blue evening sea',
+    label: 'Atrium Bognor', about: 'Nocturne, Bognor: sails on a deep blue evening sea',
+    title: 'Nocturne: Blue and Silver, Bognor', by: 'James McNeill Whistler, 1870s',
     file: 'james-mcneill-whistler-nocturne-bognor.jpg', at: '50% 50%',
     dark: { scrim: 30, colors: ['#0f1822', '#0b121a', '#172430', '#20303f', '#33475a', '#8fb8dc', '#e6eef5', '#c9d6e2', '#9fb0c0'] },
     light: { scrim: 0, colors: ['#dde4eb', '#d3dbe3', '#ccd5de', '#bfcad5', '#a0afbd', '#1f4f7a', '#18212a', '#2b3640', '#3c4854'] }
   },
+  'hermes-atrium-nocturne': {
+    label: 'Atrium Nocturne', about: 'Nocturne in Blue and Silver: grey-green fog on the river',
+    title: 'Nocturne in Blue and Silver', by: 'James McNeill Whistler, 1870s',
+    file: 'james-mcneill-whistler-nocturne-in-blue-and-silver.jpg', at: '50% 50%',
+    dark: { scrim: 40, colors: ['#141a1b', '#0f1415', '#1c2425', '#253031', '#374445', '#9cc3bd', '#e6ecea', '#cbd5d2', '#a3b0ad'] },
+    light: { scrim: 0, colors: ['#dfe5e3', '#d5dcda', '#cfd7d4', '#c3cdca', '#a5b2ae', '#1f5a54', '#1a2221', '#2d3736', '#3e4947'] }
+  },
   'hermes-atrium-seashore': {
-    label: 'Atrium Seashore', about: 'Moonlight on a near-black shore',
+    label: 'Atrium Seashore', about: 'Sea Shore in Moonlight: a near-black shore',
+    title: 'Sea Shore in Moonlight', by: 'Caspar David Friedrich, 1835-36',
     file: 'caspar-david-friedrich-sea-shore-in-moonlight.jpg', at: '50% 50%',
     dark: { scrim: 0, colors: ['#131415', '#0e0f10', '#1c1d1f', '#27292b', '#3a3d40', '#c9c3a8', '#ececea', '#d2d2cf', '#a9aaa8'] },
     light: { scrim: 0, colors: ['#e2e2e0', '#d8d8d6', '#d2d2cf', '#c6c6c3', '#a9a9a5', '#5a5330', '#1f1f1e', '#333331', '#454542'] }
   },
+  'hermes-atrium-dresden': {
+    label: 'Atrium Dresden', about: 'Dresden by Moonlight: night blue and lantern amber',
+    title: 'View of Dresden by Moonlight', by: 'Johan Christian Dahl, 1839',
+    file: 'johan-christian-dahl-view-of-dresden-by-moonlight.jpg', at: '50% 100%',
+    dark: { scrim: 9, colors: ['#0d1117', '#0d1117', '#151b23', '#1c232d', '#2a313c', '#e3b341', '#e6edf3', '#ccd6e0', '#a2adba'] },
+    light: { scrim: 0, colors: ['#eef2f7', '#f6f8fb', '#e4eaf2', '#dae2ec', '#c2ccd9', '#7a5000', '#161d27', '#2a3441', '#414c59'] }
+  },
+  'hermes-atrium-stalheim': {
+    label: 'Atrium Stalheim', about: 'Stalheim: storm and meadow in olive and gold',
+    title: 'Stalheim', by: 'Johan Christian Dahl, 1842',
+    file: 'johan-christian-dahl-stalheim.jpg', at: '50% 20%',
+    dark: { scrim: 26, colors: ['#2f2b22', '#17150f', '#3d382c', '#4c4636', '#7a6f55', '#d9b45a', '#f6f1e4', '#e6dcc6', '#bfb193'] },
+    light: { scrim: 0, colors: ['#f7f3e8', '#fbf8f0', '#efe9da', '#e6dfcb', '#cfc5a8', '#735408', '#24211a', '#37322a', '#4b4437'] }
+  },
+  // This id is the theme name existing installs have stored.
+  'hermes-atrium': {
+    label: 'Atrium Backwater', about: 'The Backwater in Gruvbox colours',
+    title: 'The Backwater', by: 'Charles William Wyllie, 1903',
+    file: 'charles-william-wyllie-the-backwater.jpg', at: '46% 45%',
+    dark: { scrim: 31, colors: ['#282828', '#1d2021', '#3c3836', '#504945', '#665c54', '#fe8019', '#fbf1c7', '#ebdbb2', '#bdae93'] },
+    light: { scrim: 0, colors: ['#fbf1c7', '#f9f5d7', '#f2e5bc', '#ebdbb2', '#bdae93', '#af3a03', '#282828', '#3c3836', '#5a524c'] }
+  },
   'hermes-atrium-calm-sea': {
-    label: 'Atrium Calm Sea', about: 'Warm grey sky over a strip of sea',
+    label: 'Atrium Calm Sea', about: 'Calm Sea: warm grey sky over a strip of sea',
+    title: 'Calm Sea', by: 'Gustave Courbet, 1866',
     file: 'gustave-courbet-calm-sea.jpg', at: '50% 100%',
     dark: { scrim: 45, colors: ['#1e1c19', '#171513', '#282520', '#332f29', '#4a453c', '#86b8b8', '#ece7dd', '#d4cec2', '#aea798'] },
     light: { scrim: 0, colors: ['#e9e4da', '#e0dacf', '#dbd4c7', '#d0c8b9', '#b5ab98', '#1f5a61', '#23211d', '#38352f', '#4a463e'] }
   },
   'hermes-atrium-passing-storm': {
-    label: 'Atrium Passing Storm', about: 'Still water after rain in grey-green',
+    label: 'Atrium Passing Storm', about: 'Passing Off of the Storm: still water in grey-green',
+    title: 'Passing Off of the Storm', by: 'John Frederick Kensett, 1872',
     file: 'john-frederick-kensett-passing-off-of-the-storm.jpg', at: '50% 60%',
     dark: { scrim: 45, colors: ['#181d1b', '#121614', '#212825', '#2b3430', '#3f4a45', '#d3a878', '#e7ece8', '#ccd5cf', '#a4b0a9'] },
     light: { scrim: 0, colors: ['#e2e8e3', '#d8dfda', '#d2dad4', '#c6d0c9', '#a8b5ad', '#754318', '#1c2421', '#303935', '#414b46'] }
   },
+  'hermes-atrium-watzmann': {
+    label: 'Atrium Watzmann', about: 'The Watzmann: alpine snow and midnight blue',
+    title: 'The Watzmann', by: 'Johan Christian Dahl, 1825',
+    file: 'johan-christian-dahl-the-watzmann.jpg', at: '50% 0%',
+    dark: { scrim: 0, colors: ['#0d1117', '#0d1117', '#161b22', '#21262d', '#3d444d', '#f0883e', '#f0f6fc', '#d1d9e0', '#aab4bf'] },
+    light: { scrim: 0, colors: ['#ffffff', '#f6f8fa', '#f6f8fa', '#eaeef2', '#d0d7de', '#a04100', '#1f2328', '#31373d', '#464e57'] }
+  },
   'hermes-atrium-hills': {
-    label: 'Atrium Hills', about: 'Low hills under a pale violet sky',
+    label: 'Atrium Hills', about: 'Landscape: low hills under a pale violet sky',
+    title: 'Landscape', by: 'Vilhelm Hammershøi, 1900',
     file: 'vilhelm-hammershoi-landscape.jpg', at: '50% 100%',
     dark: { scrim: 45, colors: ['#1a1a20', '#131318', '#24242c', '#2f2f39', '#44444f', '#b3aede', '#e9e8ef', '#d0cfda', '#a8a7b5'] },
     light: { scrim: 0, colors: ['#e5e4ea', '#dbdae2', '#d5d4dd', '#c9c8d3', '#adacba', '#4d4486', '#201f27', '#35343d', '#46454f'] }
@@ -181,7 +191,8 @@ export default {
   description: 'Ten themes with a painting behind the window, or your own picture.',
   register(ctx) {
     const saved = atom(ctx.storage.get('looks', {}))
-    let assets = '', stopped = false
+    const assets = atom('')
+    let stopped = false
     ctx.onDispose(() => { stopped = true })
 
     // Registering an id again replaces it, and Hermes repaints the theme in use.
@@ -190,7 +201,7 @@ export default {
         const settings = saved.get()[name] ?? {}
         const { picture, at, veil = '94' } = settings
         const mine = cssFile(picture || '')
-        const image = mine || cssFile(assets + look.file) || 'linear-gradient(transparent)'
+        const image = mine || cssFile(assets.get() + look.file) || 'linear-gradient(transparent)'
         return { id: name, area: THEMES_AREA, data: {
           name, label: look.label, description: look.about, ...paint(look, settings),
           customCSS: css(look, image, at || (mine ? '50% 50%' : look.at), veil)
@@ -199,7 +210,7 @@ export default {
     }
 
     const Settings = () => {
-      const { themeName, renderedMode } = useTheme(), all = useValue(saved)
+      const { themeName, renderedMode } = useTheme(), all = useValue(saved), folder = useValue(assets)
       // Hermes saves an accent set in chat as a copy of the theme, with the CSS it had then.
       const [name, chatAccent] = themeName.split('-accent-')
       const fromChat = chatAccent && { accent: `#${chatAccent}` }
@@ -238,11 +249,25 @@ export default {
           })
         ] }))
       }
+      // The border, surface and text classes are those of Hermes's own theme cards. A plugin cannot add any to its build.
+      const card = ([id, look]) => jsxs('button', {
+        type: 'button', 'aria-pressed': id === name,
+        className: `flex w-full flex-col rounded-lg border p-2 text-left transition-colors ${id === name
+          ? 'border-primary bg-primary/[0.06] ring-2 ring-primary/20' : 'border-(--ui-stroke-tertiary) bg-(--ui-bg-quinary) hover:bg-(--chrome-action-hover)'}`,
+        // Asking for the look in use would throw away an accent set in chat.
+        onClick: () => id !== name && requestTheme(id),
+        children: [
+          jsx('span', { className: 'aspect-video w-full rounded-md', style: { background: `${cssFile(`${folder}thumbnails/${look.file}`)} ${look.at} / cover ${look[renderedMode].colors[0]}` } }),
+          jsx('span', { className: 'mt-3 px-1 text-[length:var(--conversation-text-font-size)] font-medium', children: look.label.replace('Atrium ', '') }),
+          ...[look.title, look.by].map(text =>
+            jsx('span', { className: 'mt-0.5 px-1 text-[length:var(--conversation-caption-font-size)] leading-(--conversation-caption-line-height) text-(--ui-text-tertiary)', children: text }, text))
+        ]
+      }, id)
       return jsxs('div', { children: [
-        row('Look', 'Also under Settings, Appearance, with Hermes\'s own themes.', jsxs(Select, { value: LOOKS[name] ? name : '', onValueChange: requestTheme, children: [
-          jsx(SelectTrigger, { 'aria-label': 'Look', className: 'min-w-40', children: jsx(SelectValue, { placeholder: 'Choose a look' }) }),
-          jsx(SelectContent, { children: Object.entries(LOOKS).map(([id, { label }]) => jsx(SelectItem, { value: id, children: label.replace('Atrium ', '') }, id)) })
-        ] })),
+        jsx(ListRow, {
+          title: 'Look', description: 'Also under Settings, Appearance, with Hermes\'s own themes.', wide: true,
+          below: jsx('div', { role: 'group', 'aria-label': 'Look', className: 'mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3', children: Object.entries(LOOKS).map(card) })
+        }, 'Look'),
         LOOKS[name] && [
           row('Picture', mine.picture || 'The painting it ships with', jsxs('div', { className: 'flex gap-2', children: [
             jsx(Button, { variant: 'secondary', onClick: pick, children: 'Choose picture…' }),
@@ -261,7 +286,7 @@ export default {
     // The SDK has no way to ask where a plugin's own files are.
     window.hermesDesktop?.desktopPluginsRoot?.().then(root => {
       if (stopped) return
-      assets = `${root}/hermes-atrium/assets/`
+      assets.set(`${root}/hermes-atrium/assets/`)
       publish()
     }).catch(error => console.warn('[hermes-atrium] no pictures:', String(error)))
   }
