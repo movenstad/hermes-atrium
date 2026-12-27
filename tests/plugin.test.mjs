@@ -32,6 +32,20 @@ const own = (p, row) => p.rows()[row].action.props.children[1].props.children.fi
 const clickSwatch = (p, row, name) => grid(p, row).onChange(grid(p, row).swatches.find(hex => grid(p, row).swatchLabel(hex) === name))
 const chooseOwn = (p, row, value) => own(p, row).onChange({ target: { value } })
 const accentOf = theme => [theme.darkColors.primary, theme.colors.primary]
+const six = ['red', 'green', 'yellow', 'blue', 'magenta', 'cyan'], bright = six.map(name => `bright${name[0].toUpperCase()}${name.slice(1)}`)
+const sixOf = terminal => [...six, ...bright].map(slot => terminal[slot]).join(' ')
+// Each mode's terminal colours with the look's own colours.
+const terminals = theme => [[theme.darkTerminal, theme.darkColors], [theme.terminal, theme.colors]]
+const contrast = (...pair) => {
+  const [low, high] = pair.map(hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+    .map(([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05).sort((a, b) => a - b)
+  return high / low
+}
+// How far apart two colours look, in OKLab.
+const apart = (...pair) => {
+  const [a, b] = pair.map(hexToOklch).map(({ l, c, h }) => [l, c * Math.cos(h * Math.PI / 180), c * Math.sin(h * Math.PI / 180)])
+  return Math.hypot(...a.map((v, i) => v - b[i]))
+}
 
 test('registers ten complete themes, each with a shipped picture', async () => {
   const { themes } = await load({ root: 'C:\\Users\\me\\desktop-plugins' })
@@ -279,4 +293,70 @@ test("cards have the look's own colour until the thumbnails are found, also on a
     assert.equal(p.redraws, 1)
     assert.match(card().image, /thumbnails.*the-backwater\.jpg/)
   }
+})
+
+test('every look has terminal colours that can be read and told apart, whatever panel colour and accent are picked', async () => {
+  const strongest = ['#ff0000', '#ffff00', '#00ff00', '#00ffff', '#0000ff', '#ff00ff'], p = await load()
+  const panels = [undefined, ...strongest]
+  for (const swatch of grid(p, 'Panel colour').swatches) {
+    grid(p, 'Panel colour').onChange(swatch)
+    panels.push(p.stored.looks['hermes-atrium'].panel)
+  }
+  for (const panel of panels) for (const accent of [undefined, '#000000', '#ffffff', '#777777', '#ff0000', '#0000ff', '#ffff00']) {
+    const { themes } = await load({ stored: { looks: Object.fromEntries(names.map(name => [name, { panel, accent }])) } })
+    for (const look of names) for (const [terminal, colors] of terminals(themes[look])) {
+      const what = `${look} on ${colors.background}, panel ${panel}, accent ${accent}`
+      assert.deepEqual(Object.keys(terminal).sort(), ['black', 'brightBlack', 'brightWhite', 'cursor', 'foreground', 'selectionBackground', 'white', ...six, ...bright].sort())
+      for (const [slot, value] of Object.entries(terminal)) assert.match(value, slot === 'selectionBackground' ? /^#[0-9a-f]{6}40$/ : /^#[0-9a-f]{6}$/, `${what} ${slot}`)
+      // Hermes makes Gruvbox's own colours readable itself.
+      for (const slot of ['foreground', 'white', 'brightBlack', 'brightWhite', ...look === 'hermes-atrium' ? [] : [...six, ...bright]])
+        assert.ok(contrast(terminal[slot], colors.background) >= 4.5, `${what} ${slot} ${terminal[slot]}`)
+      // The closest two of Gruvbox's own are at 0.079.
+      six.forEach((slot, i) => {
+        assert.ok(contrast(terminal[bright[i]], colors.background) > contrast(terminal[slot], colors.background), `${what} ${slot}`)
+        for (const set of [six, bright]) for (const other of set.slice(i + 1))
+          assert.ok(apart(terminal[set[i]], terminal[other]) > 0.075, `${what} ${set[i]} and ${other}`)
+      })
+    }
+  }
+})
+
+test('terminal text, cursor and selection follow the panel colour and the accent, in both modes', async () => {
+  const p = await load()
+  const follows = () => terminals(p.themes['hermes-atrium-hills']).map(([t, c]) => {
+    assert.deepEqual([t.foreground, t.brightWhite, t.white, t.brightBlack, t.black, t.cursor, t.selectionBackground],
+      [c.foreground, c.foreground, c.secondaryForeground, c.mutedForeground, c.border, c.primary, `${c.primary}40`])
+    return t
+  })
+  const before = follows()
+  p.themes = (await load({ stored: { looks: { 'hermes-atrium-hills': { panel: '#476e54', accent: '#d6453d' } } } })).themes
+  follows().forEach((t, i) => { for (const slot of ['foreground', 'white', 'brightBlack', 'black', 'cursor']) assert.notEqual(t[slot], before[i][slot], slot) })
+})
+
+test('each terminal colour has the hue of its name', async () => {
+  const hues = [25, 145, 85, 255, 330, 200], { themes } = await load()
+  for (const look of names) if (look !== 'hermes-atrium') for (const [terminal] of terminals(themes[look]))
+    for (const set of [six, bright]) set.forEach((slot, i) => assert.ok(Math.abs(hexToOklch(terminal[slot]).h - hues[i]) < 5, `${look} ${slot} ${terminal[slot]}`))
+})
+
+test("a terminal is as strong as its look's accent, within limits", async () => {
+  // Green, since a screen shows no stronger blue than this at that lightness.
+  const strength = theme => hexToOklch(theme.darkTerminal.green).c, { themes } = await load()
+  assert.ok(Math.abs(strength(themes['hermes-atrium-nocturne']) - 0.1) < 0.004)
+  assert.ok(Math.abs(strength(themes['hermes-atrium-watzmann']) - 0.14) < 0.004)
+})
+
+test('Backwater has the terminal colours of Gruvbox, whatever its settings', async () => {
+  const normal = '#cc241d #98971a #d79921 #458588 #b16286 #689d6a'
+  for (const settings of [{}, { panel: '#476e54', accent: '#3b82f6' }]) {
+    const { themes } = await load({ stored: { looks: { 'hermes-atrium': settings } } })
+    assert.equal(sixOf(themes['hermes-atrium'].darkTerminal), `${normal} #fb4934 #b8bb26 #fabd2f #83a598 #d3869b #8ec07c`)
+    assert.equal(sixOf(themes['hermes-atrium'].terminal), `${normal} #9d0006 #79740e #b57614 #076678 #8f3f71 #427b58`)
+  }
+})
+
+test('a damaged colour setting leaves the terminal as it was', async () => {
+  const look = 'hermes-atrium-hills', own = terminals((await load()).themes[look])
+  for (const bad of ['', null, 'teal', '#12', 5, true, {}, [], { toString: 1, valueOf: 1 }])
+    assert.deepEqual(terminals((await load({ stored: { looks: { [look]: { panel: bad, accent: bad } } } })).themes[look]), own, JSON.stringify(bad))
 })

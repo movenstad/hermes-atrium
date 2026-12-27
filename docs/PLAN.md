@@ -15,6 +15,7 @@ sitting.
 | 2.1.0 | Panel colour: six swatches that tint a look's panels, edges and text in light and dark (#48). Panel colour and Accent also take any colour the user picks. The swatches show the colour the look gets. Accents are no longer washed out in dark mode. Contrast measured for every panel swatch and the six strongest colours, on every look, over the style sheets of Hermes 1.0.0 and 1.1.1 |
 | 2.2.0 | Six more looks with quiet paintings: Nocturne, Bognor, Seashore, Calm Sea, Passing Storm and Hills. Their light panels are well below white. The Look row is a dropdown, because ten names do not fit in a segmented control |
 | 2.3.0 | The Look row is a gallery: a card for each look with a small copy of its painting, the title, the painter and the year (#51). The looks go from night to day, on the page and in Hermes's theme list, and their descriptions name the painting. Atrium Gruvbox is now called Atrium Backwater, with the same colours |
+| 2.4.0 | Terminal colours for every look, made by one rule, in light and dark (#52). Backwater has Gruvbox's own. Text follows Panel colour, and the cursor and the selection follow Accent. There is no new setting. Hermes repaints an open terminal of the agent's only when the theme or mode changes |
 
 ## Next
 

@@ -11,6 +11,7 @@ import { jsx, jsxs } from 'react/jsx-runtime'
 // A palette is ground, sidebar, card, bubble, edge, accent, text, soft text, quiet text.
 // The looks go from night to day, and Hermes lists them in this order. `title` is the painting's, `by` its painter and year.
 // `scrim` is a tint of the sidebar colour over the whole painting, in percent.
+// `ansi` is optional: the terminal's own red, green, yellow, blue, magenta and cyan, then the bright ones.
 const LOOKS = {
   'hermes-atrium-bognor': {
     label: 'Atrium Bognor', about: 'Nocturne, Bognor: sails on a deep blue evening sea',
@@ -52,8 +53,10 @@ const LOOKS = {
     label: 'Atrium Backwater', about: 'The Backwater in Gruvbox colours',
     title: 'The Backwater', by: 'Charles William Wyllie, 1903',
     file: 'charles-william-wyllie-the-backwater.jpg', at: '46% 45%',
-    dark: { scrim: 31, colors: ['#282828', '#1d2021', '#3c3836', '#504945', '#665c54', '#fe8019', '#fbf1c7', '#ebdbb2', '#bdae93'] },
-    light: { scrim: 0, colors: ['#fbf1c7', '#f9f5d7', '#f2e5bc', '#ebdbb2', '#bdae93', '#af3a03', '#282828', '#3c3836', '#5a524c'] }
+    dark: { scrim: 31, colors: ['#282828', '#1d2021', '#3c3836', '#504945', '#665c54', '#fe8019', '#fbf1c7', '#ebdbb2', '#bdae93'],
+      ansi: ['#cc241d', '#98971a', '#d79921', '#458588', '#b16286', '#689d6a', '#fb4934', '#b8bb26', '#fabd2f', '#83a598', '#d3869b', '#8ec07c'] },
+    light: { scrim: 0, colors: ['#fbf1c7', '#f9f5d7', '#f2e5bc', '#ebdbb2', '#bdae93', '#af3a03', '#282828', '#3c3836', '#5a524c'],
+      ansi: ['#cc241d', '#98971a', '#d79921', '#458588', '#b16286', '#689d6a', '#9d0006', '#79740e', '#b57614', '#076678', '#8f3f71', '#427b58'] }
   },
   'hermes-atrium-calm-sea': {
     label: 'Atrium Calm Sea', about: 'Calm Sea: warm grey sky over a strip of sea',
@@ -125,6 +128,22 @@ const palette = ([ground, side, card, bubble, edge, accent, text, soft, quiet], 
   userBubble: bubble, userBubbleBorder: edge
 })
 
+// The hues of a terminal's six colours, in the order of `ansi`.
+const HUES = { red: 25, green: 145, yellow: 85, blue: 255, magenta: 330, cyan: 200 }
+
+// Terminal colours from a finished palette. `normal` and `bright` are the lightness of the six and of their bright versions.
+const terminal = (c, ansi, normal, bright) => {
+  // As strong as the accent, within limits. Weaker than this, red looks grey.
+  const strength = Math.max(0.1, Math.min(0.14, hexToOklch(c.primary).c))
+  const made = [normal, bright].flatMap(l => Object.values(HUES).map(h => oklchToHex({ l, c: strength, h })))
+  const slots = Object.keys(HUES), all = [...slots, ...slots.map(name => `bright${name[0].toUpperCase()}${name.slice(1)}`)]
+  return {
+    foreground: c.foreground, cursor: c.primary, selectionBackground: `${c.primary}40`,
+    black: c.border, white: c.secondaryForeground, brightBlack: c.mutedForeground, brightWhite: c.foreground,
+    ...Object.fromEntries(all.map((slot, i) => [slot, (ansi ?? made)[i]]))
+  }
+}
+
 // A look's colours for both modes. Hermes gets one palette at a time, as it does for an accent set in chat. Given both,
 // it lightens the dark accent by the look's own light to dark difference, which makes it nearly white here.
 // It makes an accent readable on the side panel. Links sit on the conversation, so that colour takes its place meanwhile.
@@ -132,9 +151,11 @@ const paint = (look, { panel, accent }) => {
   const fit = colors => accent
     ? { ...retintTheme({ colors: { ...colors, sidebarBackground: colors.background } }, accent).colors, sidebarBackground: colors.sidebarBackground }
     : colors
+  const colors = fit(palette(tint(look.light.colors, panel), '#b3293d'))
+  const darkColors = fit(palette(tint(look.dark.colors, panel), '#f0949e'))
   return {
-    colors: fit(palette(tint(look.light.colors, panel), '#b3293d')),
-    darkColors: fit(palette(tint(look.dark.colors, panel), '#f0949e'))
+    colors, darkColors,
+    terminal: terminal(colors, look.light.ansi, 0.46, 0.4), darkTerminal: terminal(darkColors, look.dark.ansi, 0.74, 0.81)
   }
 }
 
