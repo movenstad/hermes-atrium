@@ -19,7 +19,7 @@ Ten themes for the Hermes desktop app, each with a painting behind the window. Y
 
 The themes go from night to day. Bognor, Nocturne, Seashore, Calm Sea, Passing Storm and Hills have quieter paintings, and their light mode is well below white. The first three of them suit dark mode best, the other three light mode.
 
-A new chat shows the painting in full. Once there is something to read, the theme's own colour covers most of it, so text stays easy to read.
+A new chat shows the painting in full. Once there is something to read, the theme's own colour covers most of it, so text stays easy to read. If text is still hard to read, or you want to see more of the painting, change **Picture visibility** under **Settings**, **Plugins**, **Atrium**. **Low** is the default and the easiest to read.
 
 The terminal in Hermes follows the look too. Red, green and the other colours are calm, and a little stronger in looks with a strong accent. Backwater has the Gruvbox ones. Hermes makes a colour lighter or darker where it would be hard to read. Plain text has the look's text colour, and the cursor and the selection its accent. If you change the panel colour or accent while a terminal the agent runs is open, that terminal shows it after you switch theme or mode, or open it again.
 
@@ -32,6 +32,8 @@ hermes plugins install movenstad/hermes-atrium
 ```
 
 Then enable it among your installed plugins in **Hermes Market**, or answer yes when the installer asks.
+
+The first time Atrium is enabled, it switches Hermes to the Atrium Watzmann theme. It does this once, and your light or dark mode stays as it was. To go back, pick another theme under **Settings**, **Appearance**. Atrium does not switch it back, also not after a restart, an update, or turning Atrium off and on.
 
 ## Use
 
@@ -62,7 +64,8 @@ You can also ask Hermes in chat for another accent colour. Atrium takes it over 
 
 - **Network:** no requests. A picture has to be a file on this computer. Web addresses and network shares are refused. Atrium cannot tell a mapped network drive from a disk, so a picture you choose there is read over your network.
 - **Files:** Hermes reads the picture on screen, either a shipped one or the one you chose. Atrium's settings page also shows a small copy of each shipped painting. Atrium writes no files.
-- **Storage:** the settings above for each look, with the path of a picture you chose, in the app's local storage.
+- **Storage:** the settings above for each look, with the path of a picture you chose, in the app's local storage. Also one value that says Atrium's first start is over, so that it does not switch the theme below again.
+- **Theme:** the first time it is enabled, Atrium switches Hermes to Atrium Watzmann, once. Hermes saves that like a theme you pick yourself, so the default agent and agents without a theme of their own get it too. Atrium does not switch if you already have saved Atrium settings, if it cannot find the folder with its paintings, if that folder is on a network share, or when Hermes runs in a browser tab, which cannot show them.
 - **App state:** the name of the theme in use and whether it is light or dark, for Atrium's settings page.
 
 It uses the app's own bridge for one thing the plugin SDK does not cover: finding the folder Hermes installs plugins in, where its paintings are.
