@@ -21,7 +21,7 @@ The themes go from night to day. Bognor, Nocturne, Seashore, Calm Sea, Passing S
 
 A new chat shows the painting in full. Once there is something to read, the theme's own colour covers most of it, so text stays easy to read.
 
-The terminal in Hermes follows the look too. Red, green and the other colours are as calm or strong as the look's accent, and Backwater has the Gruvbox ones. Hermes makes a colour lighter or darker where it would be hard to read. Plain text has the look's text colour, and the cursor and selected text its accent.
+The terminal in Hermes follows the look too. Red, green and the other colours are calm, and a little stronger in looks with a strong accent. Backwater has the Gruvbox ones. Hermes makes a colour lighter or darker where it would be hard to read. Plain text has the look's text colour, and the cursor and the selection its accent. If you change the panel colour or accent while a terminal the agent runs is open, that terminal shows it after you switch theme or mode, or open it again.
 
 ## Install
 
@@ -46,7 +46,7 @@ Atrium's page changes the look you have on. Each look keeps its own settings.
 | Picture visibility | How much of the picture shows behind conversations and panels: **Low**, **Medium** or **High**. |
 | Picture position | Which part stays in view when the window has another shape than the picture. |
 | Panel colour | Tints the panels, edges and text. In light mode, very light panels also get a little darker, so the colour shows. Pick a swatch or **Choose your own…**. **Use the look's own** goes back. |
-| Accent | The colour of buttons, links and highlights, and of the cursor and selected text in the terminal. Pick a swatch or **Choose your own…**. **Use the look's own** goes back. |
+| Accent | The colour of buttons, links and highlights, and of the cursor and the selection in the terminal. Pick a swatch or **Choose your own…**. **Use the look's own** goes back. |
 
 The swatches show the colour you get in the mode you are in, so they change between light and dark. A panel swatch shows the edges.
 

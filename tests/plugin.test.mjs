@@ -333,6 +333,12 @@ test('terminal text, cursor and selection follow the panel colour and the accent
   follows().forEach((t, i) => { for (const slot of ['foreground', 'white', 'brightBlack', 'black', 'cursor']) assert.notEqual(t[slot], before[i][slot], slot) })
 })
 
+test('each terminal colour has the hue of its name', async () => {
+  const hues = [25, 145, 85, 255, 330, 200], { themes } = await load()
+  for (const look of names) if (look !== 'hermes-atrium') for (const [terminal] of terminals(themes[look]))
+    for (const set of [six, bright]) set.forEach((slot, i) => assert.ok(Math.abs(hexToOklch(terminal[slot]).h - hues[i]) < 5, `${look} ${slot} ${terminal[slot]}`))
+})
+
 test("a terminal is as strong as its look's accent, within limits", async () => {
   // Green, since a screen shows no stronger blue than this at that lightness.
   const strength = theme => hexToOklch(theme.darkTerminal.green).c, { themes } = await load()

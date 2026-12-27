@@ -131,11 +131,11 @@ const palette = ([ground, side, card, bubble, edge, accent, text, soft, quiet], 
 // The hues of a terminal's six colours, in the order of `ansi`.
 const HUES = { red: 25, green: 145, yellow: 85, blue: 255, magenta: 330, cyan: 200 }
 
-// Terminal colours from a finished palette. `light` and `bright` are the lightness of the six and of their bright versions.
-const terminal = (c, ansi, light, bright) => {
+// Terminal colours from a finished palette. `normal` and `bright` are the lightness of the six and of their bright versions.
+const terminal = (c, ansi, normal, bright) => {
   // As strong as the accent, within limits. Weaker than this, red looks grey.
   const strength = Math.max(0.1, Math.min(0.14, hexToOklch(c.primary).c))
-  const made = [light, bright].flatMap(l => Object.values(HUES).map(h => oklchToHex({ l, c: strength, h })))
+  const made = [normal, bright].flatMap(l => Object.values(HUES).map(h => oklchToHex({ l, c: strength, h })))
   const slots = Object.keys(HUES), all = [...slots, ...slots.map(name => `bright${name[0].toUpperCase()}${name.slice(1)}`)]
   return {
     foreground: c.foreground, cursor: c.primary, selectionBackground: `${c.primary}40`,
