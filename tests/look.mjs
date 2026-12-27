@@ -104,14 +104,14 @@ const draw = async (theme, mode, glass, fresh, name) => {
   await tab.goto(`file://${here}/.work/page.html`)
   await tab.screenshot({ path: `${shots}/${name}.png` })
 }
-const on = 'hermes-atrium', plain = await load({ theme: on })
+const inUse = 'hermes-atrium', plain = await load({ theme: inUse })
 const ids = Object.keys(plain.themes)
 // The strongest colours a user can choose, and every swatch, read back as the settings page saves it.
 const panels = { 'full-red': '#ff0000', 'full-yellow': '#ffff00', 'full-green': '#00ff00', 'full-cyan': '#00ffff', 'full-blue': '#0000ff', 'full-magenta': '#ff00ff' }
 const { swatches, swatchLabel, onChange } = plain.rows()['Panel colour'].action.props.children[0].props
 for (const swatch of swatches) {
   onChange(swatch)
-  panels[swatchLabel(swatch)] = plain.stored.looks[on].panel
+  panels[swatchLabel(swatch)] = plain.stored.looks[inUse].panel
 }
 const inspect = async (theme, mode, name, picture) => {
   await draw(theme, mode, '', true, `${name}-new-chat`)

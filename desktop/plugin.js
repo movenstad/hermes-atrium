@@ -9,7 +9,7 @@ import { atom, Button, ColorSwatches, hexToOklch, ListRow, oklchToHex, requestTh
 import { jsx, jsxs } from 'react/jsx-runtime'
 
 // A palette is ground, sidebar, card, bubble, edge, accent, text, soft text, quiet text.
-// The looks go from night to day, and Hermes lists them in this order. `title` and `by` are the painting's.
+// The looks go from night to day, and Hermes lists them in this order. `title` is the painting's, `by` its painter and year.
 // `scrim` is a tint of the sidebar colour over the whole painting, in percent.
 const LOOKS = {
   'hermes-atrium-bognor': {

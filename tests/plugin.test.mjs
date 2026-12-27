@@ -273,8 +273,10 @@ test("cards have the look's own colour until the thumbnails are found, also on a
     const p = await load({ mode, root: new Promise(done => { found = done }) }), card = () => cards(p)[names.indexOf('hermes-atrium')]
     assert.equal(card().image, ` 46% 45% / cover ${colour}`)
     assert.equal(card().text[0], 'Backwater')
+    assert.equal(p.redraws, 0)
     found('/plugins')
     await new Promise(done => setTimeout(done))
+    assert.equal(p.redraws, 1)
     assert.match(card().image, /thumbnails.*the-backwater\.jpg/)
   }
 })

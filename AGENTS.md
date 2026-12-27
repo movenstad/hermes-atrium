@@ -13,7 +13,7 @@ build step and no dependencies. Hermes copies `desktop/` to
 |---|---|
 | `plugin.yaml` | Manifest: version and the oldest Hermes it works with |
 | `desktop/plugin.js` | The whole plugin: `LOOKS`, `CHOICES`, `css()` and the settings page |
-| `desktop/assets/` | The ten paintings |
+| `desktop/assets/` | The ten paintings, and a small copy of each in `thumbnails/` |
 | `tests/load.mjs` | Runs `plugin.js` outside Hermes, with stand-ins for the SDK |
 | `tests/plugin.test.mjs` | Behaviour tests |
 | `tests/look.mjs` | Draws every look over Hermes's real style sheets and measures the contrast |

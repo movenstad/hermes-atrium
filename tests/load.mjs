@@ -54,12 +54,13 @@ const retintTheme = (whole, accent) => {
 }
 
 export const load = async ({ stored = {}, root = '/plugins', theme = 'hermes-atrium', mode = 'dark', picked = null } = {}) => {
-  const out = { themes: {}, stored: { ...stored }, requested: [] }
+  const out = { themes: {}, stored: { ...stored }, requested: [], redraws: 0 }, watched = new Set()
   const sdk = {
     THEMES_AREA: 'themes', Button: 'Button', ColorSwatches: 'ColorSwatches', ListRow: 'ListRow', SegmentedControl: 'SegmentedControl',
     hexToOklch, oklchToHex, retintTheme,
-    atom: v => ({ get: () => v, set: n => { v = n } }),
-    useValue: a => a.get(), useTheme: () => ({ themeName: theme, renderedMode: mode }),
+    // As in Hermes, an open page is drawn again only when a value it read through useValue is set.
+    atom: v => { const a = { get: () => v, set: n => { v = n; if (watched.has(a)) out.redraws++ } }; return a },
+    useValue: a => { watched.add(a); return a.get() }, useTheme: () => ({ themeName: theme, renderedMode: mode }),
     requestTheme: name => out.requested.push(name)
   }
   const jsx = (type, props) => ({ type, props })
