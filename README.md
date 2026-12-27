@@ -21,6 +21,8 @@ The themes go from night to day. Bognor, Nocturne, Seashore, Calm Sea, Passing S
 
 A new chat shows the painting in full. Once there is something to read, the theme's own colour covers most of it, so text stays easy to read.
 
+The terminal in Hermes follows the look too. Red, green and the other colours are as calm or strong as the look's accent, and Backwater has the Gruvbox ones. Hermes makes a colour lighter or darker where it would be hard to read. Plain text has the look's text colour, and the cursor and selected text its accent.
+
 ## Install
 
 Atrium needs Hermes 1.0.0 or newer.
@@ -44,7 +46,7 @@ Atrium's page changes the look you have on. Each look keeps its own settings.
 | Picture visibility | How much of the picture shows behind conversations and panels: **Low**, **Medium** or **High**. |
 | Picture position | Which part stays in view when the window has another shape than the picture. |
 | Panel colour | Tints the panels, edges and text. In light mode, very light panels also get a little darker, so the colour shows. Pick a swatch or **Choose your own…**. **Use the look's own** goes back. |
-| Accent | The colour of buttons, links and highlights. Pick a swatch or **Choose your own…**. **Use the look's own** goes back. |
+| Accent | The colour of buttons, links and highlights, and of the cursor and selected text in the terminal. Pick a swatch or **Choose your own…**. **Use the look's own** goes back. |
 
 The swatches show the colour you get in the mode you are in, so they change between light and dark. A panel swatch shows the edges.
 
@@ -52,7 +54,7 @@ Text is meant to stay readable at every step, over any picture. An accent that w
 
 Hermes reads your picture from where it is, so if you move or delete it, the theme shows a plain background until you choose again.
 
-You can also ask Hermes in chat for another accent colour. Atrium takes it over as the look's accent the next time you change something on its page.
+You can also ask Hermes in chat for another accent colour. Atrium takes it over as the look's accent the next time you change something on its page. The terminal's cursor changes then too.
 
 **The classic layout:** the colours work there, but the painting shows only with **Redesigned interface** turned on.
 
