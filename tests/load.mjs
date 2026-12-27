@@ -53,29 +53,38 @@ const retintTheme = (whole, accent) => {
   return { ...theme, colors: fit(colors, seed.l), ...darkColors && { darkColors: fit(darkColors, Math.min(1, seed.l + own(darkColors) - own(colors))) } }
 }
 
-export const load = async ({ stored = {}, root = '/plugins', theme = 'hermes-atrium', mode = 'dark', picked = null } = {}) => {
-  const out = { themes: {}, stored: { ...stored }, requested: [], redraws: 0 }, watched = new Set()
+// Atrium has been on before, unless `stored` says otherwise. `protocol` is http: in a browser tab, and `refuse` makes
+// Hermes know none of the themes.
+export const load = async ({ stored = { switched: true }, root = '/plugins', theme = 'hermes-atrium', mode = 'dark', picked = null, protocol = 'file:', refuse = false } = {}) => {
+  const out = { themes: {}, stored: { ...stored }, requested: [], redraws: 0 }, watched = new Set(), stops = []
   const sdk = {
     THEMES_AREA: 'themes', Button: 'Button', ColorSwatches: 'ColorSwatches', ListRow: 'ListRow', SegmentedControl: 'SegmentedControl',
     hexToOklch, oklchToHex, retintTheme,
     // As in Hermes, an open page is drawn again only when a value it read through useValue is set.
     atom: v => { const a = { get: () => v, set: n => { v = n; if (watched.has(a)) out.redraws++ } }; return a },
     useValue: a => { watched.add(a); return a.get() }, useTheme: () => ({ themeName: theme, renderedMode: mode }),
-    requestTheme: name => out.requested.push(name)
+    // As in Hermes, it answers whether the theme is known, and an unknown one changes nothing.
+    requestTheme: name => {
+      if (refuse || !out.themes[name]) return false
+      out.requested.push(name)
+      out.requestedCSS = out.themes[name].customCSS
+      return true
+    }
   }
   const jsx = (type, props) => ({ type, props })
   const code = fs.readFileSync(new URL('../desktop/plugin.js', import.meta.url), 'utf8')
     .replace("from '@hermes/plugin-sdk'", '= sdk').replace("from 'react/jsx-runtime'", '= runtime')
     .replace(/^import (?=\{)/gm, 'const ').replace('export default', 'return')
-  const window = { hermesDesktop: { desktopPluginsRoot: async () => root } }
+  const window = { location: { protocol }, hermesDesktop: { desktopPluginsRoot: async () => root } }
   const plugin = new Function('sdk', 'runtime', 'window', code)(sdk, { jsx, jsxs: jsx }, window)
   plugin.register({
     storage: { get: (k, d) => out.stored[k] ?? d, set: (k, v) => { out.stored[k] = v } },
     os: { pickOpenPath: async () => picked },
-    onDispose() {},
+    onDispose: stop => stops.push(stop),
     registerMany: list => list.forEach(c => { out.themes[c.id] = c.data }),
     registerSettingsPage: page => { out.page = page }
   })
+  out.stop = () => stops.forEach(stop => stop())
   await new Promise(done => setTimeout(done))
   // The settings page as { row title: { description, action, below } }, drawn from the current state.
   out.rows = () => {
