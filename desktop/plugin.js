@@ -309,10 +309,11 @@ export default {
       if (stopped) return
       assets.set(`${root}/hermes-atrium/assets/`)
       publish()
-      // The one time Atrium picks a theme itself. In a browser tab the folder is the server's, and a web page cannot show files.
-      if (window.location.protocol !== 'file:' || ctx.storage.get('switched', false)) return
+      // The one time Atrium picks a theme itself, and only where its painting can show: not from a network share, and not
+      // in a browser tab, where the folder is the server's and a web page cannot show files.
+      if (!cssFile(assets.get()) || window.location.protocol !== 'file:' || ctx.storage.get('started', false)) return
       // Someone with saved looks had Atrium before this value existed.
-      if (Object.keys(saved.get()).length || requestTheme('hermes-atrium-watzmann')) ctx.storage.set('switched', true)
+      if (Object.keys(saved.get()).length || requestTheme('hermes-atrium-watzmann')) ctx.storage.set('started', true)
     }).catch(error => console.warn('[hermes-atrium] no pictures:', String(error)))
   }
 }

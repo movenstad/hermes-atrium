@@ -55,7 +55,7 @@ const retintTheme = (whole, accent) => {
 
 // Atrium has been on before, unless `stored` says otherwise. `protocol` is http: in a browser tab, and `refuse` makes
 // Hermes know none of the themes.
-export const load = async ({ stored = { switched: true }, root = '/plugins', theme = 'hermes-atrium', mode = 'dark', picked = null, protocol = 'file:', refuse = false } = {}) => {
+export const load = async ({ stored = { started: true }, root = '/plugins', theme = 'hermes-atrium', mode = 'dark', picked = null, protocol = 'file:', refuse = false } = {}) => {
   const out = { themes: {}, stored: { ...stored }, requested: [], redraws: 0 }, watched = new Set(), stops = []
   const sdk = {
     THEMES_AREA: 'themes', Button: 'Button', ColorSwatches: 'ColorSwatches', ListRow: 'ListRow', SegmentedControl: 'SegmentedControl',

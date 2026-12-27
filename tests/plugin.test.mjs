@@ -72,7 +72,7 @@ test('a chosen picture is stored and painted for its own look only', async () =>
 test('cancelling the dialog changes nothing', async () => {
   const p = await load()
   await buttons(p)[0]()
-  assert.deepEqual(p.stored, { switched: true })
+  assert.deepEqual(p.stored, { started: true })
 })
 
 test('nothing but a file on this computer is ever painted', async () => {
@@ -238,7 +238,7 @@ test("with one of Hermes's own themes on, the page only offers the looks", async
   assert.deepEqual(marked(p), [])
   cards(p).forEach(card => card.onClick())
   assert.deepEqual(p.requested, names)
-  assert.deepEqual(p.stored, { switched: true })
+  assert.deepEqual(p.stored, { started: true })
 })
 
 test('the gallery shows every look with its painting, from night to day', async () => {
@@ -272,7 +272,7 @@ test('a card turns its look on, and the card in use does nothing', async () => {
     assert.deepEqual(p.requested, [], 'an accent set in chat is kept')
     cards(p).forEach(card => card.onClick())
     assert.deepEqual(p.requested, names.filter(name => name !== look))
-    assert.deepEqual(p.stored, { switched: true })
+    assert.deepEqual(p.stored, { started: true })
   }
 })
 
@@ -365,27 +365,29 @@ test('the first start asks for Watzmann once, with its painting, and later start
   const p = await load({ stored: {}, theme: 'nous' })
   assert.deepEqual(p.requested, ['hermes-atrium-watzmann'])
   assert.match(p.requestedCSS, /assets\/johan-christian-dahl-the-watzmann\.jpg/)
-  assert.deepEqual(p.stored, { switched: true })
+  assert.deepEqual(p.stored, { started: true })
   // Off and on again, a restart and an update are all a new start with the same storage.
   for (const theme of ['nous', 'hermes-atrium-hills']) {
     const again = await load({ stored: p.stored, theme })
     assert.deepEqual(again.requested, [])
-    assert.deepEqual(again.stored, { switched: true })
+    assert.deepEqual(again.stored, { started: true })
   }
 })
 
 test('someone who has saved Atrium settings already keeps their theme', async () => {
   const looks = { 'hermes-atrium-hills': { veil: '88' } }, p = await load({ stored: { looks }, theme: 'nous' })
   assert.deepEqual(p.requested, [])
-  assert.deepEqual(p.stored, { looks, switched: true })
+  assert.deepEqual(p.stored, { looks, started: true })
 })
 
 test('no switch without the painting, and the next start tries again', async () => {
   const none = await load({ stored: {}, root: Promise.reject(new Error('no folder')) })
   // A browser tab gets the folder on the server, and a web page cannot show files.
   const tab = await load({ stored: {}, protocol: 'https:' })
+  // Atrium paints nothing from a network share, so not its own paintings either.
+  const share = await load({ stored: {}, root: '\\\\server\\hermes\\desktop-plugins' })
   const unknown = await load({ stored: {}, refuse: true })
-  for (const p of [none, tab, unknown]) {
+  for (const p of [none, tab, share, unknown]) {
     assert.deepEqual(p.requested, [])
     assert.deepEqual(p.stored, {})
     assert.deepEqual((await load({ stored: p.stored })).requested, ['hermes-atrium-watzmann'])

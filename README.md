@@ -64,8 +64,8 @@ You can also ask Hermes in chat for another accent colour. Atrium takes it over 
 
 - **Network:** no requests. A picture has to be a file on this computer. Web addresses and network shares are refused. Atrium cannot tell a mapped network drive from a disk, so a picture you choose there is read over your network.
 - **Files:** Hermes reads the picture on screen, either a shipped one or the one you chose. Atrium's settings page also shows a small copy of each shipped painting. Atrium writes no files.
-- **Storage:** the settings above for each look, with the path of a picture you chose, in the app's local storage. Also one value that says the switch below is done.
-- **Theme:** the first time it is enabled, Atrium switches Hermes to Atrium Watzmann, once. Hermes saves that like a theme you pick yourself, so agents without a theme of their own get it too. Atrium does not switch if you already have saved Atrium settings, if it cannot find the folder with its paintings, or when Hermes runs in a browser tab, which cannot show them.
+- **Storage:** the settings above for each look, with the path of a picture you chose, in the app's local storage. Also one value that says Atrium's first start is over, so that it does not switch the theme below again.
+- **Theme:** the first time it is enabled, Atrium switches Hermes to Atrium Watzmann, once. Hermes saves that like a theme you pick yourself, so the default agent and agents without a theme of their own get it too. Atrium does not switch if you already have saved Atrium settings, if it cannot find the folder with its paintings, if that folder is on a network share, or when Hermes runs in a browser tab, which cannot show them.
 - **App state:** the name of the theme in use and whether it is light or dark, for Atrium's settings page.
 
 It uses the app's own bridge for one thing the plugin SDK does not cover: finding the folder Hermes installs plugins in, where its paintings are.
