@@ -6,18 +6,18 @@ Ten themes for the Hermes desktop app, each with a painting behind the window. Y
 
 | Theme | Painting | Dark | Light |
 | --- | --- | --- | --- |
-| Atrium Gruvbox | *The Backwater*, Charles William Wyllie | Gruvbox dark, orange accent | Gruvbox light, cream |
-| Atrium Watzmann | *The Watzmann*, Johan Christian Dahl | Near-black blue, orange accent | White and pale grey |
-| Atrium Stalheim | *Stalheim*, Johan Christian Dahl | Olive brown, gold accent | Warm cream |
-| Atrium Dresden | *View of Dresden by Moonlight*, Johan Christian Dahl | Near-black, amber accent | Pale blue-grey |
-| Atrium Nocturne | *Nocturne in Blue and Silver*, James McNeill Whistler | Grey-green, pale teal accent | Soft grey-green |
-| Atrium Bognor | *Nocturne: Blue and Silver, Bognor*, James McNeill Whistler | Deep blue, light blue accent | Soft blue-grey |
-| Atrium Seashore | *Sea Shore in Moonlight*, Caspar David Friedrich | Near-black, pale sand accent | Soft grey |
-| Atrium Calm Sea | *Calm Sea*, Gustave Courbet | Warm brown-black, teal accent | Soft warm grey |
-| Atrium Passing Storm | *Passing Off of the Storm*, John Frederick Kensett | Green-black, copper accent | Soft grey-green |
-| Atrium Hills | *Landscape*, Vilhelm Hammershøi | Violet-black, lavender accent | Soft lavender grey |
+| Atrium Bognor | *Nocturne: Blue and Silver, Bognor*, James McNeill Whistler, 1870s | Deep blue, light blue accent | Soft blue-grey |
+| Atrium Nocturne | *Nocturne in Blue and Silver*, James McNeill Whistler, 1870s | Grey-green, pale teal accent | Soft grey-green |
+| Atrium Seashore | *Sea Shore in Moonlight*, Caspar David Friedrich, 1835-36 | Near-black, pale sand accent | Soft grey |
+| Atrium Dresden | *View of Dresden by Moonlight*, Johan Christian Dahl, 1839 | Near-black, amber accent | Pale blue-grey |
+| Atrium Stalheim | *Stalheim*, Johan Christian Dahl, 1842 | Olive brown, gold accent | Warm cream |
+| Atrium Backwater | *The Backwater*, Charles William Wyllie, 1903 | Gruvbox dark, orange accent | Gruvbox light, cream |
+| Atrium Calm Sea | *Calm Sea*, Gustave Courbet, 1866 | Warm brown-black, teal accent | Soft warm grey |
+| Atrium Passing Storm | *Passing Off of the Storm*, John Frederick Kensett, 1872 | Green-black, copper accent | Soft grey-green |
+| Atrium Watzmann | *The Watzmann*, Johan Christian Dahl, 1825 | Near-black blue, orange accent | White and pale grey |
+| Atrium Hills | *Landscape*, Vilhelm Hammershøi, 1900 | Violet-black, lavender accent | Soft lavender grey |
 
-The last six have quieter paintings, and their light mode is well below white. Nocturne, Bognor and Seashore suit dark mode best. Calm Sea, Passing Storm and Hills suit light mode best.
+The themes go from night to day. Bognor, Nocturne, Seashore, Calm Sea, Passing Storm and Hills have quieter paintings, and their light mode is well below white. The first three of them suit dark mode best, the other three light mode.
 
 A new chat shows the painting in full. Once there is something to read, the theme's own colour covers most of it, so text stays easy to read.
 
@@ -39,7 +39,7 @@ Atrium's page changes the look you have on. Each look keeps its own settings.
 
 | Setting | What it does |
 | --- | --- |
-| Look | Switches between the ten themes. |
+| Look | A card for each of the ten themes, with its painting. Click one to turn it on. |
 | Picture | **Choose picture…** takes a JPEG, PNG, WebP or AVIF file. **Use the painting** goes back. |
 | Picture visibility | How much of the picture shows behind conversations and panels: **Low**, **Medium** or **High**. |
 | Picture position | Which part stays in view when the window has another shape than the picture. |
@@ -59,7 +59,7 @@ You can also ask Hermes in chat for another accent colour. Atrium takes it over 
 ## What it touches on your computer
 
 - **Network:** no requests. A picture has to be a file on this computer. Web addresses and network shares are refused. Atrium cannot tell a mapped network drive from a disk, so a picture you choose there is read over your network.
-- **Files:** Hermes reads the picture on screen, either a shipped one or the one you chose. Atrium writes no files.
+- **Files:** Hermes reads the picture on screen, either a shipped one or the one you chose. Atrium's settings page also shows a small copy of each shipped painting. Atrium writes no files.
 - **Storage:** the settings above for each look, with the path of a picture you chose, in the app's local storage.
 - **App state:** the name of the theme in use and whether it is light or dark, for Atrium's settings page.
 
@@ -84,7 +84,9 @@ The paintings are in the public domain (the last of the painters, Wyllie, died i
 | `john-frederick-kensett-passing-off-of-the-storm.jpg` | [The Metropolitan Museum of Art, on Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Passing_off_of_the_Storm_MET_ap74.27.jpg) |
 | `vilhelm-hammershoi-landscape.jpg` | [Thielska Galleriet, on Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Vilhelm_Hammersh%C3%B8i,_Landscape,_1900,_118,_Thielska_Galleriet.jpg) |
 
-The Gruvbox colours are from [gruvbox](https://github.com/morhetz/gruvbox) by Pavel Pertsev.
+`desktop/assets/thumbnails/` has a small copy of each painting, made from the same file.
+
+The Gruvbox colours in Atrium Backwater are from [gruvbox](https://github.com/morhetz/gruvbox) by Pavel Pertsev.
 
 ## Development
 

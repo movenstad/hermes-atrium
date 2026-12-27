@@ -57,7 +57,6 @@ export const load = async ({ stored = {}, root = '/plugins', theme = 'hermes-atr
   const out = { themes: {}, stored: { ...stored }, requested: [] }
   const sdk = {
     THEMES_AREA: 'themes', Button: 'Button', ColorSwatches: 'ColorSwatches', ListRow: 'ListRow', SegmentedControl: 'SegmentedControl',
-    Select: 'Select', SelectContent: 'SelectContent', SelectItem: 'SelectItem', SelectTrigger: 'SelectTrigger', SelectValue: 'SelectValue',
     hexToOklch, oklchToHex, retintTheme,
     atom: v => ({ get: () => v, set: n => { v = n } }),
     useValue: a => a.get(), useTheme: () => ({ themeName: theme, renderedMode: mode }),
@@ -77,7 +76,7 @@ export const load = async ({ stored = {}, root = '/plugins', theme = 'hermes-atr
     registerSettingsPage: page => { out.page = page }
   })
   await new Promise(done => setTimeout(done))
-  // The settings page as { row title: { description, action } }, drawn from the current state.
+  // The settings page as { row title: { description, action, below } }, drawn from the current state.
   out.rows = () => {
     const { type, props } = out.page.render()
     return Object.fromEntries(type(props).props.children.flat().filter(Boolean).map(row => [row.props.title, row.props]))
