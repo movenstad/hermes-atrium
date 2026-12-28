@@ -159,8 +159,10 @@ const paint = (look, { panel, accent }) => {
   }
 }
 
-// A file on this computer as a CSS url, or '' for a network share or a relative path.
+// A file on this computer as a CSS url, or '' for a network share, a relative path or anything that cannot be a URL.
 const cssFile = path => {
+  // encodeURI throws on half of a surrogate pair, and a saved value can be damaged.
+  if (typeof path !== 'string' || !path.isWellFormed()) return ''
   const p = path.replace(/\\/g, '/')
   if (!/^(?:[a-z]:)?\/(?!\/)/i.test(p)) return ''
   return `url("file://${p.startsWith('/') ? '' : '/'}${encodeURI(p).replace(/[#?"]/g, encodeURIComponent)}")`
@@ -298,7 +300,7 @@ export default {
           below: jsx('div', { role: 'group', 'aria-label': 'Look', className: 'mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3', children: Object.entries(LOOKS).map(card) })
         }, 'Look'),
         LOOKS[name] && [
-          row('Picture', mine.picture || 'The painting it ships with', jsxs('div', { className: 'flex gap-2', children: [
+          row('Picture', (typeof mine.picture === 'string' && mine.picture) || 'The painting it ships with', jsxs('div', { className: 'flex gap-2', children: [
             jsx(Button, { variant: 'secondary', onClick: pick, children: 'Choose picture…' }),
             mine.picture && jsx(Button, { variant: 'ghost', onClick: () => change({ picture: '' }), children: 'Use the painting' })
           ] })),

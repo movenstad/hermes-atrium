@@ -327,6 +327,41 @@ test('a saved picture that is refused leaves the painting and its text on the ca
   }
 })
 
+// Half of a surrogate pair cannot be written in a URL. The settings page saves text only, so the others take damaged storage.
+const halves = ['C:\\pics\\a\ud800.jpg', '/home/me/\udc00.jpg', '/home/me/\udf0a\ud83c.jpg']
+const unreadable = [...halves, 5, true, {}, [], ['/home/me/cat.jpg'], { toString: 1, valueOf: 1 }]
+
+test('a saved picture that cannot be read leaves every look as it was, and can be cleared', async () => {
+  const plain = await load()
+  for (const look of ['hermes-atrium', 'hermes-atrium-hills']) for (const picture of unreadable) {
+    const p = await load({ theme: look, stored: { looks: { [look]: { picture } } } }), what = `${look} ${JSON.stringify(picture)}`
+    assert.deepEqual(p.themes, plain.themes, what)
+    assert.deepEqual(faces(p), faces(plain), what)
+    // React cannot draw an object, and one on the page would take the whole page with it.
+    assert.equal(typeof p.rows().Picture.description, 'string', what)
+    buttons(p)[1]()
+    assert.deepEqual(p.stored.looks, { [look]: { picture: '' } }, what)
+  }
+})
+
+test('choosing a file with a broken name keeps the painting and a page that works', async () => {
+  for (const picked of halves) {
+    const p = await load({ picked }), themes = { ...p.themes }, before = faces(p)
+    await buttons(p)[0]()
+    assert.deepEqual(p.themes, themes)
+    assert.deepEqual(faces(p), before)
+    buttons(p)[1]()
+    assert.deepEqual(p.stored.looks, { 'hermes-atrium': { picture: '' } })
+  }
+})
+
+test('a file name with an emoji is painted', async () => {
+  const p = await load({ picked: '/home/me/\u{1f30a}.jpg' })
+  await buttons(p)[0]()
+  assert.ok(p.themes['hermes-atrium'].customCSS.includes('url("file:///home/me/%F0%9F%8C%8A.jpg") 50% 50% /'))
+  assert.deepEqual(shown(p), painted(p))
+})
+
 test("own pictures show with a chat accent, with one of Hermes's own themes and before the paintings are found", async () => {
   const stored = { looks: { 'hermes-atrium': { picture: '/home/me/cat.jpg' } }, started: true }, i = names.indexOf('hermes-atrium')
   for (const options of [{ theme: 'hermes-atrium-accent-ff00aa' }, { theme: 'nous' }, { root: new Promise(() => {}) }]) {
