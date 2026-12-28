@@ -166,8 +166,8 @@ const cssFile = path => {
   return `url("file://${p.startsWith('/') ? '' : '/'}${encodeURI(p).replace(/[#?"]/g, encodeURIComponent)}")`
 }
 
-// What a look shows and where, for its theme and its card. `folder` has the paintings or their thumbnails.
-const shows = (look, { picture, at }, folder) => {
+// A look's theme and its card both ask here, so that they show the same. `folder` has the paintings or their thumbnails.
+const pictureOf = (look, { picture, at }, folder) => {
   const own = cssFile(picture || '')
   return { own, image: own || cssFile(folder + look.file), at: at || (own ? '50% 50%' : look.at) }
 }
@@ -226,7 +226,8 @@ export default {
     const publish = () => {
       ctx.registerMany(Object.entries(LOOKS).map(([name, look]) => {
         const settings = saved.get()[name] ?? {}
-        const { veil = '94' } = settings, { image, at } = shows(look, settings, assets.get())
+        const { veil = '94' } = settings
+        const { image, at } = pictureOf(look, settings, assets.get())
         return { id: name, area: THEMES_AREA, data: {
           name, label: look.label, description: look.about, ...paint(look, settings),
           customCSS: css(look, image || 'linear-gradient(transparent)', at, veil)
@@ -276,7 +277,7 @@ export default {
       }
       // The border, surface and text classes are those of Hermes's own theme cards. A plugin cannot add any to its build.
       const card = ([id, look]) => {
-        const { own, image, at } = shows(look, all[id] ?? {}, `${folder}thumbnails/`)
+        const { own, image, at } = pictureOf(look, all[id] ?? {}, `${folder}thumbnails/`)
         return jsxs('button', {
           type: 'button', 'aria-pressed': id === name,
           className: `flex w-full flex-col rounded-lg border p-2 text-left transition-colors ${id === name

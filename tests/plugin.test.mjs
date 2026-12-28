@@ -9,6 +9,7 @@ const names = ['hermes-atrium-bognor', 'hermes-atrium-nocturne', 'hermes-atrium-
 const cards = p => p.rows().Look.below.props.children.map(({ type, props: { children: [image, ...lines], ...props } }) =>
   ({ type, ...props, image: image.props.style.background, text: lines.map(line => line.props.children) }))
 const labels = ['Bognor', 'Nocturne', 'Seashore', 'Dresden', 'Stalheim', 'Backwater', 'Calm Sea', 'Passing Storm', 'Watzmann', 'Hills']
+const faces = p => cards(p).map(({ image, text }) => ({ image, text }))
 // The picture and position on each card, and what they should be: those in the look's theme, with the thumbnail for a painting.
 const shown = p => cards(p).map(({ image }) => image.slice(0, image.lastIndexOf(' ')))
 const painted = p => names.map(name => p.themes[name].customCSS.match(/(url\("[^"]+"\) \S+ \S+ \/ cover) no-repeat/)[1].replace('/assets/', '/assets/thumbnails/'))
@@ -295,16 +296,16 @@ test("every card shows the user's own picture as its look does, in both modes", 
 })
 
 test('choosing a picture and going back changes the card in use on an open page, and no other', async () => {
-  const p = await load({ picked: 'D:\\cat.jpg' }), before = cards(p), at = names.indexOf('hermes-atrium')
-  const others = () => cards(p).filter((_, i) => i !== at).map(({ image, text }) => ({ image, text }))
+  const p = await load({ picked: 'D:\\cat.jpg' }), before = faces(p), i = names.indexOf('hermes-atrium')
+  const others = () => faces(p).filter((_, other) => other !== i)
   const rest = others()
   await buttons(p)[0]()
   assert.equal(p.redraws, 1)
-  assert.deepEqual([cards(p)[at].image, cards(p)[at].text], ['url("file:///D:/cat.jpg") 50% 50% / cover #282828', ['Backwater', 'Your picture']])
+  assert.deepEqual(faces(p)[i], { image: 'url("file:///D:/cat.jpg") 50% 50% / cover #282828', text: ['Backwater', 'Your picture'] })
   assert.deepEqual(others(), rest)
   buttons(p)[1]()
   assert.equal(p.redraws, 2)
-  assert.deepEqual([cards(p)[at].image, cards(p)[at].text], [before[at].image, before[at].text])
+  assert.deepEqual(faces(p)[i], before[i])
 })
 
 test('a card follows Picture position as the window does, for a painting and for an own picture', async () => {
@@ -319,20 +320,21 @@ test('a card follows Picture position as the window does, for a painting and for
 })
 
 test('a saved picture that is refused leaves the painting and its text on the card', async () => {
-  const plain = cards(await load()).map(({ image, text }) => ({ image, text }))
+  const plain = faces(await load())
   for (const picture of ['https://example.com/a.jpg', '//server/a.jpg', '\\\\server\\a.jpg', 'a.jpg', 'file:///a.jpg']) {
     const p = await load({ stored: { looks: Object.fromEntries(names.map(name => [name, { picture }])) } })
-    assert.deepEqual(cards(p).map(({ image, text }) => ({ image, text })), plain, picture)
+    assert.deepEqual(faces(p), plain, picture)
   }
 })
 
 test("own pictures show with a chat accent, with one of Hermes's own themes and before the paintings are found", async () => {
-  const stored = { looks: { 'hermes-atrium': { picture: '/home/me/cat.jpg' } }, started: true }, at = names.indexOf('hermes-atrium')
+  const stored = { looks: { 'hermes-atrium': { picture: '/home/me/cat.jpg' } }, started: true }, i = names.indexOf('hermes-atrium')
   for (const options of [{ theme: 'hermes-atrium-accent-ff00aa' }, { theme: 'nous' }, { root: new Promise(() => {}) }]) {
-    const p = await load({ stored, ...options }), card = cards(p)[at]
-    assert.deepEqual([card.image, card.text], ['url("file:///home/me/cat.jpg") 50% 50% / cover #282828', ['Backwater', 'Your picture']])
-    card.onClick()
-    assert.deepEqual(p.requested, options.theme === 'nous' ? ['hermes-atrium'] : [], 'an accent set in chat is kept')
+    const p = await load({ stored, ...options })
+    assert.deepEqual(faces(p)[i], { image: 'url("file:///home/me/cat.jpg") 50% 50% / cover #282828', text: ['Backwater', 'Your picture'] })
+    // Only another theme's card asks for the look, so that a chat accent is kept.
+    cards(p)[i].onClick()
+    assert.deepEqual(p.requested, options.theme === 'nous' ? ['hermes-atrium'] : [])
   }
 })
 
