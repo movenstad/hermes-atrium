@@ -327,7 +327,7 @@ test('a saved picture that is refused leaves the painting and its text on the ca
   }
 })
 
-// Half of a surrogate pair cannot be written in a URL. The settings page saves text only, so the others take damaged storage.
+// Half of a surrogate pair cannot be written in a URL. Values that are not text can only come from damaged storage.
 const halves = ['C:\\pics\\a\ud800.jpg', '/home/me/\udc00.jpg', '/home/me/\udf0a\ud83c.jpg']
 const unreadable = [...halves, 5, true, {}, [], ['/home/me/cat.jpg'], { toString: 1, valueOf: 1 }]
 
