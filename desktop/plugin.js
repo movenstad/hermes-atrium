@@ -166,6 +166,12 @@ const cssFile = path => {
   return `url("file://${p.startsWith('/') ? '' : '/'}${encodeURI(p).replace(/[#?"]/g, encodeURIComponent)}")`
 }
 
+// What a look shows and where, for its theme and its card. `folder` has the paintings or their thumbnails.
+const shows = (look, { picture, at }, folder) => {
+  const own = cssFile(picture || '')
+  return { own, image: own || cssFile(folder + look.file), at: at || (own ? '50% 50%' : look.at) }
+}
+
 // Hermes gives a plugin's theme an empty artwork layer. The repeated :root outranks the rule that empties it.
 const css = (look, picture, at, veil) => {
   const on = mode => `:root:root:root:root[data-shell='portal']${mode}`
@@ -220,12 +226,10 @@ export default {
     const publish = () => {
       ctx.registerMany(Object.entries(LOOKS).map(([name, look]) => {
         const settings = saved.get()[name] ?? {}
-        const { picture, at, veil = '94' } = settings
-        const mine = cssFile(picture || '')
-        const image = mine || cssFile(assets.get() + look.file) || 'linear-gradient(transparent)'
+        const { veil = '94' } = settings, { image, at } = shows(look, settings, assets.get())
         return { id: name, area: THEMES_AREA, data: {
           name, label: look.label, description: look.about, ...paint(look, settings),
-          customCSS: css(look, image, at || (mine ? '50% 50%' : look.at), veil)
+          customCSS: css(look, image || 'linear-gradient(transparent)', at, veil)
         } }
       }))
     }
@@ -271,19 +275,22 @@ export default {
         ] }))
       }
       // The border, surface and text classes are those of Hermes's own theme cards. A plugin cannot add any to its build.
-      const card = ([id, look]) => jsxs('button', {
-        type: 'button', 'aria-pressed': id === name,
-        className: `flex w-full flex-col rounded-lg border p-2 text-left transition-colors ${id === name
-          ? 'border-primary bg-primary/[0.06] ring-2 ring-primary/20' : 'border-(--ui-stroke-tertiary) bg-(--ui-bg-quinary) hover:bg-(--chrome-action-hover)'}`,
-        // Asking for the look in use would throw away an accent set in chat.
-        onClick: () => id !== name && requestTheme(id),
-        children: [
-          jsx('span', { className: 'aspect-video w-full rounded-md', style: { background: `${cssFile(`${folder}thumbnails/${look.file}`)} ${look.at} / cover ${look[renderedMode].colors[0]}` } }),
-          jsx('span', { className: 'mt-3 px-1 text-[length:var(--conversation-text-font-size)] font-medium', children: look.label.replace('Atrium ', '') }),
-          ...[look.title, look.by].map(text =>
-            jsx('span', { className: 'mt-0.5 px-1 text-[length:var(--conversation-caption-font-size)] leading-(--conversation-caption-line-height) text-(--ui-text-tertiary)', children: text }, text))
-        ]
-      }, id)
+      const card = ([id, look]) => {
+        const { own, image, at } = shows(look, all[id] ?? {}, `${folder}thumbnails/`)
+        return jsxs('button', {
+          type: 'button', 'aria-pressed': id === name,
+          className: `flex w-full flex-col rounded-lg border p-2 text-left transition-colors ${id === name
+            ? 'border-primary bg-primary/[0.06] ring-2 ring-primary/20' : 'border-(--ui-stroke-tertiary) bg-(--ui-bg-quinary) hover:bg-(--chrome-action-hover)'}`,
+          // Asking for the look in use would throw away an accent set in chat.
+          onClick: () => id !== name && requestTheme(id),
+          children: [
+            jsx('span', { className: 'aspect-video w-full rounded-md', style: { background: `${image} ${at} / cover ${look[renderedMode].colors[0]}` } }),
+            jsx('span', { className: 'mt-3 px-1 text-[length:var(--conversation-text-font-size)] font-medium', children: look.label.replace('Atrium ', '') }),
+            ...(own ? ['Your picture'] : [look.title, look.by]).map(text =>
+              jsx('span', { className: 'mt-0.5 px-1 text-[length:var(--conversation-caption-font-size)] leading-(--conversation-caption-line-height) text-(--ui-text-tertiary)', children: text }, text))
+          ]
+        }, id)
+      }
       return jsxs('div', { children: [
         jsx(ListRow, {
           title: 'Look', description: 'Also under Settings, Appearance, with Hermes\'s own themes.', wide: true,

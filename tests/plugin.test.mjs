@@ -5,9 +5,13 @@ import { hexToOklch, load } from './load.mjs'
 
 const names = ['hermes-atrium-bognor', 'hermes-atrium-nocturne', 'hermes-atrium-seashore', 'hermes-atrium-dresden', 'hermes-atrium-stalheim',
   'hermes-atrium', 'hermes-atrium-calm-sea', 'hermes-atrium-passing-storm', 'hermes-atrium-watzmann', 'hermes-atrium-hills']
-// A card is a button with the thumbnail and three lines of text.
+// A card is a button with its picture and lines of text.
 const cards = p => p.rows().Look.below.props.children.map(({ type, props: { children: [image, ...lines], ...props } }) =>
   ({ type, ...props, image: image.props.style.background, text: lines.map(line => line.props.children) }))
+const labels = ['Bognor', 'Nocturne', 'Seashore', 'Dresden', 'Stalheim', 'Backwater', 'Calm Sea', 'Passing Storm', 'Watzmann', 'Hills']
+// The picture and position on each card, and what they should be: those in the look's theme, with the thumbnail for a painting.
+const shown = p => cards(p).map(({ image }) => image.slice(0, image.lastIndexOf(' ')))
+const painted = p => names.map(name => p.themes[name].customCSS.match(/(url\("[^"]+"\) \S+ \S+ \/ cover) no-repeat/)[1].replace('/assets/', '/assets/thumbnails/'))
 const marked = p => cards(p).flatMap((card, i) => card['aria-pressed'] ? names[i] : [])
 const buttons = p => p.rows().Picture.action.props.children.filter(Boolean).map(b => b.props.onClick)
 // The colours each look ships with, dark and light, in the order of `slots`.
@@ -276,9 +280,60 @@ test('a card turns its look on, and the card in use does nothing', async () => {
   }
 })
 
-test("a card keeps the painting when the look has the user's picture and position", async () => {
-  const p = await load({ stored: { looks: { 'hermes-atrium': { picture: '/home/me/cat.jpg', at: '0% 0%' } } } })
-  assert.deepEqual(cards(p).map(card => card.image), cards(await load()).map(card => card.image))
+test("every card shows the user's own picture as its look does, in both modes", async () => {
+  const files = ['a.jpg', 'b.jpeg', 'c.png', 'd.webp', 'e.avif', 'f/g.JPG', 'my "best" one.jpg', '100% #1.png', "it's (new).jpg", 'blåbær.jpg']
+  const urls = ['a.jpg', 'b.jpeg', 'c.png', 'd.webp', 'e.avif', 'f/g.JPG', 'my%20%22best%22%20one.jpg', '100%25%20%231.png', "it's%20(new).jpg", 'bl%C3%A5b%C3%A6r.jpg']
+  const steps = ['', '0% 0%', '50% 50%', '100% 100%']
+  const looks = Object.fromEntries(names.map((name, i) => [name, { picture: `/home/me/${files[i]}`, at: steps[i % 4] }]))
+  for (const mode of ['dark', 'light']) {
+    const p = await load({ mode, stored: { looks } })
+    assert.deepEqual(shown(p), painted(p))
+    assert.deepEqual(shown(p), urls.map((url, i) => `url("file:///home/me/${url}") ${steps[i % 4] || '50% 50%'} / cover`))
+    assert.deepEqual(cards(p).map(card => card.text), labels.map(label => [label, 'Your picture']))
+    names.forEach((name, i) => assert.ok(cards(p)[i].image.endsWith(` / cover ${shipped[name][mode === 'dark' ? 0 : 1].slice(0, 7)}`), name))
+  }
+})
+
+test('choosing a picture and going back changes the card in use on an open page, and no other', async () => {
+  const p = await load({ picked: 'D:\\cat.jpg' }), before = cards(p), at = names.indexOf('hermes-atrium')
+  const others = () => cards(p).filter((_, i) => i !== at).map(({ image, text }) => ({ image, text }))
+  const rest = others()
+  await buttons(p)[0]()
+  assert.equal(p.redraws, 1)
+  assert.deepEqual([cards(p)[at].image, cards(p)[at].text], ['url("file:///D:/cat.jpg") 50% 50% / cover #282828', ['Backwater', 'Your picture']])
+  assert.deepEqual(others(), rest)
+  buttons(p)[1]()
+  assert.equal(p.redraws, 2)
+  assert.deepEqual([cards(p)[at].image, cards(p)[at].text], [before[at].image, before[at].text])
+})
+
+test('a card follows Picture position as the window does, for a painting and for an own picture', async () => {
+  for (const theme of names) for (const picture of ['', '/home/me/cat.jpg']) {
+    const p = await load({ theme, stored: { looks: { [theme]: { picture } } } }), before = shown(p), i = names.indexOf(theme)
+    for (const { id } of p.rows()['Picture position'].action.props.options) {
+      set(p, 'Picture position', id)
+      assert.deepEqual(shown(p), painted(p))
+      assert.deepEqual(shown(p), before.with(i, id ? before[i].replace(/\S+ \S+ \/ cover$/, `${id} / cover`) : before[i]), `${theme} ${picture} ${id}`)
+    }
+  }
+})
+
+test('a saved picture that is refused leaves the painting and its text on the card', async () => {
+  const plain = cards(await load()).map(({ image, text }) => ({ image, text }))
+  for (const picture of ['https://example.com/a.jpg', '//server/a.jpg', '\\\\server\\a.jpg', 'a.jpg', 'file:///a.jpg']) {
+    const p = await load({ stored: { looks: Object.fromEntries(names.map(name => [name, { picture }])) } })
+    assert.deepEqual(cards(p).map(({ image, text }) => ({ image, text })), plain, picture)
+  }
+})
+
+test("own pictures show with a chat accent, with one of Hermes's own themes and before the paintings are found", async () => {
+  const stored = { looks: { 'hermes-atrium': { picture: '/home/me/cat.jpg' } }, started: true }, at = names.indexOf('hermes-atrium')
+  for (const options of [{ theme: 'hermes-atrium-accent-ff00aa' }, { theme: 'nous' }, { root: new Promise(() => {}) }]) {
+    const p = await load({ stored, ...options }), card = cards(p)[at]
+    assert.deepEqual([card.image, card.text], ['url("file:///home/me/cat.jpg") 50% 50% / cover #282828', ['Backwater', 'Your picture']])
+    card.onClick()
+    assert.deepEqual(p.requested, options.theme === 'nous' ? ['hermes-atrium'] : [], 'an accent set in chat is kept')
+  }
 })
 
 test("cards have the look's own colour until the thumbnails are found, also on an open page", async () => {

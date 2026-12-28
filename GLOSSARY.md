@@ -9,7 +9,7 @@ _Avoid_: preset, skin.
 **Painting**: the picture a look ships with, in `desktop/assets/`.
 
 **Thumbnail**: a small copy of a whole painting, in `desktop/assets/thumbnails/` under the same file
-name. The cards on the settings page show it.
+name. The card on the settings page shows it when the look has no picture of the user's own.
 
 **Picture**: what a look shows behind the window. The painting, or a file the user chose.
 _Avoid_: background (Hermes uses it for a colour), wallpaper.

@@ -17,6 +17,7 @@ sitting.
 | 2.3.0 | The Look row is a gallery: a card for each look with a small copy of its painting, the title, the painter and the year (#51). The looks go from night to day, on the page and in Hermes's theme list, and their descriptions name the painting. Atrium Gruvbox is now called Atrium Backwater, with the same colours |
 | 2.4.0 | Terminal colours for every look, made by one rule, in light and dark (#52). Backwater has Gruvbox's own. Text follows Panel colour, and the cursor and the selection follow Accent. There is no new setting. Hermes repaints an open terminal of the agent's only when the theme or mode changes |
 | 2.5.0 | The first time Atrium is enabled, it switches Hermes to Watzmann, once (#53). It does not when there are saved looks, when its folder is not found, or where the paintings cannot be shown: a folder on a network share, or a browser tab. The README points to Picture visibility near the top |
+| 2.6.0 | A card shows the picture its look really uses, at the position it really uses (#57). With the user's own picture, "Your picture" replaces the painting's title, painter and year. The card loads the file at full size, since the SDK has no way to make a small copy. The themes are unchanged |
 
 ## Next
 

@@ -43,10 +43,10 @@ Atrium's page changes the look you have on. Each look keeps its own settings.
 
 | Setting | What it does |
 | --- | --- |
-| Look | A card for each of the ten themes, with its painting. Click one to turn it on. |
+| Look | A card for each of the ten themes, with the picture it shows: its painting, or your own. Click one to turn it on. |
 | Picture | **Choose picture…** takes a JPEG, PNG, WebP or AVIF file. **Use the painting** goes back. |
 | Picture visibility | How much of the picture shows behind conversations and panels: **Low**, **Medium** or **High**. |
-| Picture position | Which part stays in view when the window has another shape than the picture. |
+| Picture position | Which part stays in view when the window has another shape than the picture. The look's card follows it too. |
 | Panel colour | Tints the panels, edges and text. In light mode, very light panels also get a little darker, so the colour shows. Pick a swatch or **Choose your own…**. **Use the look's own** goes back. |
 | Accent | The colour of buttons, links and highlights, and of the cursor and the selection in the terminal. Pick a swatch or **Choose your own…**. **Use the look's own** goes back. |
 
@@ -54,7 +54,7 @@ The swatches show the colour you get in the mode you are in, so they change betw
 
 Text is meant to stay readable at every step, over any picture. An accent that would be hard to read is made lighter or darker, but links can still be hard to read over a busy picture, most of all with **High** picture visibility.
 
-Hermes reads your picture from where it is, so if you move or delete it, the theme shows a plain background until you choose again.
+Hermes reads your picture from where it is, so if you move or delete it, the theme and its card show a plain colour until you choose again.
 
 You can also ask Hermes in chat for another accent colour. Atrium takes it over as the look's accent the next time you change something on its page. The terminal's cursor changes then too.
 
@@ -62,8 +62,8 @@ You can also ask Hermes in chat for another accent colour. Atrium takes it over 
 
 ## What it touches on your computer
 
-- **Network:** no requests. A picture has to be a file on this computer. Web addresses and network shares are refused. Atrium cannot tell a mapped network drive from a disk, so a picture you choose there is read over your network.
-- **Files:** Hermes reads the picture on screen, either a shipped one or the one you chose. Atrium's settings page also shows a small copy of each shipped painting. Atrium writes no files.
+- **Network:** no requests. A picture has to be a file on this computer. Web addresses and network shares are refused. Atrium cannot tell a mapped network drive from a disk, so a picture you choose there is read over your network. That happens when its look is on, and when Atrium's settings page is open, whichever look is on.
+- **Files:** Hermes reads the picture on screen, either a shipped one or the one you chose. Atrium's settings page also reads your own picture for every look that has one, not only for the look in use, and a small copy of the painting for the others. Atrium writes no files.
 - **Storage:** the settings above for each look, with the path of a picture you chose, in the app's local storage. Also one value that says Atrium's first start is over, so that it does not switch the theme below again.
 - **Theme:** the first time it is enabled, Atrium switches Hermes to Atrium Watzmann, once. Hermes saves that like a theme you pick yourself, so the default agent and agents without a theme of their own get it too. Atrium does not switch if you already have saved Atrium settings, if it cannot find the folder with its paintings, if that folder is on a network share, or when Hermes runs in a browser tab, which cannot show them.
 - **App state:** the name of the theme in use and whether it is light or dark, for Atrium's settings page.
