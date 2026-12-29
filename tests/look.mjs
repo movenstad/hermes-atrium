@@ -110,7 +110,9 @@ const ids = Object.keys(plain.themes)
 const always = [['.discovery-splash-layer'], ['[data-slot=aui_sticky-prompt-edge]'], ['[data-slot=composer-dock]', '::before']]
 const painters = {
   '': [...always, ['[data-contrib-shell]'], ['[data-page-surface]'], ['[data-slot=page-toolbar]']],
-  sidebar: [...always, ['[data-page-surface]', '::after'], ['[data-zone-pane=chat]', '::after'], ['[data-zone-pane=files]', '::after']]
+  sidebar: [...always, ['[data-page-surface]', '::after'], ['[data-zone-pane=chat]', '::after'], ['[data-zone-pane=files]', '::after']],
+  // Drawn with a new chat. A conversation keeps its cover here.
+  window: [['[data-page-surface]'], ['[data-zone-pane=chat]']]
 }
 const parts = {
   '[data-contrib-shell]': `<div data-overlay-surface data-page-surface><div data-slot=page-toolbar></div></div>
@@ -120,7 +122,8 @@ const parts = {
     <div class=dock data-slot=composer-dock data-redesigned-composer></div><div data-slot=aui_sticky-prompt-edge></div>`
 }
 for (const [glass, list] of Object.entries(painters)) {
-  await draw(plain.themes[inUse], 'dark', glass, false, `artwork${glass && '-glass'}`)
+  const name = `artwork${glass && `-${glass}-glass`}`
+  await draw(plain.themes[inUse], 'dark', glass, glass === 'window', name)
   const wrong = await tab.evaluate(([list, parts]) => {
     for (const [parent, html] of Object.entries(parts)) document.querySelector(parent).insertAdjacentHTML('beforeend', html)
     const [, at] = document.querySelector('style').textContent.match(/"\) (\S+ \S+) \/ cover/)
@@ -136,7 +139,7 @@ for (const [glass, list] of Object.entries(painters)) {
     return covered || getComputedStyle(frame).overflow !== 'clip' ? [...found, 'frame corners'] : found
   }, [list, parts])
   if (wrong.length) process.exitCode = 1
-  console.log(`artwork${glass && '-glass'}`.padEnd(48), wrong.length ? `WRONG ${wrong.join(', ')}` : 'ok')
+  console.log(name.padEnd(48), wrong.length ? `WRONG ${wrong.join(', ')}` : 'ok')
 }
 // A new chat shows the bare picture, so nothing may be painted under its composer. That strip is only on screen in a low window.
 await draw(plain.themes[inUse], 'light', '', true, 'artwork-new-chat')
