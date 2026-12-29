@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/banner.jpg" alt="Hermes Atrium: ten themes with a painting behind the window" width="100%"></p>
+<p align="center"><img src="assets/banner.jpg" alt="Hermes Atrium: ten Hermes windows, one for each theme, five in dark mode and five in light mode" width="100%"></p>
 
 # Hermes Atrium
 
