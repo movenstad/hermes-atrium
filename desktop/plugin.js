@@ -212,6 +212,10 @@ ${on('')} :is([data-slot='global-nav'], [data-slot='portal-status-bar']) {
 ${on('[data-hermes-glass]')} body {
   background: linear-gradient(var(--portal-sidebar-panel-background)), var(--artwork-paint);
 }
+/* With Window Glass on the whole window, that cover would hide the picture in a new chat and around a page too. */
+${on("[data-hermes-glass-scope='window']")} :is([data-overlay-surface][data-page-surface], [data-tree-group]:not([data-zone-page]):has([data-chat-landing='true'])) {
+  background: var(--artwork-paint);
+}
 /* Hermes 1.1.2 moves its own artwork inside pages, splashes and glass panels. The picture belongs to the window, so it stays put. */
 ${on(':root')} :is([data-overlay-surface][data-page-surface], [data-slot='page-toolbar'], .discovery-splash-layer),
 ${on(':root')} :is([data-tree-group], [data-overlay-surface][data-page-surface])::after {
