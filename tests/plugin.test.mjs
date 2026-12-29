@@ -465,10 +465,10 @@ test('a damaged colour setting leaves the terminal as it was', async () => {
     assert.deepEqual(terminals((await load({ stored: { looks: { [look]: { panel: bad, accent: bad } } } })).themes[look]), own, JSON.stringify(bad))
 })
 
-test('the first start asks for Watzmann once, with its painting, and later starts leave the theme alone', async () => {
+test('the first start asks for Calm Sea once, with its painting, and later starts leave the theme alone', async () => {
   const p = await load({ stored: {}, theme: 'nous' })
-  assert.deepEqual(p.requested, ['hermes-atrium-watzmann'])
-  assert.match(p.requestedCSS, /assets\/johan-christian-dahl-the-watzmann\.jpg/)
+  assert.deepEqual(p.requested, ['hermes-atrium-calm-sea'])
+  assert.match(p.requestedCSS, /assets\/gustave-courbet-calm-sea\.jpg/)
   assert.deepEqual(p.stored, { started: true })
   // Off and on again, a restart and an update are all a new start with the same storage.
   for (const theme of ['nous', 'hermes-atrium-hills']) {
@@ -494,7 +494,7 @@ test('no switch without the painting, and the next start tries again', async () 
   for (const p of [none, tab, share, unknown]) {
     assert.deepEqual(p.requested, [])
     assert.deepEqual(p.stored, {})
-    assert.deepEqual((await load({ stored: p.stored })).requested, ['hermes-atrium-watzmann'])
+    assert.deepEqual((await load({ stored: p.stored })).requested, ['hermes-atrium-calm-sea'])
   }
 })
 
