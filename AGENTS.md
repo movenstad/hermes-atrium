@@ -82,8 +82,6 @@ puts into the theme.
 
 ## Ground rules
 
-- The plugin is not released and not submitted to the marketplace. Docs must not
-  say it is.
 - Don't commit generated output, screenshots or test scaffolding. Pictures for
   the README go in `docs/images/`, a few hundred KB each.
 - No personal notes, names or handles in code or comments.

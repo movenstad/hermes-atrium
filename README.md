@@ -1,8 +1,16 @@
+<p align="center"><img src="assets/banner.jpg" alt="Hermes Atrium: ten themes with a painting behind the window" width="100%"></p>
+
 # Hermes Atrium
 
 Ten themes for the Hermes desktop app, each with a painting behind the window. You can swap any of the paintings for a picture of your own.
 
-> **Status: not released yet.** Hermes Atrium is still in development. It has not been published or submitted to the Hermes plugin marketplace. For now it installs straight from this repository.
+![A new chat in Hermes with the painting The Backwater filling the window, behind dark side panels](docs/images/backwater.jpg)
+
+Atrium Backwater in dark mode, in a new chat.
+
+![A conversation with a heading, a list and a code block on pale panels, with the mountain Watzmann faint behind the text](docs/images/watzmann.jpg)
+
+Atrium Watzmann in light mode, in a conversation.
 
 | Theme | Painting | Dark | Light |
 | --- | --- | --- | --- |
@@ -21,6 +29,14 @@ The themes go from night to day. Bognor, Nocturne, Seashore, Calm Sea, Passing S
 
 A new chat shows the painting in full. Once there is something to read, the theme's own colour covers most of it, so text stays easy to read. If text is still hard to read, or you want to see more of the painting, change **Picture visibility** under **Settings**, **Plugins**, **Atrium**. **Low** is the default and the easiest to read.
 
+![The same conversation on dark olive panels, with the valley and mountains of Stalheim showing through](docs/images/stalheim.jpg)
+
+Atrium Stalheim in dark mode, in a conversation, with Picture visibility on **High**. The other pictures here use the default, **Low**.
+
+![A new chat with Dresden by moonlight filling the window, beside pale side panels](docs/images/dresden.jpg)
+
+Atrium Dresden in light mode, in a new chat.
+
 The terminal in Hermes follows the look too. Red, green and the other colours are calm, and a little stronger in looks with a strong accent. Backwater has the Gruvbox ones. Hermes makes a colour lighter or darker where it would be hard to read. Plain text has the look's text colour, and the cursor and the selection its accent. If you change the panel colour or accent while a terminal the agent runs is open, that terminal shows it after you switch theme or mode, or open it again.
 
 ## Install
@@ -33,13 +49,17 @@ hermes plugins install movenstad/hermes-atrium
 
 Then enable it among your installed plugins in **Hermes Market**, or answer yes when the installer asks.
 
-The first time Atrium is enabled, it switches Hermes to the Atrium Watzmann theme. It does this once, and your light or dark mode stays as it was. To go back, pick another theme under **Settings**, **Appearance**. Atrium does not switch it back, also not after a restart, an update, or turning Atrium off and on.
+The first time Atrium is enabled, it switches Hermes to the Atrium Watzmann theme. It does this once, and your light or dark mode stays as it was. To go back, pick another theme under **Settings**, **Appearance**. Atrium does not switch it back, also not after a restart, an update, or turning Atrium off and on. From then on it changes the theme only when you use its settings page.
 
 ## Use
 
 Pick an Atrium theme under **Settings**, **Appearance**, or on Atrium's own page under **Settings**, **Plugins**. Light and dark follow the mode you set in Hermes.
 
 Atrium's page changes the look you have on. Each look keeps its own settings.
+
+![Atrium's settings page with a card for each of the ten looks, showing its painting, title, painter and year](docs/images/settings.jpg)
+
+Atrium's page with Atrium Backwater in dark mode, zoomed out so that all ten looks fit.
 
 | Setting | What it does |
 | --- | --- |
@@ -67,6 +87,14 @@ You can also ask Hermes in chat for another accent colour. Atrium takes it over 
 - **Storage:** the settings above for each look, with the path of a picture you chose, in the app's local storage. Also one value that says Atrium's first start is over, so that it does not switch the theme below again.
 - **Theme:** the first time it is enabled, Atrium switches Hermes to Atrium Watzmann, once. Hermes saves that like a theme you pick yourself, so the default agent and agents without a theme of their own get it too. Atrium does not switch if you already have saved Atrium settings, if it cannot find the folder with its paintings, if that folder is on a network share, or when Hermes runs in a browser tab, which cannot show them.
 - **App state:** the name of the theme in use and whether it is light or dark, for Atrium's settings page.
+
+While an Atrium theme is picked, it changes this in how Hermes looks. Pick another theme and it is gone.
+
+- **Background:** the picture takes the place of Hermes's own background artwork.
+- **Panels:** the sidebar, the menu rail, the status bar and the area behind conversations get a see-through colour from the look.
+- **Faint text:** most of it gets darker in light mode and lighter in dark mode, so that it stays readable.
+- **Window Glass:** when it is on, the picture shows where the desktop would.
+- **Terminal:** text gets the look's own colours.
 
 It uses the app's own bridge for one thing the plugin SDK does not cover: finding the folder Hermes installs plugins in, where its paintings are.
 
