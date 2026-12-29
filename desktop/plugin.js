@@ -212,21 +212,29 @@ ${on('')} :is([data-slot='global-nav'], [data-slot='portal-status-bar']) {
 ${on('[data-hermes-glass]')} body {
   background: linear-gradient(var(--portal-sidebar-panel-background)), var(--artwork-paint);
 }
-/* Hermes moves its own artwork inside pages, splashes and glass panels. The picture belongs to the window, so it stays put. */
+/* Hermes 1.1.2 moves its own artwork inside pages, splashes and glass panels. The picture belongs to the window, so it stays put. */
 ${on(':root')} :is([data-overlay-surface][data-page-surface], [data-slot='page-toolbar'], .discovery-splash-layer),
 ${on(':root')} :is([data-tree-group], [data-overlay-surface][data-page-surface])::after {
   background-position: ${at};
 }
-/* Hermes covers the frame's outer corners with a plain colour, which shows on a picture. Clip them, as Hermes 1.1.1 did. */
+/* Hermes 1.1.2 covers the frame's outer corners with a plain colour, which shows on a picture. It does that because clipping them, as
+   1.1.1 did and this does, can make a scroll start later. */
 @media (min-width: 640px) {
   ${on('')} [data-slot='layout-tree'] { overflow: clip; }
 }
 ${on('')} [data-slot='layout-tree']::before,
 ${on('')} [data-slot='layout-tree']::after { content: none; }
-/* The strips under the composer and a pinned message got the same plain colour. Two :root are enough, and Window Glass can still clear them. */
-:root:root[data-shell='portal'] [data-slot='composer-dock'][data-redesigned-composer]:not([data-popped-out])::before,
+/* Hermes 1.1.2 gives the strips under the composer and a pinned message a plain colour too. A new chat keeps Hermes's own.
+   The specificity is low so that Window Glass can still clear them. */
+:root:root[data-shell='portal'] :where([data-chat-surface]:not([data-chat-landing='true'])) [data-slot='composer-dock'][data-redesigned-composer]:not([data-popped-out])::before,
 :root:root[data-shell='portal'] [data-slot='aui_sticky-prompt-edge'] {
   background: var(--artwork-stage-noise), linear-gradient(var(--artwork-veil)), var(--artwork-paint);
+}
+/* Hermes centres the composer with a transform, and the browser then shrinks the picture to the composer's size. Margins put it in the same place. */
+${on('')} [data-chat-surface]:not([data-chat-landing='true']) [data-slot='composer-dock'][data-redesigned-composer]:not([data-popped-out]) {
+  inset-inline: 0;
+  margin-inline: auto;
+  translate: none;
 }`
 }
 

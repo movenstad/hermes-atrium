@@ -34,8 +34,10 @@ hermes plugins validate .          # needs a hermes CLI
 look at every picture visibility and fails when body text is under 7:1 or the faintest text is
 under 4.5:1. Over a black and white checkerboard, the hardest picture there is, all text must reach
 4.5:1. Every panel swatch and the six strongest colours a user can pick are drawn there too, at High
-picture visibility. It uses an installed Chrome, or the browser named in `HERMES_CHROMIUM`. The page
-it draws is a small copy of Hermes's layout, so a pass does not replace a look at the real app.
+picture visibility. The two `artwork` lines first say whether the picture shows everywhere Hermes
+draws its own artwork, and in the right place. It uses an installed Chrome, or the browser named in
+`HERMES_CHROMIUM`. The page it draws is a small copy of Hermes's layout, so a pass does not replace a
+look at the real app.
 
 CI (`.github/workflows/ci.yml`) runs `check`, `test` and `validate` on every pull request and push
 to `main`. `validate` comes from the hermes-agent commit in `HERMES_AGENT_REF`. Bump that commit in
