@@ -331,6 +331,37 @@ test('a card follows Picture position as the window does, for a painting and for
   }
 })
 
+test("dimming in dark mode can be turned off for the user's own picture, and never for a painting", async () => {
+  const title = 'Dim picture in dark mode', dimmed = [30, 40, 0, 9, 26, 31, 45, 45, 0, 45]
+  // The strength of the dimming in dark mode and in light mode.
+  const scrims = css => [...css.matchAll(/--theme-sidebar-seed\) r g b \/ (\d+)%/g)].map(found => +found[1])
+  for (const [i, theme] of names.entries()) {
+    const p = await load({ theme, picked: '/home/me/cat.jpg' }), now = () => scrims(p.themes[theme].customCSS)
+    assert.deepEqual(now(), [dimmed[i], 0], theme)
+    assert.ok(!p.rows()[title], theme)
+    await buttons(p)[0]()
+    assert.deepEqual(now(), [dimmed[i], 0], theme)
+    // Some looks do not dim, so there is nothing to turn off.
+    assert.equal(Boolean(p.rows()[title]), dimmed[i] > 0, theme)
+    if (!dimmed[i]) continue
+    const { value, options } = p.rows()[title].action.props
+    assert.equal(options.find(o => o.id === value).label, 'On')
+    const others = names.filter(name => name !== theme).map(name => p.themes[name].customCSS)
+    set(p, title, 'off')
+    assert.deepEqual(now(), [0, 0], theme)
+    assert.deepEqual(names.filter(name => name !== theme).map(name => p.themes[name].customCSS), others)
+    assert.deepEqual(p.stored.looks, { [theme]: { picture: '/home/me/cat.jpg', dim: 'off' } })
+    assert.deepEqual(scrims((await load({ stored: p.stored })).themes[theme].customCSS), [0, 0], theme)
+    buttons(p)[1]()
+    assert.deepEqual(now(), [dimmed[i], 0], theme)
+    assert.ok(!p.rows()[title], theme)
+  }
+  // A refused picture shows the painting, so it is dimmed as the painting is.
+  const refused = await load({ stored: { looks: { 'hermes-atrium': { picture: 'https://example.com/a.jpg', dim: 'off' } } } })
+  assert.deepEqual(scrims(refused.themes['hermes-atrium'].customCSS), [31, 0])
+  assert.ok(!refused.rows()[title])
+})
+
 test('a saved picture that is refused leaves the painting and its text on the card', async () => {
   const plain = faces(await load())
   for (const picture of ['https://example.com/a.jpg', '//server/a.jpg', '\\\\server\\a.jpg', 'a.jpg', 'file:///a.jpg']) {

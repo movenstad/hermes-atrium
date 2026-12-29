@@ -95,7 +95,10 @@ const CHOICES = [
   { key: 'veil', title: 'Picture visibility', description: 'How much of the picture shows behind conversations and panels.',
     options: [{ id: '94', label: 'Low' }, { id: '88', label: 'Medium' }, { id: '77', label: 'High' }] },
   { key: 'at', title: 'Picture position', description: 'Which part stays in view when the window has another shape.',
-    options: [{ id: '', label: 'Auto' }, { id: '0% 0%', label: 'Top left' }, { id: '50% 50%', label: 'Centre' }, { id: '100% 100%', label: 'Bottom right' }] }
+    options: [{ id: '', label: 'Auto' }, { id: '0% 0%', label: 'Top left' }, { id: '50% 50%', label: 'Centre' }, { id: '100% 100%', label: 'Bottom right' }] },
+  // Only offered where it does something: with the user's own picture, in a look with a dark `scrim`.
+  { key: 'dim', title: 'Dim picture in dark mode', description: 'Puts some of the look\'s dark colour over your picture, so that a bright one glares less.',
+    options: [{ id: 'on', label: 'On' }, { id: 'off', label: 'Off' }] }
 ]
 
 const ACCENTS = {
@@ -175,7 +178,7 @@ const pictureOf = (look, { picture, at }, folder) => {
 }
 
 // Hermes gives a plugin's theme an empty artwork layer. The repeated :root outranks the rule that empties it.
-const css = (look, picture, at, veil) => {
+const css = (look, picture, at, veil, dim) => {
   const on = mode => `:root:root:root:root[data-shell='portal']${mode}`
   const set = (mode, { scrim }) => `${on(mode)} {
   --artwork-paint: linear-gradient(rgb(from var(--theme-sidebar-seed) r g b / ${scrim}%)), ${picture} ${at} / cover no-repeat fixed, linear-gradient(var(--portal-surface-canvas));
@@ -184,7 +187,7 @@ const css = (look, picture, at, veil) => {
   --portal-surface-stage-veil-conversation: var(--portal-surface-stage-veil);
   --portal-sidebar-panel-background: color-mix(in srgb, var(--theme-sidebar-seed) ${veil}%, transparent);
 }`
-  return `${set('.dark', look.dark)}
+  return `${set('.dark', dim ? look.dark : { scrim: 0 })}
 ${set(':not(.dark)', look.light)}
 /* Hermes's fainter inks are too pale with a painting under the panel. */
 ${on('')} {
@@ -257,11 +260,11 @@ export default {
     const publish = () => {
       ctx.registerMany(Object.entries(LOOKS).map(([name, look]) => {
         const settings = saved.get()[name] ?? {}
-        const { veil = '94' } = settings
-        const { image, at } = pictureOf(look, settings, assets.get())
+        const { veil = '94', dim } = settings
+        const { own, image, at } = pictureOf(look, settings, assets.get())
         return { id: name, area: THEMES_AREA, data: {
           name, label: look.label, description: look.about, ...paint(look, settings),
-          customCSS: css(look, image || 'linear-gradient(transparent)', at, veil)
+          customCSS: css(look, image || 'linear-gradient(transparent)', at, veil, !own || dim !== 'off')
         } }
       }))
     }
@@ -333,7 +336,7 @@ export default {
             jsx(Button, { variant: 'secondary', onClick: pick, children: 'Choose picture…' }),
             mine.picture && jsx(Button, { variant: 'ghost', onClick: () => change({ picture: '' }), children: 'Use the painting' })
           ] })),
-          ...CHOICES.map(({ key, title, description, options }) =>
+          ...CHOICES.filter(({ key }) => key !== 'dim' || (cssFile(mine.picture) && LOOKS[name].dark.scrim)).map(({ key, title, description, options }) =>
             row(title, description, segments(mine[key] ?? options[0].id, options, id => change({ [key]: id })))),
           colour('panel', 'border', 'Panel colour', 'Tints panels, edges and text. Very light panels get a little darker to show it. The swatches show the edges.', PANELS),
           colour('accent', 'primary', 'Accent', 'The colour of buttons, links and highlights, made lighter or darker where it would be hard to read.', ACCENTS)

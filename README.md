@@ -63,12 +63,13 @@ Atrium's page with Atrium Dresden in dark mode: the looks at the top, and the se
 | Picture | **Choose picture…** takes a JPEG, PNG, WebP or AVIF file. **Use the painting** goes back. |
 | Picture visibility | How much of the picture shows behind conversations and panels: **Low**, **Medium** or **High**. |
 | Picture position | Which part stays in view when the window has another shape than the picture. The look's card follows it too. |
+| Dim picture in dark mode | Only there when you use your own picture. In dark mode, most looks put some of their dark colour over the picture, so that a bright one glares less. **Off** shows your picture as it is. In a new chat, the tab title and window buttons are hard to see on a bright picture, and harder with this off. Seashore and Watzmann do not dim, so they do not have this setting. |
 | Panel colour | Tints the panels, edges and text. In light mode, very light panels also get a little darker, so the colour shows. Pick a swatch or **Choose your own…**. **Use the look's own** goes back. |
 | Accent | The colour of buttons, links and highlights, and of the cursor and the selection in the terminal. Pick a swatch or **Choose your own…**. **Use the look's own** goes back. |
 
 The swatches show the colour you get in the mode you are in, so they change between light and dark. A panel swatch shows the edges.
 
-Text is meant to stay readable at every step, over any picture. An accent that would be hard to read is made lighter or darker, but links can still be hard to read over a busy picture, most of all with **High** picture visibility.
+Text in conversations and panels is meant to stay readable at every step, over any picture. An accent that would be hard to read is made lighter or darker, but links can still be hard to read over a busy picture, most of all with **High** picture visibility.
 
 Hermes reads your picture from where it is, so if you move or delete it, the theme and its card show a plain colour until you choose again.
 
