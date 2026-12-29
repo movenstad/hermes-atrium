@@ -106,6 +106,25 @@ const draw = async (theme, mode, glass, fresh, name) => {
 }
 const inUse = 'hermes-atrium', plain = await load({ theme: inUse })
 const ids = Object.keys(plain.themes)
+// Hermes moves its own artwork inside pages and glass panels, and covers the frame's corners and the strips under the composer and a pinned
+// message with a plain colour. None of it may show on a picture.
+for (const glass of ['', 'sidebar']) {
+  await draw(plain.themes[inUse], 'dark', glass, false, `position${glass && '-glass'}`)
+  const wrong = await tab.evaluate(() => {
+    const shell = document.querySelector('[data-contrib-shell]')
+    shell.insertAdjacentHTML('beforeend', '<div data-overlay-surface data-page-surface><div data-slot=page-toolbar></div></div><div data-tree-group data-zone-pane=files></div><div data-slot=layout-tree></div><div data-slot=composer-dock data-redesigned-composer></div><div data-slot=aui_sticky-prompt-edge></div>')
+    const [, at] = document.querySelector('style').textContent.match(/"\) (\S+ \S+) \/ cover/)
+    const styles = (...names) => names.flatMap(name => ['', '::before', '::after'].map(part => [name + part, getComputedStyle(document.querySelector(name), part)]))
+    const moved = styles('[data-contrib-shell]', '[data-page-surface]', '[data-slot=page-toolbar]', '[data-zone-pane=chat]', '[data-zone-pane=files]')
+      .filter(([, style]) => style.backgroundImage.includes('file:') && !style.backgroundPosition.includes(at))
+    const covered = styles('[data-slot=layout-tree]').filter(([name, style]) => name.includes('::') && style.content !== 'none')
+    const flat = styles('[data-slot=composer-dock]', '[data-slot=aui_sticky-prompt-edge]')
+      .filter(([name, style]) => /dock\]::before$|edge\]$/.test(name) && !style.backgroundImage.includes('file:'))
+    return [...moved, ...covered, ...flat].map(([name]) => name)
+  })
+  if (wrong.length) process.exitCode = 1
+  console.log(`position${glass && '-glass'}`.padEnd(48), wrong.length ? `WRONG ${wrong.join(' ')}` : 'ok')
+}
 // The strongest colours a user can choose, and every swatch, read back as the settings page saves it.
 const panels = { 'full-red': '#ff0000', 'full-yellow': '#ffff00', 'full-green': '#00ff00', 'full-cyan': '#00ffff', 'full-blue': '#0000ff', 'full-magenta': '#ff00ff' }
 const { swatches, swatchLabel, onChange } = plain.rows()['Panel colour'].action.props.children[0].props
