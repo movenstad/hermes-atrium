@@ -224,12 +224,13 @@ ${on(':root')} :is([data-tree-group], [data-overlay-surface][data-page-surface])
 }
 ${on('')} [data-slot='layout-tree']::before,
 ${on('')} [data-slot='layout-tree']::after { content: none; }
-/* Hermes 1.1.2 gives the strips under the composer and a pinned message a plain colour too. A new chat keeps Hermes's own.
-   The specificity is low so that Window Glass can still clear them. */
+/* Hermes 1.1.2 gives the strips under the composer and a pinned message a plain colour too. The specificity is low so that Window Glass
+   can still clear them. A new chat has no text to hide there, so it gets no strip. */
 :root:root[data-shell='portal'] :where([data-chat-surface]:not([data-chat-landing='true'])) [data-slot='composer-dock'][data-redesigned-composer]:not([data-popped-out])::before,
 :root:root[data-shell='portal'] [data-slot='aui_sticky-prompt-edge'] {
   background: var(--artwork-stage-noise), linear-gradient(var(--artwork-veil)), var(--artwork-paint);
 }
+${on('')} [data-chat-landing='true'] [data-slot='composer-dock'][data-redesigned-composer]:not([data-popped-out])::before { background: none; }
 /* Hermes centres the composer with a transform, and the browser then shrinks the picture to the composer's size. Margins put it in the same place. */
 ${on('')} [data-chat-surface]:not([data-chat-landing='true']) [data-slot='composer-dock'][data-redesigned-composer]:not([data-popped-out]) {
   inset-inline: 0;

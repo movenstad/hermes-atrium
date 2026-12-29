@@ -138,6 +138,15 @@ for (const [glass, list] of Object.entries(painters)) {
   if (wrong.length) process.exitCode = 1
   console.log(`artwork${glass && '-glass'}`.padEnd(48), wrong.length ? `WRONG ${wrong.join(', ')}` : 'ok')
 }
+// A new chat shows the bare picture, so nothing may be painted under its composer. That strip is only on screen in a low window.
+await draw(plain.themes[inUse], 'light', '', true, 'artwork-new-chat')
+const strip = await tab.evaluate(html => {
+  document.querySelector('[data-chat-surface]').insertAdjacentHTML('beforeend', html)
+  const { backgroundImage, backgroundColor } = getComputedStyle(document.querySelector('[data-slot=composer-dock]'), '::before')
+  return `${backgroundImage} ${backgroundColor}`
+}, parts['[data-chat-surface]'])
+if (strip !== 'none rgba(0, 0, 0, 0)') process.exitCode = 1
+console.log('artwork-new-chat'.padEnd(48), strip === 'none rgba(0, 0, 0, 0)' ? 'ok' : `WRONG ${strip}`)
 // The strongest colours a user can choose, and every swatch, read back as the settings page saves it.
 const panels = { 'full-red': '#ff0000', 'full-yellow': '#ffff00', 'full-green': '#00ff00', 'full-cyan': '#00ffff', 'full-blue': '#0000ff', 'full-magenta': '#ff00ff' }
 const { swatches, swatchLabel, onChange } = plain.rows()['Panel colour'].action.props.children[0].props
