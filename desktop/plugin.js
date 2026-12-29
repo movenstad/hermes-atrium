@@ -352,7 +352,7 @@ export default {
       // in a browser tab, where the folder is the server's and a web page cannot show files.
       if (!cssFile(assets.get()) || window.location.protocol !== 'file:' || ctx.storage.get('started', false)) return
       // Someone with saved looks had Atrium before this value existed.
-      if (Object.keys(saved.get()).length || requestTheme('hermes-atrium-watzmann')) ctx.storage.set('started', true)
+      if (Object.keys(saved.get()).length || requestTheme('hermes-atrium-calm-sea')) ctx.storage.set('started', true)
     }).catch(error => console.warn('[hermes-atrium] no pictures:', String(error)))
   }
 }

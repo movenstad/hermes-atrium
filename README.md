@@ -43,7 +43,7 @@ hermes plugins install movenstad/hermes-atrium
 
 Then enable it among your installed plugins in **Hermes Market**, or answer yes when the installer asks.
 
-The first time Atrium is enabled, it switches Hermes to the Atrium Watzmann theme. It does this once, and your light or dark mode stays as it was. To go back, pick another theme under **Settings**, **Appearance**. Atrium does not switch it back, also not after a restart, an update, or turning Atrium off and on. From then on it changes the theme only when you use its settings page.
+The first time Atrium is enabled, it switches Hermes to the Atrium Calm Sea theme. It does this once, and your light or dark mode stays as it was. To go back, pick another theme under **Settings**, **Appearance**. Atrium does not switch it back, also not after a restart, an update, or turning Atrium off and on. From then on it changes the theme only when you use its settings page.
 
 ## Use
 
@@ -81,7 +81,7 @@ You can also ask Hermes in chat for another accent colour. Atrium takes it over 
 - **Network:** no requests. A picture has to be a file on this computer. Web addresses and network shares are refused. Atrium cannot tell a mapped network drive from a disk, so a picture you choose there is read over your network. That happens when its look is on, and when Atrium's settings page is open, whichever look is on.
 - **Files:** Hermes reads the picture on screen, either a shipped one or the one you chose. Atrium's settings page also reads your own picture for every look that has one, not only for the look in use, and a small copy of the painting for the others. Atrium writes no files.
 - **Storage:** the settings above for each look, with the path of a picture you chose, in the app's local storage. Also one value that says Atrium's first start is over, so that it does not switch the theme below again.
-- **Theme:** the first time it is enabled, Atrium switches Hermes to Atrium Watzmann, once. Hermes saves that like a theme you pick yourself, so the default agent and agents without a theme of their own get it too. Atrium does not switch if you already have saved Atrium settings, if it cannot find the folder with its paintings, if that folder is on a network share, or when Hermes runs in a browser tab, which cannot show them.
+- **Theme:** the first time it is enabled, Atrium switches Hermes to Atrium Calm Sea, once. Hermes saves that like a theme you pick yourself, so the default agent and agents without a theme of their own get it too. Atrium does not switch if you already have saved Atrium settings, if it cannot find the folder with its paintings, if that folder is on a network share, or when Hermes runs in a browser tab, which cannot show them.
 - **App state:** the name of the theme in use and whether it is light or dark, for Atrium's settings page.
 
 While an Atrium theme is picked, it changes this in how Hermes looks. Pick another theme and it is gone.

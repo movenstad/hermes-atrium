@@ -21,6 +21,7 @@ sitting.
 | 2.6.1 | A saved picture path with invalid Unicode in it, or one that is not text, no longer stops Atrium from loading (#59). It is refused like a web address: the look shows its painting, and **Use the painting** clears it |
 | 2.6.2 | The picture is whole again on Hermes 1.1.2, which paints its own artwork in a new way. On the settings page the picture stopped short of the right edge, with Window Glass it had a seam beside the sidebar, and in light mode there were pale corners on the main panel and a pale strip under the composer. On Hermes 1.0.0 and 1.1.1 that strip had a small copy of the picture instead of the part behind it. `look` now checks for all of these |
 | 2.6.3 | With Window Glass on the whole window, a new chat and the area around a page show the picture again. The cover that keeps conversations readable was over them too |
+| 2.7.0 | The first time Atrium is enabled, it switches Hermes to Calm Sea instead of Watzmann. Nobody who already has Atrium is switched |
 
 ## Next
 
@@ -43,7 +44,7 @@ Decided: Panel colour and Accent are the only two colour settings (#48).
 
 The README and its pictures are ready (#44). If the settings page changes before the entry is made,
 take the two `docs/images/settings-*.jpg` again. The owner submits the entry, with `assets/banner.jpg` as its
-picture. Its description says that Atrium switches to Watzmann once, as the entry of Nord Theme does
+picture. Its description says that Atrium switches to Calm Sea once, as the entry of Nord Theme does
 for its own switch.
 
 ## Smaller items
