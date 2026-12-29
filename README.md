@@ -4,14 +4,6 @@
 
 Ten themes for the Hermes desktop app, each with a painting behind the window. You can swap any of the paintings for a picture of your own.
 
-![A new chat in Hermes with the painting The Backwater filling the window, behind dark side panels](docs/images/backwater.jpg)
-
-Atrium Backwater in dark mode, in a new chat.
-
-![A conversation with a heading, a list and a code block on pale panels, with the mountain Watzmann faint behind the text](docs/images/watzmann.jpg)
-
-Atrium Watzmann in light mode, in a conversation.
-
 | Theme | Painting | Dark | Light |
 | --- | --- | --- | --- |
 | Atrium Bognor | *Nocturne: Blue and Silver, Bognor*, James McNeill Whistler, 1870s | Deep blue, light blue accent | Soft blue-grey |
@@ -32,14 +24,6 @@ A new chat shows the painting in full. Once there is something to read, the them
 ![The same part of a conversation three times, at Low, Medium and High picture visibility, with the painting a little clearer each time](docs/images/visibility.jpg)
 
 Atrium Backwater in dark mode, in the same conversation at each step.
-
-![The conversation from the Watzmann picture on dark olive panels, with the valley and mountains of Stalheim showing through](docs/images/stalheim.jpg)
-
-Atrium Stalheim in dark mode, in a conversation, with Picture visibility on **High**. The other pictures of whole windows use the default, **Low**.
-
-![A new chat with Dresden by moonlight filling the window, beside pale side panels](docs/images/dresden.jpg)
-
-Atrium Dresden in light mode, in a new chat.
 
 The terminal in Hermes follows the look too. Red, green and the other colours are calm, and a little stronger in looks with a strong accent. Backwater has the Gruvbox ones. Hermes makes a colour lighter or darker where it would be hard to read. Plain text has the look's text colour, and the cursor and the selection its accent. If you change the panel colour or accent while a terminal the agent runs is open, that terminal shows it after you switch theme or mode, or open it again.
 
