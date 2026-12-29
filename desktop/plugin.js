@@ -97,7 +97,7 @@ const CHOICES = [
   { key: 'at', title: 'Picture position', description: 'Which part stays in view when the window has another shape.',
     options: [{ id: '', label: 'Auto' }, { id: '0% 0%', label: 'Top left' }, { id: '50% 50%', label: 'Centre' }, { id: '100% 100%', label: 'Bottom right' }] },
   // Only offered where it does something: with the user's own picture, in a look with a dark `scrim`.
-  { key: 'dim', title: 'Dim picture in dark mode', description: 'Keeps a bright picture from glaring, and the text on it readable in a new chat.',
+  { key: 'dim', title: 'Dim picture in dark mode', description: 'Puts some of the look\'s dark colour over your picture, so that a bright one glares less.',
     options: [{ id: 'on', label: 'On' }, { id: 'off', label: 'Off' }] }
 ]
 

@@ -170,7 +170,7 @@ const inspect = async (theme, mode, name, picture) => {
     console.log((name + (glass && '-glass')).padEnd(48), found.join('  '))
   }
 }
-// Dimming is off for the checkerboard, since its white is hardest then. A painting is always dimmed.
+// Dimming is off for the checkerboard, since its white is hardest then. A painting ignores this setting.
 for (const veil of ['94', '88', '77']) for (const picture of ['', checker]) {
   const looks = Object.fromEntries(ids.map(id => [id, { veil, picture, dim: 'off' }]))
   const { themes } = await load({ root: `${here}/.work`, stored: { looks } })
