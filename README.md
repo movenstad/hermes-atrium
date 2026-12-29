@@ -29,9 +29,13 @@ The themes go from night to day. Bognor, Nocturne, Seashore, Calm Sea, Passing S
 
 A new chat shows the painting in full. Once there is something to read, the theme's own colour covers most of it, so text stays easy to read. If text is still hard to read, or you want to see more of the painting, change **Picture visibility** under **Settings**, **Plugins**, **Atrium**. **Low** is the default and the easiest to read.
 
-![The same conversation on dark olive panels, with the valley and mountains of Stalheim showing through](docs/images/stalheim.jpg)
+![The same part of a conversation three times, at Low, Medium and High picture visibility, with the painting a little clearer each time](docs/images/visibility.jpg)
 
-Atrium Stalheim in dark mode, in a conversation, with Picture visibility on **High**. The other pictures here use the default, **Low**.
+Atrium Backwater in dark mode, in the same conversation at each step.
+
+![The conversation from the Watzmann picture on dark olive panels, with the valley and mountains of Stalheim showing through](docs/images/stalheim.jpg)
+
+Atrium Stalheim in dark mode, in a conversation, with Picture visibility on **High**. The other pictures of whole windows use the default, **Low**.
 
 ![A new chat with Dresden by moonlight filling the window, beside pale side panels](docs/images/dresden.jpg)
 
