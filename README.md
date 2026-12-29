@@ -2,6 +2,8 @@
 
 # Hermes Atrium
 
+[![CI](https://github.com/movenstad/hermes-atrium/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/movenstad/hermes-atrium/actions/workflows/ci.yml) [![Version](https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fmovenstad%2Fhermes-atrium%2Fmain%2Fplugin.yaml&query=%24.version&label=version)](docs/PLAN.md) [![Supported Hermes versions](https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fmovenstad%2Fhermes-atrium%2Fmain%2Fplugin.yaml&query=%24.requires_hermes&label=hermes)](plugin.yaml) [![License](https://img.shields.io/github/license/movenstad/hermes-atrium)](LICENSE)
+
 Ten themes for the Hermes desktop app, each with a painting behind the window. You can swap any of the paintings for a picture of your own.
 
 ![The same start screen twice, side by side, with the painting Calm Sea: in light mode on the left and in dark mode on the right](docs/images/light-dark.jpg)
