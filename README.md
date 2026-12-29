@@ -49,9 +49,11 @@ Pick an Atrium theme under **Settings**, **Appearance**, or on Atrium's own page
 
 Atrium's page changes the look you have on. Each look keeps its own settings.
 
-![Atrium's settings page with a card for each of the ten looks, showing its painting, title, painter and year](docs/images/settings.jpg)
+![The top of Atrium's settings page: a card for each of the ten looks, with its painting, title, painter and year](docs/images/settings-looks.jpg)
 
-Atrium's page with Atrium Backwater in dark mode, zoomed out so that all ten looks fit.
+![The rest of Atrium's settings page: picture, picture visibility, picture position, panel colour and accent](docs/images/settings-options.jpg)
+
+Atrium's page with Atrium Dresden in dark mode: the looks at the top, and the settings for the look you have on below them.
 
 | Setting | What it does |
 | --- | --- |

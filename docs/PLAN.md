@@ -42,7 +42,7 @@ Decided: Panel colour and Accent are the only two colour settings (#48).
 ### 2. Hermes catalog
 
 The README and its pictures are ready (#44). If the settings page changes before the entry is made,
-take `docs/images/settings.jpg` again. The owner submits the entry, with `assets/banner.jpg` as its
+take the two `docs/images/settings-*.jpg` again. The owner submits the entry, with `assets/banner.jpg` as its
 picture. Its description says that Atrium switches to Watzmann once, as the entry of Nord Theme does
 for its own switch.
 
