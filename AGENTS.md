@@ -83,7 +83,8 @@ puts into the theme.
 ## Ground rules
 
 - Don't commit generated output, screenshots or test scaffolding. Pictures for
-  the README go in `docs/images/`, a few hundred KB each.
+  the README go in `docs/images/`, a few hundred KB each. The banner is
+  `assets/banner.jpg`, because the catalog card uses it too.
 - No personal notes, names or handles in code or comments.
 - Plain words and no em-dashes. Comments say why, not what.
 - In `README.md`, keep each paragraph and list item on one line. The Hermes marketplace

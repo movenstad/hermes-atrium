@@ -90,7 +90,7 @@ You can also ask Hermes in chat for another accent colour. Atrium takes it over 
 
 While an Atrium theme is picked, it changes this in how Hermes looks. Pick another theme and it is gone.
 
-- **Background:** the picture takes the place of Hermes's own background artwork.
+- **Artwork:** the picture takes the place of Hermes's own background artwork.
 - **Panels:** the sidebar, the menu rail, the status bar and the area behind conversations get a see-through colour from the look.
 - **Faint text:** most of it gets darker in light mode and lighter in dark mode, so that it stays readable.
 - **Window Glass:** when it is on, the picture shows where the desktop would.
