@@ -39,14 +39,12 @@ Decided: Panel colour and Accent are the only two colour settings (#48).
   nothing.
 - No separate settings for single panels. Version 1.0.0 had 14 colours per look, which was too many.
 
-### 2. README and pictures for the catalog
+### 2. Hermes catalog
 
-New screenshots, a 2:1 picture for the catalog card, and what Atrium changes in Hermes (#44).
-
-### 3. Hermes catalog
-
-The owner submits the entry once the README is ready. Its description says that Atrium switches to
-Watzmann once, as the entry of Nord Theme does for its own switch.
+The README and its pictures are ready (#44). If the settings page changes before the entry is made,
+take the two `docs/images/settings-*.jpg` again. The owner submits the entry, with `assets/banner.jpg` as its
+picture. Its description says that Atrium switches to Watzmann once, as the entry of Nord Theme does
+for its own switch.
 
 ## Smaller items
 
