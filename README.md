@@ -4,6 +4,10 @@
 
 Ten themes for the Hermes desktop app, each with a painting behind the window. You can swap any of the paintings for a picture of your own.
 
+![The same start screen twice, side by side, with the painting Calm Sea: in light mode on the left and in dark mode on the right](docs/images/light-dark.jpg)
+
+Atrium Calm Sea in light and dark mode.
+
 | Theme | Painting | Dark | Light |
 | --- | --- | --- | --- |
 | Atrium Bognor | *Nocturne: Blue and Silver, Bognor*, James McNeill Whistler, 1870s | Deep blue, light blue accent | Soft blue-grey |
