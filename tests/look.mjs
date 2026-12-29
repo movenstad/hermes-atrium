@@ -34,7 +34,7 @@ const reply = `<div><b class=text>How it works</b><p class=text>Each look is a n
 
 const page = (theme, mode, glass, fresh) => {
   const c = mode === 'dark' ? theme.darkColors : theme.colors
-  return `<!doctype html><html data-shell=portal data-custom-skin data-artwork-dark=wing data-artwork-light=ascend data-sessions-docked
+  return `<!doctype html><html data-hermes-theme=${theme.name} data-shell=portal data-custom-skin data-artwork-dark=wing data-artwork-light=ascend data-sessions-docked
   class=${mode} ${glass && `data-hermes-glass data-hermes-glass-scope=${glass}`} style="${seeds(c)}"><head>
   ${sheets.map(f => `<link rel=stylesheet href="file://${f}">`).join('')}<style>${theme.customCSS}</style><style>
   html, body { margin: 0; height: 100%; font: 14px/1.55 system-ui } body { color: var(--ui-text-primary) }
@@ -107,7 +107,7 @@ const draw = async (theme, mode, glass, fresh, name) => {
 const inUse = 'hermes-atrium', plain = await load({ theme: inUse })
 const ids = Object.keys(plain.themes)
 // Everywhere Hermes draws its artwork, the picture has to show, and in the place the window has it. Which parts draw it depends on Window Glass.
-const always = [['.discovery-splash-layer'], ['[data-slot=aui_sticky-prompt-edge]'], ['[data-slot=composer-dock]', '::before']]
+const always = [['[data-slot=discovery-splash-layer]'], ['[data-slot=aui_sticky-prompt-edge]'], ['[data-slot=composer-dock]', '::before']]
 const painters = {
   '': [...always, ['[data-contrib-shell]'], ['[data-page-surface]'], ['[data-slot=page-toolbar]']],
   sidebar: [...always, ['[data-page-surface]', '::after'], ['[data-zone-pane=chat]', '::after'], ['[data-zone-pane=files]', '::after']],
@@ -116,7 +116,7 @@ const painters = {
 }
 const parts = {
   '[data-contrib-shell]': `<div data-overlay-surface data-page-surface><div data-slot=page-toolbar></div></div>
-    <div data-tree-group data-zone-pane=files></div><div class=discovery-splash-layer></div><div data-slot=layout-tree></div>`,
+    <div data-tree-group data-zone-pane=files></div><div class=discovery-splash-layer data-slot=discovery-splash-layer></div><div data-slot=layout-tree></div>`,
   // Hermes places the composer with Tailwind classes, which are not in its style sheets.
   '[data-chat-surface]': `<style>.dock { position: absolute; bottom: 0; left: 50%; translate: -50% }</style>
     <div class=dock data-slot=composer-dock data-redesigned-composer></div><div data-slot=aui_sticky-prompt-edge></div>`

@@ -177,9 +177,13 @@ const pictureOf = (look, { picture, at }, folder) => {
   return { own, image: own || cssFile(folder + look.file), at: at || (own ? '50% 50%' : look.at) }
 }
 
+// Hermes puts the theme's name on the root, so every rule starts from it and only applies to Atrium's looks. "Starts with" also covers
+// the copy Hermes makes for an accent set in chat.
+const SCOPE = "[data-hermes-theme^='hermes-atrium']:root"
+
 // Hermes gives a plugin's theme an empty artwork layer. The repeated :root outranks the rule that empties it.
 const css = (look, picture, at, veil, dim) => {
-  const on = mode => `:root:root:root:root[data-shell='portal']${mode}`
+  const on = mode => `${SCOPE}:root:root[data-shell='portal']${mode}`
   const set = (mode, { scrim }) => `${on(mode)} {
   --artwork-paint: linear-gradient(rgb(from var(--theme-sidebar-seed) r g b / ${scrim}%)), ${picture} ${at} / cover no-repeat fixed, linear-gradient(var(--portal-surface-canvas));
   --artwork-blend: normal;
@@ -220,7 +224,7 @@ ${on("[data-hermes-glass-scope='window']")} :is([data-overlay-surface][data-page
   background: var(--artwork-paint);
 }
 /* Hermes 1.1.2 moves its own artwork inside pages, splashes and glass panels. The picture belongs to the window, so it stays put. */
-${on(':root')} :is([data-overlay-surface][data-page-surface], [data-slot='page-toolbar'], .discovery-splash-layer),
+${on(':root')} :is([data-overlay-surface][data-page-surface], [data-slot='page-toolbar'], [data-slot='discovery-splash-layer']),
 ${on(':root')} :is([data-tree-group], [data-overlay-surface][data-page-surface])::after {
   background-position: ${at};
 }
@@ -233,8 +237,8 @@ ${on('')} [data-slot='layout-tree']::before,
 ${on('')} [data-slot='layout-tree']::after { content: none; }
 /* Hermes 1.1.2 gives the strips under the composer and a pinned message a plain colour too. The specificity is low so that Window Glass
    can still clear them. A new chat has no text to hide there, so it gets no strip. */
-:root:root[data-shell='portal'] :where([data-chat-surface]:not([data-chat-landing='true'])) [data-slot='composer-dock'][data-redesigned-composer]:not([data-popped-out])::before,
-:root:root[data-shell='portal'] [data-slot='aui_sticky-prompt-edge'] {
+${SCOPE}[data-shell='portal'] :where([data-chat-surface]:not([data-chat-landing='true'])) [data-slot='composer-dock'][data-redesigned-composer]:not([data-popped-out])::before,
+${SCOPE}[data-shell='portal'] [data-slot='aui_sticky-prompt-edge'] {
   background: var(--artwork-stage-noise), linear-gradient(var(--artwork-veil)), var(--artwork-paint);
 }
 ${on('')} [data-chat-landing='true'] [data-slot='composer-dock'][data-redesigned-composer]:not([data-popped-out])::before { background: none; }

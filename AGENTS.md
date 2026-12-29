@@ -103,6 +103,8 @@ The catalog pins one commit and a reviewer reads it by hand.
   paintings. Don't use it for anything else.
 - No network requests. `cssFile` is the only way a path gets into the CSS, and it
   refuses web addresses and network shares.
+- Theme CSS starts from Atrium's theme name (`SCOPE`) and uses Hermes's data attributes, never its
+  class names, which change without notice. Only `.dark` on the root is allowed.
 - Keep the README section "What it touches on your computer" true.
 - `requires_hermes` in `plugin.yaml` must cover every SDK export used.
 - Keep `package.json` out of the root, or the installer asks users to install
@@ -112,8 +114,8 @@ The catalog pins one commit and a reviewer reads it by hand.
 
 - The loader maps only `@hermes/plugin-sdk` and `react*`. Any other import stops
   the plugin from loading.
-- Hermes empties the artwork layer for themes that are not its own. The repeated
-  `:root` in `css()` is there to outrank that rule.
+- Hermes empties the artwork layer for themes that are not its own. The `:root` repeated
+  after `SCOPE` in `css()` is there to outrank that rule.
 - Never put picture data in a custom property. Chromium drops a value of 2 MiB or
   more. File URLs are fine.
 - Hermes saves an accent set in chat as a copy of the theme, named
