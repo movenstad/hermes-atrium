@@ -74,6 +74,18 @@ test('a chosen picture is stored and painted for its own look only', async () =>
   assert.ok(p.themes['hermes-atrium'].customCSS.includes('the-backwater.jpg") 46% 45% /'))
 })
 
+test("Hermes's own artwork position never moves the picture, on pages and with Window Glass", async () => {
+  // The whole rule, since a place missing from its selectors moves the picture there.
+  const placed = css => css.match(/ :is\(\[data-overlay-surface\]\[data-page-surface\], \[data-slot='page-toolbar'\], \.discovery-splash-layer\),\n\S+ :is\(\[data-tree-group\], \[data-overlay-surface\]\[data-page-surface\]\)::after \{\s*background-position: ([^;]+);/)?.[1]
+  const p = await load({ theme: 'hermes-atrium' })
+  for (const name of names) {
+    const [, at] = p.themes[name].customCSS.match(/"\) (\S+ \S+) \/ cover/)
+    assert.equal(placed(p.themes[name].customCSS), at, name)
+  }
+  set(p, 'Picture position', '100% 100%')
+  assert.equal(placed(p.themes['hermes-atrium'].customCSS), '100% 100%')
+})
+
 test('cancelling the dialog changes nothing', async () => {
   const p = await load()
   await buttons(p)[0]()
