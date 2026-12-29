@@ -23,6 +23,7 @@ sitting.
 | 2.6.3 | With Window Glass on the whole window, a new chat and the area around a page show the picture again. The cover that keeps conversations readable was over them too |
 | 2.7.0 | The first time Atrium is enabled, it switches Hermes to Calm Sea instead of Watzmann. Nobody who already has Atrium is switched |
 | 2.8.0 | Dim picture in dark mode: turns off the dark tint over the user's own picture. It is on by default, and only offered with the user's own picture, in a look that has a tint. The paintings keep theirs, because each one is set by hand. `look` measures the checkerboard with it off, over the style sheets of Hermes 1.0.0 and 1.1.2 |
+| 2.8.1 | Every style rule starts from Atrium's own theme name, and none uses a class name from Hermes, only its data attributes (#66). A test checks both. Nothing looks different |
 
 ## Next
 

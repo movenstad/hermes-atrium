@@ -76,7 +76,7 @@ test('a chosen picture is stored and painted for its own look only', async () =>
 
 test("Hermes's own artwork position never moves the picture, on pages and with Window Glass", async () => {
   // The whole rule, since a place missing from its selectors moves the picture there.
-  const placed = css => css.match(/ :is\(\[data-overlay-surface\]\[data-page-surface\], \[data-slot='page-toolbar'\], \.discovery-splash-layer\),\n\S+ :is\(\[data-tree-group\], \[data-overlay-surface\]\[data-page-surface\]\)::after \{\s*background-position: ([^;]+);/)?.[1]
+  const placed = css => css.match(/ :is\(\[data-overlay-surface\]\[data-page-surface\], \[data-slot='page-toolbar'\], \[data-slot='discovery-splash-layer'\]\),\n\S+ :is\(\[data-tree-group\], \[data-overlay-surface\]\[data-page-surface\]\)::after \{\s*background-position: ([^;]+);/)?.[1]
   const p = await load({ theme: 'hermes-atrium' })
   for (const name of names) {
     const [, at] = p.themes[name].customCSS.match(/"\) (\S+ \S+) \/ cover/)
@@ -84,6 +84,28 @@ test("Hermes's own artwork position never moves the picture, on pages and with W
   }
   set(p, 'Picture position', '100% 100%')
   assert.equal(placed(p.themes['hermes-atrium'].customCSS), '100% 100%')
+})
+
+// Every selector in a style sheet. A comma splits only outside brackets, and rules inside @media count too.
+const selectors = css => css.replace(/\/\*[^]*?\*\//g, '').match(/[^{};]+(?=\{)/g).map(s => s.trim()).filter(s => !s.startsWith('@')).flatMap(list => {
+  let depth = 0
+  return [...list].map(c => { depth += (c === '(') - (c === ')'); return c === ',' && !depth ? ';' : c }).join('').split(';').map(s => s.trim())
+})
+
+test("every rule names Atrium's own themes and uses no class from Hermes", async () => {
+  const { themes } = await load(), scope = "[data-hermes-theme^='hermes-atrium']:root"
+  for (const { name, customCSS } of Object.values(themes)) {
+    assert.ok(name.startsWith('hermes-atrium'), name)
+    const all = selectors(customCSS)
+    assert.ok(all.length > 10, name)
+    for (const selector of all) {
+      assert.ok(selector.startsWith(scope), `${name}: ${selector}`)
+      // Light and dark are a class on the root, and the only one allowed.
+      const [root, ...inside] = selector.split(' ')
+      const rest = [root.replace(/:not\(\.dark\)$|\.dark$/, ''), ...inside].join(' ').replace(/'[^']*'/g, '')
+      assert.doesNotMatch(rest, /\.|\[class/, `${name}: ${selector}`)
+    }
+  }
 })
 
 test('cancelling the dialog changes nothing', async () => {
