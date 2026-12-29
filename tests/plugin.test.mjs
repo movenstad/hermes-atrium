@@ -92,9 +92,12 @@ const selectors = css => css.replace(/\/\*[^]*?\*\//g, '').match(/[^{};]+(?=\{)/
   return [...list].map(c => { depth += (c === '(') - (c === ')'); return c === ',' && !depth ? ';' : c }).join('').split(';').map(s => s.trim())
 })
 
-test("every rule names Atrium's own themes and uses no class from Hermes", async () => {
-  const { themes } = await load(), scope = "[data-hermes-theme^='hermes-atrium']:root"
-  for (const { name, customCSS } of Object.values(themes)) {
+test("every rule names Atrium's own themes and uses no class from Hermes but .dark", async () => {
+  const scope = "[data-hermes-theme^='hermes-atrium']:root"
+  // Once as shipped and once with every setting that reaches the CSS changed.
+  const changed = { veil: '77', at: '0% 0%', picture: '/home/me/cat.jpg', dim: 'off' }
+  const both = [await load(), await load({ stored: { looks: Object.fromEntries(names.map(name => [name, changed])) } })]
+  for (const { name, customCSS } of both.flatMap(p => Object.values(p.themes))) {
     assert.ok(name.startsWith('hermes-atrium'), name)
     const all = selectors(customCSS)
     assert.ok(all.length > 10, name)
