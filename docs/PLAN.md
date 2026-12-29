@@ -19,6 +19,7 @@ sitting.
 | 2.5.0 | The first time Atrium is enabled, it switches Hermes to Watzmann, once (#53). It does not when there are saved looks, when its folder is not found, or where the paintings cannot be shown: a folder on a network share, or a browser tab. The README points to Picture visibility near the top |
 | 2.6.0 | A card shows the picture its look really uses, at the position it really uses (#57). With the user's own picture, "Your picture" replaces the painting's title, painter and year. The card loads the file at full size, since the SDK has no way to make a small copy. The themes are unchanged |
 | 2.6.1 | A saved picture path with invalid Unicode in it, or one that is not text, no longer stops Atrium from loading (#59). It is refused like a web address: the look shows its painting, and **Use the painting** clears it |
+| 2.6.2 | The picture is whole again on Hermes 1.1.2, which paints its own artwork in a new way. On the settings page the picture stopped short of the right edge, with Window Glass it had a seam beside the sidebar, and in light mode there were pale corners on the main panel and a pale strip under the composer. On Hermes 1.0.0 and 1.1.1 that strip had a small copy of the picture instead of the part behind it. `look` now checks for all of these |
 
 ## Next
 

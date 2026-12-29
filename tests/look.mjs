@@ -18,7 +18,7 @@ const sheets = [
   'styles.css',
   ...['raw', 'color', 'type', 'space', 'shape', 'motion', 'layers', 'bridge', 'sidebar'].map(n => `app/redesign/tokens/${n}.css`),
   'app/redesign/portal-shell.css', 'app/redesign/portal-artwork.css',
-  'app/chat/sidebar/portal/portal-sidebar.css', 'app/redesign/portal-composer.css'
+  'app/chat/sidebar/portal/portal-sidebar.css', 'app/redesign/portal-composer.css', 'app/chat/stage.css', 'app/discovery/discovery.css'
 ].map(f => `${src}/${f}`).filter(f => fs.existsSync(f))
 
 // What themes/context.tsx puts on <html> for a theme.
@@ -106,6 +106,47 @@ const draw = async (theme, mode, glass, fresh, name) => {
 }
 const inUse = 'hermes-atrium', plain = await load({ theme: inUse })
 const ids = Object.keys(plain.themes)
+// Everywhere Hermes draws its artwork, the picture has to show, and in the place the window has it. Which parts draw it depends on Window Glass.
+const always = [['.discovery-splash-layer'], ['[data-slot=aui_sticky-prompt-edge]'], ['[data-slot=composer-dock]', '::before']]
+const painters = {
+  '': [...always, ['[data-contrib-shell]'], ['[data-page-surface]'], ['[data-slot=page-toolbar]']],
+  sidebar: [...always, ['[data-page-surface]', '::after'], ['[data-zone-pane=chat]', '::after'], ['[data-zone-pane=files]', '::after']]
+}
+const parts = {
+  '[data-contrib-shell]': `<div data-overlay-surface data-page-surface><div data-slot=page-toolbar></div></div>
+    <div data-tree-group data-zone-pane=files></div><div class=discovery-splash-layer></div><div data-slot=layout-tree></div>`,
+  // Hermes places the composer with Tailwind classes, which are not in its style sheets.
+  '[data-chat-surface]': `<style>.dock { position: absolute; bottom: 0; left: 50%; translate: -50% }</style>
+    <div class=dock data-slot=composer-dock data-redesigned-composer></div><div data-slot=aui_sticky-prompt-edge></div>`
+}
+for (const [glass, list] of Object.entries(painters)) {
+  await draw(plain.themes[inUse], 'dark', glass, false, `artwork${glass && '-glass'}`)
+  const wrong = await tab.evaluate(([list, parts]) => {
+    for (const [parent, html] of Object.entries(parts)) document.querySelector(parent).insertAdjacentHTML('beforeend', html)
+    const [, at] = document.querySelector('style').textContent.match(/"\) (\S+ \S+) \/ cover/)
+    // The browser fits a fixed picture to the nearest box with a transform instead of the window.
+    const boxed = el => el && (getComputedStyle(el).translate !== 'none' || getComputedStyle(el).transform !== 'none' || boxed(el.parentElement))
+    const found = list.filter(([name, part]) => {
+      const el = document.querySelector(name), style = getComputedStyle(el, part)
+      // Older versions of Hermes do not have every layer.
+      return style.content !== 'none' && (!style.backgroundImage.includes('file:') || !style.backgroundPosition.includes(at) || boxed(el))
+    }).map(pair => pair.join(''))
+    const frame = document.querySelector('[data-slot=layout-tree]')
+    const covered = ['::before', '::after'].some(part => getComputedStyle(frame, part).content !== 'none')
+    return covered || getComputedStyle(frame).overflow !== 'clip' ? [...found, 'frame corners'] : found
+  }, [list, parts])
+  if (wrong.length) process.exitCode = 1
+  console.log(`artwork${glass && '-glass'}`.padEnd(48), wrong.length ? `WRONG ${wrong.join(', ')}` : 'ok')
+}
+// A new chat shows the bare picture, so nothing may be painted under its composer. That strip is only on screen in a low window.
+await draw(plain.themes[inUse], 'light', '', true, 'artwork-new-chat')
+const strip = await tab.evaluate(html => {
+  document.querySelector('[data-chat-surface]').insertAdjacentHTML('beforeend', html)
+  const { backgroundImage, backgroundColor } = getComputedStyle(document.querySelector('[data-slot=composer-dock]'), '::before')
+  return `${backgroundImage} ${backgroundColor}`
+}, parts['[data-chat-surface]'])
+if (strip !== 'none rgba(0, 0, 0, 0)') process.exitCode = 1
+console.log('artwork-new-chat'.padEnd(48), strip === 'none rgba(0, 0, 0, 0)' ? 'ok' : `WRONG ${strip}`)
 // The strongest colours a user can choose, and every swatch, read back as the settings page saves it.
 const panels = { 'full-red': '#ff0000', 'full-yellow': '#ffff00', 'full-green': '#00ff00', 'full-cyan': '#00ffff', 'full-blue': '#0000ff', 'full-magenta': '#ff00ff' }
 const { swatches, swatchLabel, onChange } = plain.rows()['Panel colour'].action.props.children[0].props
