@@ -22,8 +22,8 @@ Only in the code. The user sees it as picture visibility.
 **Picture visibility**: the setting that picks the veil. Low is 94, Medium is 88, High is 77.
 _Avoid_: painting strength, opacity.
 
-**Scrim**: a tint of the sidebar colour over the whole picture, in percent. Set per look and mode,
-and not a setting.
+**Scrim**: a tint of the sidebar colour over the whole picture, in percent. Set per look and mode.
+The only setting for it is **Dim picture in dark mode**, which takes it off the user's own picture.
 
 **Choice**: a setting with a few fixed steps. An entry in `CHOICES`.
 

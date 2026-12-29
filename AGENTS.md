@@ -32,7 +32,7 @@ hermes plugins validate .          # needs a hermes CLI
 
 `look` takes about twenty minutes and saves its pictures in `tests/.work/shots/`. It draws every
 look at every picture visibility and fails when body text is under 7:1 or the faintest text is
-under 4.5:1. Over a black and white checkerboard, the hardest picture there is, all text must reach
+under 4.5:1. Over a black and white checkerboard, the hardest picture there is, with dimming off, all text must reach
 4.5:1. Every panel swatch and the six strongest colours a user can pick are drawn there too, at High
 picture visibility. The `artwork` lines first say whether the picture shows everywhere Hermes
 draws its own artwork, and in the right place. It uses an installed Chrome, or the browser named in

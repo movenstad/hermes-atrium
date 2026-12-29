@@ -63,6 +63,7 @@ Atrium's page with Atrium Dresden in dark mode: the looks at the top, and the se
 | Picture | **Choose picture…** takes a JPEG, PNG, WebP or AVIF file. **Use the painting** goes back. |
 | Picture visibility | How much of the picture shows behind conversations and panels: **Low**, **Medium** or **High**. |
 | Picture position | Which part stays in view when the window has another shape than the picture. The look's card follows it too. |
+| Dim picture in dark mode | Only there when you use your own picture. In dark mode, most looks put some of their dark colour over the picture, so that it does not glare. **Off** shows your picture as it is, but the tab title and window buttons can then be hard to see in a new chat if it is bright. Seashore and Watzmann do not dim, so they do not have this setting. |
 | Panel colour | Tints the panels, edges and text. In light mode, very light panels also get a little darker, so the colour shows. Pick a swatch or **Choose your own…**. **Use the look's own** goes back. |
 | Accent | The colour of buttons, links and highlights, and of the cursor and the selection in the terminal. Pick a swatch or **Choose your own…**. **Use the look's own** goes back. |
 

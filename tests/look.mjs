@@ -170,15 +170,16 @@ const inspect = async (theme, mode, name, picture) => {
     console.log((name + (glass && '-glass')).padEnd(48), found.join('  '))
   }
 }
+// Dimming is off for the checkerboard, since its white is hardest then. A painting is always dimmed.
 for (const veil of ['94', '88', '77']) for (const picture of ['', checker]) {
-  const looks = Object.fromEntries(ids.map(id => [id, { veil, picture }]))
+  const looks = Object.fromEntries(ids.map(id => [id, { veil, picture, dim: 'off' }]))
   const { themes } = await load({ root: `${here}/.work`, stored: { looks } })
   for (const [id, theme] of Object.entries(themes)) for (const mode of ['dark', 'light'])
     await inspect(theme, mode, `${id}-${mode}-${veil}${picture && '-checker'}`, picture)
 }
 // Panel colours at the hardest step only: High visibility over the checkerboard.
 for (const [panelName, panel] of Object.entries(panels)) {
-  const looks = Object.fromEntries(ids.map(id => [id, { veil: '77', picture: checker, panel }]))
+  const looks = Object.fromEntries(ids.map(id => [id, { veil: '77', picture: checker, dim: 'off', panel }]))
   const { themes } = await load({ root: `${here}/.work`, stored: { looks } })
   for (const [id, theme] of Object.entries(themes)) for (const mode of ['dark', 'light'])
     await inspect(theme, mode, `${id}-${mode}-77-${panelName}-checker`, checker)

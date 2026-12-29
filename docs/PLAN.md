@@ -22,6 +22,7 @@ sitting.
 | 2.6.2 | The picture is whole again on Hermes 1.1.2, which paints its own artwork in a new way. On the settings page the picture stopped short of the right edge, with Window Glass it had a seam beside the sidebar, and in light mode there were pale corners on the main panel and a pale strip under the composer. On Hermes 1.0.0 and 1.1.1 that strip had a small copy of the picture instead of the part behind it. `look` now checks for all of these |
 | 2.6.3 | With Window Glass on the whole window, a new chat and the area around a page show the picture again. The cover that keeps conversations readable was over them too |
 | 2.7.0 | The first time Atrium is enabled, it switches Hermes to Calm Sea instead of Watzmann. Nobody who already has Atrium is switched |
+| 2.8.0 | Dim picture in dark mode: turns off the dark tint over the user's own picture. It is on by default, and only offered with an own picture in a look that has a tint. The paintings keep theirs, because each one is set by hand. `look` measures the checkerboard with it off, over the style sheets of Hermes 1.0.0 and 1.1.2 |
 
 ## Next
 
