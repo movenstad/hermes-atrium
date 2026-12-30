@@ -31,17 +31,25 @@ A new chat shows the painting in full. Once there is something to read, the them
 
 Atrium Backwater in dark mode with the same conversation at each step.
 
-The terminal in Hermes follows the look too. Red, green and the other colours are calm, and a little stronger in looks with a strong accent. Backwater has the Gruvbox colors. Hermes makes a colour lighter or darker where it would be hard to read. Plain text has the look's text colour, and the cursor and the selection its accent. If you change the panel colour or accent while a terminal the agent runs is open, that terminal shows it after you switch theme or mode, or open it again.
+The terminal in Hermes follows the look too. Red, green and the other colours are calm, and a little stronger in looks with a strong accent. Backwater has the Gruvbox colours. Hermes makes a colour lighter or darker where it would be hard to read. Plain text has the look's text colour, and the cursor and the selection its accent. If you change the panel colour or accent while a terminal the agent runs is open, that terminal shows it after you switch theme or mode, or open it again.
 
 ## Install
 
-Atrium needs Hermes 1.0.0 or newer.
+Atrium needs Hermes 1.0.0 or newer. It has been tried on Windows and Linux, but not on macOS. When Hermes runs in a browser tab, the colours work but the paintings do not show.
+
+For the version that Hermes's reviewers have read:
+
+```
+hermes plugins install hermes-atrium
+```
+
+For the newest version from this repository, which they may not have read yet:
 
 ```
 hermes plugins install movenstad/hermes-atrium
 ```
 
-Then enable it among your installed plugins in **Hermes Market**, or answer yes when the installer asks.
+After either command, search for Atrium in **Hermes Market** and turn on its switch.
 
 The first time Atrium is enabled, it switches Hermes to the Atrium Calm Sea theme. It does this once, and your light or dark mode stays as it was. To go back, pick another theme under **Settings**, **Appearance**. Atrium does not switch it back, also not after a restart, an update, or turning Atrium off and on. From then on it changes the theme only when you use its settings page.
 
@@ -73,7 +81,7 @@ Text in conversations and panels is meant to stay readable at every step, over a
 
 Hermes reads your picture from where it is, so if you move or delete it, the theme and its card show a plain colour until you choose again.
 
-You can also ask Hermes in chat for another accent colour. Atrium takes it over as the look's accent the next time you change something on its page. The terminal's cursor changes then too.
+You can also ask Hermes in chat for another accent colour. Atrium takes it over as the look's accent the next time you change something on its page. The terminal's cursor changes then too. If you turn Atrium off while such an accent is on, the painting stays until you pick another theme.
 
 **The classic layout:** the colours work there, but the painting shows only with **Redesigned interface** turned on.
 
@@ -104,9 +112,9 @@ The paintings are in the public domain (the last of the painters, Wyllie, died i
 | File in `desktop/assets/` | Source |
 | --- | --- |
 | `charles-william-wyllie-the-backwater.jpg` | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Charles-william-wyllie-rba_the-backwater_AID483012.jpg) |
-| `johan-christian-dahl-the-watzmann.jpg` | [WikiArt](https://www.wikiart.org/en/johan-christian-dahl/der-watzmann-1825) |
-| `johan-christian-dahl-stalheim.jpg` | [WikiArt](https://www.wikiart.org/en/johan-christian-dahl/stalheim-1842) |
-| `johan-christian-dahl-view-of-dresden-by-moonlight.jpg` | [WikiArt](https://www.wikiart.org/en/johan-christian-dahl/view-of-dresden-by-moonlight) |
+| `johan-christian-dahl-the-watzmann.jpg` | [Google Art Project, on Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Johan_Christian_Dahl_-_Der_Watzmann_-_Google_Art_Project.jpg) |
+| `johan-christian-dahl-stalheim.jpg` | [Google Art Project, on Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Johan_Christian_Claussen_Dahl_%E2%80%93_View_from_Stalheim_%E2%80%93_Google_Art_Project.jpg) |
+| `johan-christian-dahl-view-of-dresden-by-moonlight.jpg` | [Google Art Project, on Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Johan_Christian_Dahl_-_View_of_Dresden_by_Moonlight_-_Google_Art_Project.jpg). The copy here has more contrast than that file. |
 | `james-mcneill-whistler-nocturne-in-blue-and-silver.jpg` | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:James_McNeill_Whistler_-_Nocturne_in_Blue_and_Silver_-_Google_Art_Project.jpg) |
 | `james-mcneill-whistler-nocturne-bognor.jpg` | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:James_McNeill_Whistler_-_Nocturne-_Blue_and_Silver%E2%80%94Bognor_-_Google_Art_Project.jpg) |
 | `caspar-david-friedrich-sea-shore-in-moonlight.jpg` | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Caspar_David_Friedrich_-_K%C3%BCste_bei_Mondschein_2.jpg) |
