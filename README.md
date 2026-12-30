@@ -25,7 +25,7 @@ Atrium Calm Sea in light and dark mode.
 
 Bognor, Nocturne, Seashore, Calm Sea, Passing Storm and Hills have quieter paintings, and their light mode is well below white. The first three of them suit dark mode best, the other three light mode.
 
-A new chat shows the painting in full. Once there is something to read, the theme's own colour covers most of it, so text stays easy to read. If text is still hard to read, or you want to see more of the painting, change **Picture visibility** under **Settings**, **Plugins**, **Atrium**. **Low** is the default and the easiest to read.
+A new chat shows the painting in full. Once there is something to read, the theme's own colour covers most of it, so text stays easy to read. If text is still hard to read, or you want to see more of the painting, change **Picture visibility** under **Settings**, **Plugins**, **Hermes Atrium**. **Low** is the default and the easiest to read.
 
 ![The same part of a conversation three times, at Low, Medium and High picture visibility, with the painting a little clearer each time](docs/images/visibility.jpg)
 
@@ -35,7 +35,7 @@ The terminal in Hermes follows the look too. Backwater has the Gruvbox colours i
 
 ## Install
 
-Atrium needs Hermes 1.0.0 or newer.
+Hermes Atrium needs Hermes 1.0.0 or newer.
 
 Reviewed version, from the Hermes catalog:
 
@@ -49,19 +49,19 @@ Latest version, from GitHub. It may not have been reviewed yet:
 hermes plugins install movenstad/hermes-atrium
 ```
 
-After running either command, restart Hermes if it is open. Then find Atrium in **Hermes Market** and turn on its switch.
+After running either command, restart Hermes if it is open. Then find Hermes Atrium in **Hermes Market** and turn on its switch.
 
-The first time Atrium is enabled, it switches Hermes to the Atrium Calm Sea theme. It does this once, and your light or dark mode stays as it was. To go back, pick another theme under **Settings**, **Appearance**. Atrium does not switch it back, also not after a restart, an update, or turning Atrium off and on. From then on it changes the theme only when you use its settings page.
+The first time Hermes Atrium is enabled, it switches Hermes to the Atrium Calm Sea theme. It does this once, and your light or dark mode stays as it was. To go back, pick another theme under **Settings**, **Appearance**. Hermes Atrium does not switch it back, also not after a restart, an update, or turning Hermes Atrium off and on. From then on it changes the theme only when you use its settings page.
 
 ## Use
 
-Pick an Atrium theme under **Settings**, **Appearance**, or on Atrium's own page under **Settings**, **Plugins**. Light and dark follow the mode you set in Hermes.
+Pick a Hermes Atrium theme under **Settings**, **Appearance**, or on Hermes Atrium's own page under **Settings**, **Plugins**. Light and dark follow the mode you set in Hermes.
 
-Atrium's page changes the look you have on. Each look keeps its own settings.
+Hermes Atrium's page changes the look you have on. Each look keeps its own settings.
 
-![The top of Atrium's settings page: a card for each of the ten looks, with its painting, title, painter and year](docs/images/settings-looks.jpg)
+![The top of Hermes Atrium's settings page: a card for each of the ten looks, with its painting, title, painter and year](docs/images/settings-looks.jpg)
 
-![The rest of Atrium's settings page: picture, picture visibility, picture position, panel colour and accent](docs/images/settings-options.jpg)
+![The rest of Hermes Atrium's settings page: picture, picture visibility, picture position, panel colour and accent](docs/images/settings-options.jpg)
 
 
 | Setting | What it does |
@@ -80,21 +80,21 @@ Text in conversations and panels is meant to stay readable all the time, over an
 
 Hermes reads your picture from where it is stored, so if you move or delete it, the theme and its card show a plain colour until you choose again.
 
-You can also ask your agent in chat for another accent colour. Atrium takes it over as the look's accent the next time you change something on its page. The terminal's cursor changes then too.
+You can also ask your agent in chat for another accent colour. Hermes Atrium takes it over as the look's accent the next time you change something on its page. The terminal's cursor changes then too.
 
-If you have changed the accent by asking your agent in chat, you are using your own modified copy of the theme. Hermes makes and saves that copy, not Atrium. So if you then turn Atrium off, the modified theme and its picture stay until you pick another theme.
+If you have changed the accent by asking your agent in chat, you are using your own modified copy of the theme. Hermes makes and saves that copy, not Hermes Atrium. So if you then turn Hermes Atrium off, the modified theme and its picture stay until you pick another theme.
 
 **The classic layout:** the colours work there, but the painting shows only with **Redesigned interface** turned on.
 
 ## What it touches on your computer
 
-- **Network:** no requests. A picture has to be a file on your device. Web addresses and network shares are refused. Atrium cannot tell a mapped network drive from a disk, so a picture you choose there is read over your network. That happens when its look is on, and when Atrium's settings page is open, whichever look is on.
-- **Files:** Hermes reads the picture you chose, either the shipped default one or the one you chose yourself. Atrium's settings page also reads your own picture for every look that has one, not only for the look in use, and a small copy of the painting for the others. Atrium writes no files.
-- **Storage:** the settings above for each look, and the path of a picture you chose, are saved in the app's local storage. Also one value that says Atrium's first start is over, so that it does not switch the theme below again.
-- **Theme:** the first time it is enabled, Atrium switches Hermes to Atrium Calm Sea, but only once. Hermes saves that like a theme you pick yourself, so the default agent and agents without a theme of their own get it too. Atrium does not switch if you already have saved Atrium settings, if it cannot find the folder with its paintings, if that folder is on a network share, or when Hermes runs in a browser tab, which cannot show them.
-- **App state:** the name of the theme in use and whether it is light or dark, for Atrium's settings page.
+- **Network:** no requests. A picture has to be a file on your device. Web addresses and network shares are refused. Hermes Atrium cannot tell a mapped network drive from a disk, so a picture you choose there is read over your network. That happens when its look is on, and when Hermes Atrium's settings page is open, whichever look is on.
+- **Files:** Hermes reads the picture you chose, either the shipped default one or the one you chose yourself. Hermes Atrium's settings page also reads your own picture for every look that has one, not only for the look in use, and a small copy of the painting for the others. Hermes Atrium writes no files.
+- **Storage:** the settings above for each look, and the path of a picture you chose, are saved in the app's local storage. Also one value that says Hermes Atrium's first start is over, so that it does not switch the theme below again.
+- **Theme:** the first time it is enabled, Hermes Atrium switches Hermes to Atrium Calm Sea, but only once. Hermes saves that like a theme you pick yourself, so the default agent and agents without a theme of their own get it too. Hermes Atrium does not switch if you already have saved Hermes Atrium settings, if it cannot find the folder with its paintings, if that folder is on a network share, or when Hermes runs in a browser tab, which cannot show them.
+- **App state:** the name of the theme in use and whether it is light or dark, for Hermes Atrium's settings page.
 
-While an Atrium theme is active, it changes this in how Hermes looks. Pick another theme and it is gone.
+While a Hermes Atrium theme is active, it changes this in how Hermes looks. Pick another theme and it is gone.
 
 - **Artwork:** the picture takes the place of Hermes's own background artwork.
 - **Panels:** the sidebar, the menu rail, the status bar and the area behind conversations get a see-through colour from the look.

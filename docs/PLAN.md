@@ -44,14 +44,14 @@ Decided: Panel colour and Accent are the only two colour settings (#48).
 
 ### 2. Hermes catalog
 
-The README and its pictures are ready (#44, #67), and Atrium has been tried in the real Hermes 1.0.0
+The README and its pictures are ready (#44, #67), and Hermes Atrium has been tried in the real Hermes 1.0.0
 app on Linux (#69). Every painting is credited to a page that says it is free to share. The README
-gives the catalog command first, which works only once Atrium is listed. So the entry comes right
+gives the catalog command first, which works only once Hermes Atrium is listed. So the entry comes right
 after #67.
 
 #72 prepares the entry. If the settings page changes before it is made, take the two
 `docs/images/settings-*.jpg` again. The owner submits the entry, with `assets/banner.jpg` as its
-picture. Its description says that Atrium switches to Calm Sea once, as the entry of Nord Theme does
+picture. Its description says that Hermes Atrium switches to Calm Sea once, as the entry of Nord Theme does
 for its own switch.
 
 ## Smaller items
