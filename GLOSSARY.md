@@ -2,6 +2,9 @@
 
 Words this project uses with one meaning. Code, tests, docs and issues use them this way.
 
+**Hermes Atrium**: the plugin's name in the app and in the README. `hermes-atrium` is its id, for
+code, commands and links. The themes have the short form in their names, such as Atrium Calm Sea.
+
 **Look**: one of Atrium's ten themes, with its colours for light and dark and its painting. An
 entry in `LOOKS`. To Hermes it is an ordinary theme.
 _Avoid_: preset, skin.

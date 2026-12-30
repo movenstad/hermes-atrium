@@ -349,7 +349,7 @@ export default {
     }
 
     publish()
-    ctx.registerSettingsPage({ id: 'settings', title: 'Atrium', icon: 'paintcan', render: () => jsx(Settings, {}) })
+    ctx.registerSettingsPage({ id: 'settings', title: 'Hermes Atrium', icon: 'paintcan', render: () => jsx(Settings, {}) })
     // The SDK has no way to ask where a plugin's own files are.
     window.hermesDesktop?.desktopPluginsRoot?.().then(root => {
       if (stopped) return
