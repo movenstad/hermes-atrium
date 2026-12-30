@@ -49,7 +49,7 @@ For the newest version from this repository, which they may not have read yet:
 hermes plugins install movenstad/hermes-atrium
 ```
 
-After either command, search for Atrium in **Hermes Market** and turn on its switch.
+After either command, restart Hermes if it is open. Then search for Atrium in **Hermes Market** and turn on its switch.
 
 The first time Atrium is enabled, it switches Hermes to the Atrium Calm Sea theme. It does this once, and your light or dark mode stays as it was. To go back, pick another theme under **Settings**, **Appearance**. Atrium does not switch it back, also not after a restart, an update, or turning Atrium off and on. From then on it changes the theme only when you use its settings page.
 
@@ -81,7 +81,7 @@ Text in conversations and panels is meant to stay readable at every step, over a
 
 Hermes reads your picture from where it is, so if you move or delete it, the theme and its card show a plain colour until you choose again.
 
-You can also ask Hermes in chat for another accent colour. Atrium takes it over as the look's accent the next time you change something on its page. The terminal's cursor changes then too. If you turn Atrium off while such an accent is on, the painting stays until you pick another theme.
+You can also ask Hermes in chat for another accent colour. Atrium takes it over as the look's accent the next time you change something on its page. The terminal's cursor changes then too. If you turn Atrium off while such an accent is on, the picture stays until you pick another theme.
 
 **The classic layout:** the colours work there, but the painting shows only with **Redesigned interface** turned on.
 
