@@ -81,7 +81,9 @@ Text in conversations and panels is meant to stay readable at every step, over a
 
 Hermes reads your picture from where it is, so if you move or delete it, the theme and its card show a plain colour until you choose again.
 
-You can also ask Hermes in chat for another accent colour. Atrium takes it over as the look's accent the next time you change something on its page. The terminal's cursor changes then too. If you turn Atrium off while an accent from chat is on, the theme and its picture stay until you pick another theme. This is how Hermes works, not something Atrium does: Hermes saves an accent from chat as its own copy of the theme, and keeps that copy when the plugin is off.
+You can also ask your agent in chat for another accent colour. Atrium takes it over as the look's accent the next time you change something on its page. The terminal's cursor changes then too.
+
+If you have changed the accent by asking your agent in chat, you are using your own modified copy of the theme. Hermes makes and saves that copy, not Atrium. So if you then turn Atrium off, the modified theme and its picture stay until you pick another theme.
 
 **The classic layout:** the colours work there, but the painting shows only with **Redesigned interface** turned on.
 
