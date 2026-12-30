@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/movenstad/hermes-atrium/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/movenstad/hermes-atrium/actions/workflows/ci.yml) [![Version](https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fmovenstad%2Fhermes-atrium%2Fmain%2Fplugin.yaml&query=%24.version&label=version)](docs/PLAN.md) [![Supported Hermes versions](https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fmovenstad%2Fhermes-atrium%2Fmain%2Fplugin.yaml&query=%24.requires_hermes&label=hermes)](plugin.yaml) [![License](https://img.shields.io/github/license/movenstad/hermes-atrium)](LICENSE)
 
-Ten themes for the Hermes desktop app, each with a painting behind the window. You can swap any of the paintings for a picture of your own.
+Ten themes for the Hermes desktop app with a painting behind the window. You can swap any of the paintings for a picture of your own.
 
 ![The same start screen twice, side by side, with the painting Calm Sea: in light mode on the left and in dark mode on the right](docs/images/light-dark.jpg)
 
@@ -29,27 +29,27 @@ A new chat shows the painting in full. Once there is something to read, the them
 
 ![The same part of a conversation three times, at Low, Medium and High picture visibility, with the painting a little clearer each time](docs/images/visibility.jpg)
 
-Atrium Backwater in dark mode with the same conversation at each step.
+Atrium Backwater in dark mode with the same conversation at each level.
 
-The terminal in Hermes follows the look too. Red, green and the other colours are calm, and a little stronger in looks with a strong accent. Backwater has the Gruvbox colours. Hermes makes a colour lighter or darker where it would be hard to read. Plain text has the look's text colour, and the cursor and the selection its accent. If you change the panel colour or accent while a terminal the agent runs is open, that terminal shows it after you switch theme or mode, or open it again.
+The terminal in Hermes follows the look too. Backwater has the Gruvbox colours in the terminal as well. Hermes makes a colour lighter or darker where it would be hard to read. Plain text has the look's text colour, and the cursor and the selection its accent. If you change the panel colour or accent while a terminal the agent runs is open, that terminal shows it after you switch theme or mode, or restart it.
 
 ## Install
 
-Atrium needs Hermes 1.0.0 or newer. It has been tried on Windows and Linux, but not on macOS. When Hermes runs in a browser tab, the colours work but the paintings do not show.
+Atrium needs Hermes 1.0.0 or newer.
 
-For the version that Hermes's reviewers have read:
+Reviewed version, from the Hermes catalog:
 
 ```
 hermes plugins install hermes-atrium
 ```
 
-For the newest version from this repository, which they may not have read yet:
+Latest version, from GitHub. It may not have been reviewed yet:
 
 ```
 hermes plugins install movenstad/hermes-atrium
 ```
 
-After either command, restart Hermes if it is open. Then search for Atrium in **Hermes Market** and turn on its switch.
+After running either command, restart Hermes if it is open. Then find Atrium in **Hermes Market** and turn on its switch.
 
 The first time Atrium is enabled, it switches Hermes to the Atrium Calm Sea theme. It does this once, and your light or dark mode stays as it was. To go back, pick another theme under **Settings**, **Appearance**. Atrium does not switch it back, also not after a restart, an update, or turning Atrium off and on. From then on it changes the theme only when you use its settings page.
 
@@ -63,23 +63,22 @@ Atrium's page changes the look you have on. Each look keeps its own settings.
 
 ![The rest of Atrium's settings page: picture, picture visibility, picture position, panel colour and accent](docs/images/settings-options.jpg)
 
-Atrium's page with Atrium Dresden in dark mode: the looks at the top, and the settings for the look you have on below them.
 
 | Setting | What it does |
 | --- | --- |
-| Look | A card for each of the ten themes, with the picture it shows: its painting, or your own. Click one to turn it on. |
-| Picture | **Choose picture…** takes a JPEG, PNG, WebP or AVIF file. **Use the painting** goes back. |
+| Look | A card for each of the ten themes, with the picture it uses, the default painting, or your own. Click on a preset to turn it on. |
+| Picture | **Choose picture…** takes a JPEG, PNG, WebP or AVIF file. **Use the painting** goes back to the shipped default. |
 | Picture visibility | How much of the picture shows behind conversations and panels: **Low**, **Medium** or **High**. |
 | Picture position | Which part stays in view when the window has another shape than the picture. The look's card follows it too. |
-| Dim picture in dark mode | Only there when you use your own picture. In dark mode, most looks put some of their dark colour over the picture, so that a bright one glares less. **Off** shows your picture as it is. In a new chat, the tab title and window buttons are hard to see on a bright picture, and harder with this off. Seashore and Watzmann do not dim, so they do not have this setting. |
+| Dim picture in dark mode | Only shows up when you use your own picture. In dark mode, most presets dim the picture so that a bright one glares less. **Off** shows your picture as it is. In a new chat, the tab title and window buttons are hard to see on a bright picture, and harder with this off. Seashore and Watzmann do not dim, so they do not have this setting. |
 | Panel colour | Tints the panels, edges and text. In light mode, very light panels also get a little darker, so the colour shows. Pick a swatch or **Choose your own…**. **Use the look's own** goes back. |
 | Accent | The colour of buttons, links and highlights, and of the cursor and the selection in the terminal. Pick a swatch or **Choose your own…**. **Use the look's own** goes back. |
 
 The swatches show the colour you get in the mode you are in, so they change between light and dark. A panel swatch shows the edges.
 
-Text in conversations and panels is meant to stay readable at every step, over any picture. An accent that would be hard to read is made lighter or darker, but links can still be hard to read over a busy picture, most of all with **High** picture visibility.
+Text in conversations and panels is meant to stay readable all the time, over any picture. An accent that would be hard to read is made lighter or darker, but links can still be hard to read over a busy picture, most of all with **High** picture visibility.
 
-Hermes reads your picture from where it is, so if you move or delete it, the theme and its card show a plain colour until you choose again.
+Hermes reads your picture from where it is stored, so if you move or delete it, the theme and its card show a plain colour until you choose again.
 
 You can also ask your agent in chat for another accent colour. Atrium takes it over as the look's accent the next time you change something on its page. The terminal's cursor changes then too.
 
@@ -89,13 +88,13 @@ If you have changed the accent by asking your agent in chat, you are using your 
 
 ## What it touches on your computer
 
-- **Network:** no requests. A picture has to be a file on this computer. Web addresses and network shares are refused. Atrium cannot tell a mapped network drive from a disk, so a picture you choose there is read over your network. That happens when its look is on, and when Atrium's settings page is open, whichever look is on.
-- **Files:** Hermes reads the picture on screen, either a shipped one or the one you chose. Atrium's settings page also reads your own picture for every look that has one, not only for the look in use, and a small copy of the painting for the others. Atrium writes no files.
-- **Storage:** the settings above for each look, with the path of a picture you chose, in the app's local storage. Also one value that says Atrium's first start is over, so that it does not switch the theme below again.
-- **Theme:** the first time it is enabled, Atrium switches Hermes to Atrium Calm Sea, once. Hermes saves that like a theme you pick yourself, so the default agent and agents without a theme of their own get it too. Atrium does not switch if you already have saved Atrium settings, if it cannot find the folder with its paintings, if that folder is on a network share, or when Hermes runs in a browser tab, which cannot show them.
+- **Network:** no requests. A picture has to be a file on your device. Web addresses and network shares are refused. Atrium cannot tell a mapped network drive from a disk, so a picture you choose there is read over your network. That happens when its look is on, and when Atrium's settings page is open, whichever look is on.
+- **Files:** Hermes reads the picture you chose, either the shipped default one or the one you chose yourself. Atrium's settings page also reads your own picture for every look that has one, not only for the look in use, and a small copy of the painting for the others. Atrium writes no files.
+- **Storage:** the settings above for each look, and the path of a picture you chose, are saved in the app's local storage. Also one value that says Atrium's first start is over, so that it does not switch the theme below again.
+- **Theme:** the first time it is enabled, Atrium switches Hermes to Atrium Calm Sea, but only once. Hermes saves that like a theme you pick yourself, so the default agent and agents without a theme of their own get it too. Atrium does not switch if you already have saved Atrium settings, if it cannot find the folder with its paintings, if that folder is on a network share, or when Hermes runs in a browser tab, which cannot show them.
 - **App state:** the name of the theme in use and whether it is light or dark, for Atrium's settings page.
 
-While an Atrium theme is picked, it changes this in how Hermes looks. Pick another theme and it is gone.
+While an Atrium theme is active, it changes this in how Hermes looks. Pick another theme and it is gone.
 
 - **Artwork:** the picture takes the place of Hermes's own background artwork.
 - **Panels:** the sidebar, the menu rail, the status bar and the area behind conversations get a see-through colour from the look.
@@ -103,9 +102,7 @@ While an Atrium theme is picked, it changes this in how Hermes looks. Pick anoth
 - **Window Glass:** when it is on, the picture shows where the desktop would.
 - **Terminal:** text gets the look's own colours.
 
-It uses the app's own bridge for one thing the plugin SDK does not cover: finding the folder Hermes installs plugins in, where its paintings are.
-
-An earlier development version also saved `hermes-atrium-theme*.json` files in the Hermes home folder, settings in the app's local storage and uploaded pictures in `plugin-files/data/hermes-atrium/`. This version neither reads nor deletes them.
+It uses the app's own bridge for one thing the plugin SDK does not cover, finding the folder Hermes installs plugins in, where its paintings are.
 
 ## Credits
 
@@ -116,7 +113,7 @@ The paintings are in the public domain (the last of the painters, Wyllie, died i
 | `charles-william-wyllie-the-backwater.jpg` | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Charles-william-wyllie-rba_the-backwater_AID483012.jpg) |
 | `johan-christian-dahl-the-watzmann.jpg` | [Google Art Project, on Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Johan_Christian_Dahl_-_Der_Watzmann_-_Google_Art_Project.jpg) |
 | `johan-christian-dahl-stalheim.jpg` | [Google Art Project, on Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Johan_Christian_Claussen_Dahl_%E2%80%93_View_from_Stalheim_%E2%80%93_Google_Art_Project.jpg) |
-| `johan-christian-dahl-view-of-dresden-by-moonlight.jpg` | [Google Art Project, on Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Johan_Christian_Dahl_-_View_of_Dresden_by_Moonlight_-_Google_Art_Project.jpg). The copy here has more contrast than that file. |
+| `johan-christian-dahl-view-of-dresden-by-moonlight.jpg` | [Google Art Project, on Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Johan_Christian_Dahl_-_View_of_Dresden_by_Moonlight_-_Google_Art_Project.jpg) |
 | `james-mcneill-whistler-nocturne-in-blue-and-silver.jpg` | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:James_McNeill_Whistler_-_Nocturne_in_Blue_and_Silver_-_Google_Art_Project.jpg) |
 | `james-mcneill-whistler-nocturne-bognor.jpg` | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:James_McNeill_Whistler_-_Nocturne-_Blue_and_Silver%E2%80%94Bognor_-_Google_Art_Project.jpg) |
 | `caspar-david-friedrich-sea-shore-in-moonlight.jpg` | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Caspar_David_Friedrich_-_K%C3%BCste_bei_Mondschein_2.jpg) |
@@ -131,6 +128,8 @@ The Gruvbox colours in Atrium Backwater are from [gruvbox](https://github.com/mo
 ## Development
 
 `AGENTS.md` has the layout of the repository, the commands and the rules. `docs/PLAN.md` has what is done and what comes next.
+
+To run the tests, you need Node. Run this in the repository's main folder:
 
 ```bash
 npm --prefix tests test
