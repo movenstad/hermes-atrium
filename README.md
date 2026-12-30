@@ -66,11 +66,11 @@ Atrium's page changes the look you have on. Each look keeps its own settings.
 
 | Setting | What it does |
 | --- | --- |
-| Look | A card for each of the ten themes, with the picture it uses, the default painting, or your own. Click on a preset to turn it on. |
+| Look | A card for each of the ten themes, with the picture it uses, the default painting, or your own. Click on a card to turn it on. |
 | Picture | **Choose picture…** takes a JPEG, PNG, WebP or AVIF file. **Use the painting** goes back to the shipped default. |
 | Picture visibility | How much of the picture shows behind conversations and panels: **Low**, **Medium** or **High**. |
 | Picture position | Which part stays in view when the window has another shape than the picture. The look's card follows it too. |
-| Dim picture in dark mode | Only shows up when you use your own picture. In dark mode, most presets dim the picture so that a bright one glares less. **Off** shows your picture as it is. In a new chat, the tab title and window buttons are hard to see on a bright picture, and harder with this off. Seashore and Watzmann do not dim, so they do not have this setting. |
+| Dim picture in dark mode | Only shows up when you use your own picture. In dark mode, most looks dim the picture so that a bright one glares less. **Off** shows your picture as it is. In a new chat, the tab title and window buttons are hard to see on a bright picture, and harder with this off. Seashore and Watzmann do not dim, so they do not have this setting. |
 | Panel colour | Tints the panels, edges and text. In light mode, very light panels also get a little darker, so the colour shows. Pick a swatch or **Choose your own…**. **Use the look's own** goes back. |
 | Accent | The colour of buttons, links and highlights, and of the cursor and the selection in the terminal. Pick a swatch or **Choose your own…**. **Use the look's own** goes back. |
 
